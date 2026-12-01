@@ -79,18 +79,19 @@ Everything else, from backups to voice chat, is in the
 
 ## How it works
 
-```text
-                Internet
-                   │
-     Tailscale Funnel or Caddy (your domain)
-                   │
-             ┌─────▼─────┐   HTTP + bearer   ┌─────────────┐   Docker, RCON   ┌───────────┐
-  browser ──▶│    web    │ ────────────────▶ │  admin-rpc  │ ───────────────▶ │ minecraft │
-             │ (Next.js) │   compose network │   (Hono)    │                  │           │
-             └───────────┘                   └──────┬──────┘                  └───────────┘
-              unprivileged                          │ optional heartbeat
-                                                    ▼
-                                              Beacon Atlas
+```mermaid
+flowchart LR
+    player(["Player's browser"])
+    ingress["Tailscale Funnel<br/>or Caddy (your domain)"]
+    web["<b>web</b><br/>Next.js dashboard<br/><i>unprivileged</i>"]
+    rpc["<b>admin-rpc</b><br/>Hono<br/><i>owns Docker, RCON, backups, map</i>"]
+    mc[("<b>minecraft</b><br/>game server")]
+    atlas{{"Beacon Atlas"}}
+
+    player -- HTTPS --> ingress --> web
+    web -- "HTTP + bearer<br/>(compose network only)" --> rpc
+    rpc -- "Docker, RCON" --> mc
+    rpc -. "optional heartbeat" .-> atlas
 ```
 
 `web` is the only public service and holds no privileged access. `admin-rpc`

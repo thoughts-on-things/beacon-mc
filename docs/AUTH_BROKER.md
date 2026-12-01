@@ -55,6 +55,33 @@ Each Beacon owns:
 
 ## User login flow
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Player (browser)
+    participant B as Beacon (web)
+    participant A as Beacon Atlas
+    participant M as Microsoft, Xbox Live,<br/>Minecraft Services
+
+    U->>B: Continue with Minecraft
+    B->>B: Create login attempt (state, nonce, PKCE)
+    B-->>U: Redirect to /auth/beacon/start
+    U->>A: client_id, redirect_uri, state, nonce, code_challenge
+    A->>A: Validate client and exact redirect URI
+    A->>M: Microsoft login, then Xbox and Minecraft token exchange
+    M-->>A: Verified Minecraft profile
+    A-->>U: Consent screen naming the Beacon and domain
+    U->>A: Approve
+    A-->>U: Redirect to /auth/atlas/callback?code&state
+    U->>B: code, state
+    B->>A: POST /api/auth/beacon/token (code, PKCE verifier, client secret)
+    A-->>B: Signed identity assertion (mc_uuid, mc_username)
+    B->>B: Verify issuer, audience, expiry, nonce, signature
+    B-->>U: Session cookie, then claim, join or sign-in completes
+```
+
+Step by step:
+
 1. A user opens a Beacon, such as `https://friends.example.com` or a Tailscale
    URL.
 2. The user clicks `Continue with Minecraft`.

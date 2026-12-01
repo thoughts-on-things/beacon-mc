@@ -4,6 +4,18 @@ How a change gets from a merged PR to running on a beacon.
 
 ## TL;DR
 
+```mermaid
+flowchart LR
+    pr["Conventional Commit PRs<br/>squash-merged to main"] --> rp["release-please<br/>Release PR"]
+    rp -- merge --> tag["vX.Y.Z tag +<br/>GitHub Release"]
+    tag --> img["web, admin-rpc, cli images<br/>→ GHCR"]
+    tag --> cli["CLI tarball<br/>→ Release + downloads"]
+    tag -.-> app["Launcher bundles<br/>(when enabled)"]
+    img --> mirror["Mirror to<br/>registry.beacon-mc.io"]
+    mirror --> atlas["notify-atlas<br/>→ Atlas redeploys"]
+    mirror --> host["beacon upgrade<br/>on each host"]
+```
+
 1. Land work as Conventional Commit PRs (squash-merged; the PR title becomes
    the commit).
 2. [`release-please`](https://github.com/googleapis/release-please) keeps an

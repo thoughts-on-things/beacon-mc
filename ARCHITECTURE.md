@@ -127,38 +127,33 @@ provider's entries serialize to its own env bucket on apply.
 
 ## Service topology
 
-```
-┌──────────────────────────────── Oracle VM ─────────────────────────────────┐
-│                                                                            │
-│  ┌──────────────────┐         ┌──────────────────────┐   ┌──────────────┐  │
-│  │ minecraft        │◀── RCON ┤ admin-rpc (Hono)     │   │ web (Next16) │  │
-│  │ itzg/<any loader>│  25575  │ + embedded Vantage   │◀──┤ session/auth │  │
-│  │ public 25565     │         │ + native Vantage     │TLS│ sqlite       │  │
-│  │ (no plugin)      │         │   subprocess         │RPC│ no socket    │  │
-│  └────────┬─────────┘         └──────────┬───────────┘   └──────┬───────┘  │
-│           │                              │                      │          │
-│           │ writes ./data                │ /var/run/docker.sock │          │
-│           ▼                              │ ./data (ro reads)    │          │
-│   ┌────────────────────┐                 │ map-output (rw)      │          │
-│   │ ./data, ./backups  │                 ▼                      ▼          │
-│   │ (world files only) │         ┌──────────────┐       ┌──────────────┐   │
-│   └─────────┬──────────┘         │ host docker  │       │ web-data vol │   │
-│             │                    └──────────────┘       │ (sqlite)     │   │
-│             ▼                                           └──────┬───────┘   │
-│   ┌──────────────────────────┐  reads ro                       │           │
-│   │ map-output volume        │◀────────────────────────────────┘           │
-│   │ tiles, settings, live/   │                                             │
-│   └──────────────────────────┘                       ┌─────────────────┐   │
-│                                                      │ tailscale       │   │
-│                                                      │ Funnel 443→3000 │   │
-│                                                      └────────┬────────┘   │
-└───────────────────────────────────────────────────────────────┼────────────┘
-                                                                 │
-                                                  https://mc.<tailnet>.ts.net
-                                                                 │
-                                                       ┌─────────┴─────────┐
-                                                       │  Public internet  │
-                                                       └───────────────────┘
+```mermaid
+flowchart TB
+    internet(["Public internet"])
+    players(["Minecraft clients"])
+
+    subgraph host["Host (VPS, home server or VM)"]
+        direction TB
+        ingress["Tailscale Funnel 443 → 3000<br/>or Caddy on your domain"]
+        web["<b>web</b> · Next.js 16<br/>sessions, auth, SQLite<br/><i>no Docker socket</i>"]
+        rpc["<b>admin-rpc</b> · Hono<br/>embedded + native Vantage"]
+        mc["<b>minecraft</b><br/>itzg, any loader<br/><i>no plugin</i>"]
+        docker[["host Docker<br/>/var/run/docker.sock"]]
+        data[("./data, ./backups<br/>world files")]
+        webdata[("web-data volume<br/>SQLite")]
+        maps[("map-output volume<br/>tiles, settings, live/")]
+    end
+
+    internet -- "TCP 443" --> ingress --> web
+    players -- "TCP 25565" --> mc
+    web -- "HTTP + bearer RPC" --> rpc
+    rpc -- "RCON 25575<br/>(not published)" --> mc
+    rpc --> docker
+    mc -- writes --> data
+    rpc -. "reads ro" .-> data
+    rpc -- "renders (rw)" --> maps
+    web --> webdata
+    web -. "reads ro" .-> maps
 ```
 
 Public ingress: TCP 25565 (Minecraft) and TCP 443 (Funnel → `web`). Nothing
@@ -389,6 +384,22 @@ Mods are managed as staged product changes, not ad hoc shell edits.
 4. Approved user lands in the app, sees the server address, can join
    Minecraft, can use global chat, and can access the full live
    map/social surfaces.
+
+Profile status is a small state machine, and the allowlist reconciler follows
+it:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> pending: manual invite
+    [*] --> approved: auto-approve invite, open listing or admin claim
+    pending --> approved: admin approves
+    pending --> revoked: admin revokes
+    approved --> revoked: admin revokes
+    revoked --> approved: admin approves again
+    approved: approved (on the allowlist)
+    revoked: revoked (removed from the allowlist)
+```
 
 Trust model: the invite code **is** the access credential, with admin controls
 (single-use, expiry, manual-vs-auto-approve, revoke, rotate) as the levers.
