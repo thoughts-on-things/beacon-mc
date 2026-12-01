@@ -1,0 +1,85 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freelane:
+    name: Choose runners
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    outputs:
+      check: ${{ steps.route.outputs.check }}
+      docker: ${{ steps.route.outputs.docker }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: route
+        name: Route workflow jobs
+        uses: thoughts-on-things/freelane-ci@v0.5.0
+        with:
+          config: .freelane.yml
+          jobs: '[{"job":"check","alias":"check"},{"job":"docker","alias":"docker"}]'
+          token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          validate: true
+  check:
+    name: ${{ matrix.task.name }}
+    needs: freelane
+    runs-on: ${{ needs.freelane.outputs.check || 'ubuntu-24.04-arm' }}
+    # Fork PRs skip runner routing (it needs repository access) and fall back
+    # to GitHub-hosted runners.
+    if: ${{ !cancelled() && needs.freelane.result != 'failure' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        task:
+          - name: typecheck
+            run: pnpm typecheck
+          - name: lint
+            run: pnpm lint
+          - name: test
+            run: pnpm test
+          - name: cli package
+            run: pnpm --filter @beacon/cli smoke && pnpm --filter @beacon/cli pack:release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build workspace packages
+        run: pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build
+      - name: ${{ matrix.task.name }}
+        run: ${{ matrix.task.run }}
+  docker:
+    name: docker build (${{ matrix.app }})
+    needs: freelane
+    runs-on: ${{ needs.freelane.outputs.docker || 'ubuntu-24.04-arm' }}
+    # Fork PRs skip runner routing (it needs repository access) and fall back
+    # to GitHub-hosted runners.
+    if: ${{ !cancelled() && needs.freelane.result != 'failure' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - web
+          - admin-rpc
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+      - name: Build ${{ matrix.app }} image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          push: false

@@ -1,0 +1,90 @@
+version: 2
+updates:
+  # ── pnpm workspace — single root lockfile covers all apps/packages ──
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # Keep version-update noise low; security updates have their own GitHub limit.
+    open-pull-requests-limit: 3
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+    labels:
+      - "dependencies"
+      - "npm"
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    ignore:
+      # typescript-eslint (and so the launcher's lint) refuses TS 7 outright;
+      # revisit once it ships TS 7 support.
+      - dependency-name: "typescript"
+        versions: [">=7"]
+      # eslint-config-next's plugins (react, import, jsx-a11y) crash on
+      # ESLint 10, so web stays on 9 until Next's config supports it.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # Normal maintenance — one PR for all non-major workspace bumps.
+      npm-non-major:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+        patterns:
+          - "*"
+      # Breaking changes — batched together, but delayed long enough for fixes/docs.
+      npm-major:
+        applies-to: version-updates
+        update-types:
+          - "major"
+        patterns:
+          - "*"
+      # Security fixes — bundled so they land together, fast.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # ── Docker base images ──
+  - package-ecosystem: "docker"
+    directories:
+      - "/apps/web"
+      - "/apps/admin-rpc"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "chore(docker)"
+    groups:
+      docker:
+        patterns:
+          - "*"
+
+  # ── GitHub Actions ──
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "ci"
+    groups:
+      github-actions:
+        patterns:
+          - "*"

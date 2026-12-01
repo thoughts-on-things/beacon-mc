@@ -1,0 +1,105 @@
+name: Launcher MSIX
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: App version to stamp (e.g. 0.55.0). MSIX version becomes (major+1).minor.patch.0.
+        required: false
+        default: 0.0.0
+  pull_request:
+    paths:
+      - apps/launcher/src-tauri/Package.appxmanifest
+      - apps/launcher/src-tauri/Assets/**
+      - .freelane.yml
+      - .github/workflows/launcher-msix.yml
+concurrency:
+  group: launcher-msix-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freelane:
+    name: Choose runners
+    runs-on: ubuntu-latest
+    outputs:
+      msix: ${{ steps.route.outputs.msix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: route
+        name: Route workflow jobs
+        uses: thoughts-on-things/freelane-ci@v0.5.0
+        with:
+          config: .freelane.yml
+          jobs: '[{"job":"msix","alias":"msix"}]'
+          token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          validate: true
+  msix:
+    name: build MSIX (dry run)
+    needs: freelane
+    runs-on: ${{ needs.freelane.outputs.msix }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/launcher/src-tauri
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter "@beacon/launcher..."
+      - name: Build workspace packages
+        shell: bash
+        run: pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build
+      - name: Build launcher (no bundle)
+        shell: bash
+        env:
+          VITE_MICROSOFT_CLIENT_ID: ${{ vars.LAUNCHER_MICROSOFT_CLIENT_ID }}
+          VITE_ATLAS_URL: https://beacon-mc.io
+        run: pnpm --filter @beacon/launcher tauri build --no-bundle --target x86_64-pc-windows-msvc
+      - name: Stamp MSIX manifest + stage the exe
+        shell: bash
+        working-directory: apps/launcher/src-tauri
+        env:
+          VERSION: ${{ github.event.inputs.version || '0.0.0' }}
+          IDENTITY_NAME: ${{ vars.LAUNCHER_MSIX_IDENTITY_NAME || 'Beacon.Launcher.DryRun' }}
+          PUBLISHER: ${{ vars.LAUNCHER_MSIX_PUBLISHER || 'CN=Beacon Dry Run' }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.LAUNCHER_MSIX_PUBLISHER_DISPLAY_NAME || 'Beacon' }}
+        run: |
+          export MSIX_VERSION="$(node -e "const v=(process.env.VERSION||'0.0.0').split('.').map(Number); process.stdout.write((v[0]+1)+'.'+v[1]+'.'+v[2]+'.0')")"
+          node -e "
+            const fs = require('node:fs');
+            const repl = {
+              __IDENTITY_NAME__: process.env.IDENTITY_NAME,
+              __PUBLISHER__: process.env.PUBLISHER,
+              __PUBLISHER_DISPLAY_NAME__: process.env.PUBLISHER_DISPLAY_NAME,
+              __VERSION__: process.env.MSIX_VERSION,
+            };
+            let m = fs.readFileSync('Package.appxmanifest', 'utf8');
+            for (const [k, v] of Object.entries(repl)) m = m.split(k).join(v);
+            fs.writeFileSync('Package.appxmanifest', m);
+          "
+          echo "MSIX version: $MSIX_VERSION"
+          mkdir -p dist
+          exe="$(ls target/x86_64-pc-windows-msvc/release/*.exe | head -n1)"
+          echo "Staging $exe"
+          cp "$exe" dist/
+      - uses: microsoft/setup-WinAppCli@v0.3
+      - name: Pack MSIX
+        shell: bash
+        working-directory: apps/launcher/src-tauri
+        run: winapp pack ./dist
+      - name: Upload MSIX artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: beacon-launcher-msix
+          path: apps/launcher/src-tauri/*.msix
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,58 @@
+$schema: https://raw.githubusercontent.com/thoughts-on-things/freelane-ci/main/schemas/freelane.schema.json
+version: 1
+defaults:
+  paid: avoid
+  fallback:
+    mode: pre_schedule
+    providers:
+      - github
+providers:
+  github:
+    enabled: true
+    free_minutes_per_month: 3000
+  blacksmith:
+    enabled: true
+    free_minutes_per_month: 3000
+jobs:
+  check:
+    os: linux
+    arch: arm64
+    min_vcpu: 2
+    providers:
+      - github
+      - blacksmith
+  docker:
+    os: linux
+    arch: arm64
+    min_vcpu: 2
+    providers:
+      - github
+      - blacksmith
+  frontend:
+    os: linux
+    arch: arm64
+    min_vcpu: 2
+    providers:
+      - github
+      - blacksmith
+  rust:
+    os: linux
+    arch: arm64
+    min_vcpu: 2
+    providers:
+      - github
+      - blacksmith
+  windows:
+    os: windows
+    arch: x64
+    min_vcpu: 2
+    providers:
+      - github
+      - blacksmith
+  msix:
+    os: windows
+    arch: x64
+    min_vcpu: 2
+    providers:
+      - github
+      - blacksmith

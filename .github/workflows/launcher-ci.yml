@@ -1,0 +1,111 @@
+name: Launcher CI
+on:
+  pull_request:
+    paths:
+      - apps/launcher/**
+      - packages/beacon-protocol/**
+      - packages/launch/**
+      - packages/shared/**
+      - packages/ui/**
+      - pnpm-lock.yaml
+      - .freelane.yml
+      - .github/workflows/launcher-ci.yml
+concurrency:
+  group: launcher-ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freelane:
+    name: Choose runners
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    outputs:
+      frontend: ${{ steps.route.outputs.frontend }}
+      rust: ${{ steps.route.outputs.rust }}
+      windows: ${{ steps.route.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: route
+        name: Route workflow jobs
+        uses: thoughts-on-things/freelane-ci@v0.5.0
+        with:
+          config: .freelane.yml
+          jobs: '[{"job":"frontend","alias":"frontend"},{"job":"rust","alias":"rust"},{"job":"windows","alias":"windows"}]'
+          token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          validate: true
+  frontend:
+    name: frontend build
+    needs: freelane
+    runs-on: ${{ needs.freelane.outputs.frontend || 'ubuntu-24.04-arm' }}
+    # Fork PRs skip runner routing (it needs repository access) and fall back
+    # to GitHub-hosted runners.
+    if: ${{ !cancelled() && needs.freelane.result != 'failure' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build workspace packages
+        run: pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build
+      - name: Build launcher frontend
+        run: pnpm --filter @beacon/launcher build
+  rust:
+    name: rust (fmt + clippy)
+    needs: freelane
+    runs-on: ${{ needs.freelane.outputs.rust || 'ubuntu-24.04-arm' }}
+    # Fork PRs skip runner routing (it needs repository access) and fall back
+    # to GitHub-hosted runners.
+    if: ${{ !cancelled() && needs.freelane.result != 'failure' }}
+    defaults:
+      run:
+        working-directory: apps/launcher/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl wget file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/launcher/src-tauri
+      - name: rustfmt
+        run: cargo fmt --check
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+  windows:
+    name: rust (Windows compile)
+    needs: freelane
+    runs-on: ${{ needs.freelane.outputs.windows || 'windows-latest' }}
+    # Fork PRs skip runner routing (it needs repository access) and fall back
+    # to GitHub-hosted runners.
+    if: ${{ !cancelled() && needs.freelane.result != 'failure' }}
+    defaults:
+      run:
+        working-directory: apps/launcher/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/launcher/src-tauri
+      - name: cargo build (all targets)
+        run: cargo build --all-targets

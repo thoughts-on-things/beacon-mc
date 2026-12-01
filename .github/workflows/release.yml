@@ -1,0 +1,1058 @@
+name: Release
+
+# Cuts releases with release-please and publishes the beacon images, the CLI
+# and the desktop launcher. Inert until the repository variable
+# RELEASES_ENABLED is "true"; every publishing target has its own gate on top.
+# See docs/RELEASING.md for the full list of secrets and variables.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A release is not safe to interrupt — never cancel one mid-publish.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# Least privilege by default; each job widens only what it needs.
+permissions:
+  contents: read
+
+env:
+  # Image path under ghcr.io and the Beacon registry. Fixed rather than derived
+  # from the repository name: every installed beacon pulls
+  # <registry>/thoughts-on-things/beacon/{web,admin-rpc,cli}, so the path must
+  # not move with the source repository.
+  IMAGE_NAMESPACE: thoughts-on-things/beacon
+
+jobs:
+  release-please:
+    name: Release PR / tag
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    if: vars.RELEASES_ENABLED == 'true'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      # Reads Conventional Commits on main, maintains the Release PR, and —
+      # when that PR merges — bumps the version, writes CHANGELOG.md, tags
+      # the release, and publishes a GitHub Release. Config lives in
+      # release-please-config.json + .release-please-manifest.json.
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    name: Build ${{ matrix.app }} image (${{ matrix.target.platform }})
+    runs-on: ${{ matrix.target.runner }}
+    needs: release-please
+    # Only when a release was actually cut (i.e. the Release PR merged).
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, admin-rpc]
+        target:
+          - platform: linux/amd64
+            runner: blacksmith-2vcpu-ubuntu-2404
+            cache: amd64
+          - platform: linux/arm64
+            runner: blacksmith-2vcpu-ubuntu-2404-arm
+            cache: arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=ghcr.io/${IMAGE_NAMESPACE}/${{ matrix.app }}" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=${{ needs.release-please.outputs.version }}
+            type=raw,value=latest
+
+      # Build each architecture on a native runner. Next builds under QEMU are
+      # prohibitively slow, particularly on the ARM64 production target.
+      - name: Build and push platform image
+        id: build
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          platforms: ${{ matrix.target.platform }}
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          # Skip provenance attestations — they add unknown/unknown
+          # manifest entries that clutter the GHCR package list.
+          provenance: false
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+
+      - name: Export image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload image digest
+        uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ matrix.app }}-${{ matrix.target.cache }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish ${{ matrix.app }} image
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    needs: [release-please, build]
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, admin-rpc]
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=ghcr.io/${IMAGE_NAMESPACE}/${{ matrix.app }}" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=${{ needs.release-please.outputs.version }}
+            type=raw,value=latest
+
+      - name: Download image digests
+        uses: actions/download-artifact@v8
+        with:
+          pattern: digests-${{ matrix.app }}-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Create multi-platform image
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          tag_args=()
+          while IFS= read -r tag; do
+            tag_args+=("-t" "$tag")
+          done <<< "$IMAGE_TAGS"
+          images=()
+          while IFS= read -r digest_file; do
+            images+=("${IMAGE_NAME}@sha256:$(basename "$digest_file")")
+          done < <(find "$RUNNER_TEMP/digests" -type f | sort)
+          docker buildx imagetools create "${tag_args[@]}" "${images[@]}"
+
+  build-cli-image:
+    name: Build CLI image (${{ matrix.target.platform }})
+    runs-on: ${{ matrix.target.runner }}
+    needs: release-please
+    # Only when a release was actually cut (i.e. the Release PR merged).
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - platform: linux/amd64
+            runner: blacksmith-2vcpu-ubuntu-2404
+            cache: amd64
+          - platform: linux/arm64
+            runner: blacksmith-2vcpu-ubuntu-2404-arm
+            cache: arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=ghcr.io/${IMAGE_NAMESPACE}/cli" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=${{ needs.release-please.outputs.version }}
+            type=raw,value=latest
+
+      # release-please bumps only the root package.json, so stamp the CLI's
+      # version into the image (as the tarball job does) — otherwise the image
+      # ships "0.0.0", which disables self-update and `beacon create`'s default
+      # version pin.
+      - name: Stamp CLI package version
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          node -e "const fs=require('node:fs'); const p='packages/cli/package.json'; const j=JSON.parse(fs.readFileSync(p,'utf8')); j.version=process.env.VERSION; fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n');"
+
+      - name: Build and push platform image
+        id: build
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: packages/cli/Dockerfile
+          platforms: ${{ matrix.target.platform }}
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          provenance: false
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+
+      - name: Export image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload image digest
+        uses: actions/upload-artifact@v7
+        with:
+          name: digests-cli-${{ matrix.target.cache }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-cli-image:
+    name: Publish CLI image
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    needs: [release-please, build-cli-image]
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=ghcr.io/${IMAGE_NAMESPACE}/cli" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=${{ needs.release-please.outputs.version }}
+            type=raw,value=latest
+
+      - name: Download image digests
+        uses: actions/download-artifact@v8
+        with:
+          pattern: digests-cli-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Create multi-platform image
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          tag_args=()
+          while IFS= read -r tag; do
+            tag_args+=("-t" "$tag")
+          done <<< "$IMAGE_TAGS"
+          images=()
+          while IFS= read -r digest_file; do
+            images+=("${IMAGE_NAME}@sha256:$(basename "$digest_file")")
+          done < <(find "$RUNNER_TEMP/digests" -type f | sort)
+          docker buildx imagetools create "${tag_args[@]}" "${images[@]}"
+
+  publish-cli:
+    name: Publish Beacon CLI tarball
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    needs: release-please
+    # Only when a release was actually cut (i.e. the Release PR merged).
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Stamp CLI package version
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          node -e "const fs=require('node:fs'); const p='packages/cli/package.json'; const j=JSON.parse(fs.readFileSync(p,'utf8')); j.version=process.env.VERSION; fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n');"
+
+      - name: Build CLI release tarball
+        run: pnpm --filter @beacon/cli pack:release
+
+      - name: Generate checksums
+        working-directory: packages/cli/dist-artifacts
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          sha256sum beacon-cli.tgz         | awk '{print $1}' > beacon-cli.tgz.sha256
+          sha256sum "beacon-cli-${VERSION}.tgz" | awk '{print $1}' > "beacon-cli-${VERSION}.tgz.sha256"
+
+      - name: Upload CLI tarballs to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          gh release upload "$TAG_NAME" \
+            packages/cli/dist-artifacts/beacon-cli.tgz \
+            packages/cli/dist-artifacts/beacon-cli.tgz.sha256 \
+            "packages/cli/dist-artifacts/beacon-cli-${VERSION}.tgz" \
+            "packages/cli/dist-artifacts/beacon-cli-${VERSION}.tgz.sha256" \
+            packages/cli/install.sh \
+            packages/cli/install.ps1 \
+            packages/cli/bootstrap.sh \
+            --clobber
+
+      # Mirror the versioned CLI tarball + checksum to the downloads site under
+      # beacon/cli/<version>/, the copies the installers fetch. The stable-name
+      # tarball and the scripts stay release-only: installs go through
+      # beacon-mc.io/install.sh, which injects the version. Same gate and
+      # credentials as the launcher upload.
+      - name: Upload CLI tarball to the downloads site
+        if: vars.DOWNLOADS_R2_ENABLED == 'true'
+        working-directory: packages/cli/dist-artifacts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DOWNLOADS_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          DOWNLOADS_R2_BUCKET: ${{ vars.DOWNLOADS_R2_BUCKET }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          "$GITHUB_WORKSPACE/scripts/upload-to-downloads.sh" "beacon/cli/${VERSION}" \
+            "beacon-cli-${VERSION}.tgz" "beacon-cli-${VERSION}.tgz.sha256"
+
+  registry-preflight:
+    name: Check Beacon registry
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # Verifies the registry is reachable and the CI push credential logs in
+    # through the Atlas's /registry/token endpoint BEFORE the mirror push.
+    needs: release-please
+    if: >-
+      needs.release-please.outputs.release_created == 'true' &&
+      vars.REGISTRY_MIRROR_ENABLED == 'true'
+    permissions:
+      contents: read
+    steps:
+      - name: Check registry DNS, token challenge, and login
+        env:
+          REGISTRY_HOST: ${{ vars.BEACON_REGISTRY_HOST }}
+          REGISTRY_USERNAME: ${{ secrets.BEACON_REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.BEACON_REGISTRY_PASSWORD }}
+        run: |
+          host="${REGISTRY_HOST:-registry.beacon-mc.io}"
+
+          missing=()
+          [ -n "$REGISTRY_USERNAME" ] || missing+=(BEACON_REGISTRY_USERNAME)
+          [ -n "$REGISTRY_PASSWORD" ] || missing+=(BEACON_REGISTRY_PASSWORD)
+          if [ ${#missing[@]} -ne 0 ]; then
+            echo "::error::REGISTRY_MIRROR_ENABLED=true but these secrets are unset: ${missing[*]}."
+            exit 1
+          fi
+
+          getent hosts "$host" >/dev/null
+
+          headers="$RUNNER_TEMP/registry-headers.txt"
+          code="$(curl -sSL --retry 10 --retry-all-errors --retry-delay 6 --max-time 10 \
+            -D "$headers" -o /dev/null -w "%{http_code}" "https://${host}/v2/")"
+          if [ "$code" != "401" ]; then
+            echo "::error::Expected https://${host}/v2/ to return a registry token challenge (401), got HTTP ${code}."
+            sed -n '1,40p' "$headers" || true
+            exit 1
+          fi
+          if ! grep -iq 'www-authenticate: Bearer' "$headers"; then
+            echo "::error::Registry did not return a Bearer token challenge."
+            sed -n '1,40p' "$headers" || true
+            exit 1
+          fi
+
+          echo "$REGISTRY_PASSWORD" | docker login "$host" -u "$REGISTRY_USERNAME" --password-stdin
+          docker logout "$host"
+
+  mirror-images:
+    name: Mirror images to the Beacon registry
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # The mirror runs after every GHCR publish has landed (GHCR is the source of
+    # truth) and registry-preflight has confirmed the registry is reachable and
+    # the push credential logs in through the Atlas's token endpoint. The
+    # registry is the client default, so it must hold the new version before the
+    # Atlas advertises it (see notify-atlas below).
+    # Inert until REGISTRY_MIRROR_ENABLED is set; GHCR stays populated throughout,
+    # so the client rollback is a one-line default flip.
+    needs: [release-please, publish, publish-cli-image, registry-preflight]
+    if: >-
+      needs.release-please.outputs.release_created == 'true' &&
+      vars.REGISTRY_MIRROR_ENABLED == 'true'
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to the Beacon registry
+        env:
+          REGISTRY_HOST: ${{ vars.BEACON_REGISTRY_HOST }}
+          REGISTRY_USERNAME: ${{ secrets.BEACON_REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.BEACON_REGISTRY_PASSWORD }}
+        run: |
+          host="${REGISTRY_HOST:-registry.beacon-mc.io}"
+          echo "$REGISTRY_PASSWORD" | docker login "$host" -u "$REGISTRY_USERNAME" --password-stdin
+
+      - name: Install oras
+        uses: oras-project/setup-oras@v2
+
+      # Oras copies the already-published multi-arch (amd64+arm64) index plus
+      # its child manifests, then retags that exact index as `latest`.
+      # Unlike buildx imagetools, oras does not negotiate the old destination tag
+      # before replacing it. That keeps a previous Docker manifest list from
+      # blocking an OCI-index release during the registry's media-type migration.
+      # Sourcing the published :version tag (not the per-arch digest artifacts)
+      # keeps this job decoupled from the build matrix's short-lived uploads.
+      - name: Mirror released images
+        env:
+          REGISTRY_HOST: ${{ vars.BEACON_REGISTRY_HOST }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          host="${REGISTRY_HOST:-registry.beacon-mc.io}"
+          for app in web admin-rpc cli; do
+            src="ghcr.io/${IMAGE_NAMESPACE}/${app}:${VERSION}"
+            dst="${host}/${IMAGE_NAMESPACE}/${app}"
+            echo "Mirroring ${src} -> ${dst} (${VERSION}, latest)"
+            oras cp "${src}" "${dst}:${VERSION}"
+            oras tag "${dst}:${VERSION}" latest
+          done
+
+  build-launcher:
+    name: Build launcher (${{ matrix.platform.name }})
+    runs-on: ${{ matrix.platform.runner }}
+    needs: release-please
+    # Release-gated and opt-in. macOS is signed + notarized; Windows ships an
+    # unsigned NSIS installer until the Azure signing credentials are
+    # provisioned (the step below activates itself); Linux ships an AppImage
+    # (self-updating) + .deb.
+    if: >-
+      needs.release-please.outputs.release_created == 'true' &&
+      vars.LAUNCHER_RELEASE_ENABLED == 'true'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - name: macOS (universal)
+            runner: blacksmith-6vcpu-macos-latest
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            # `app` (alongside `dmg`) is required for self-update: the macOS
+            # updater artifact is the `.app.tar.gz`, which only the `app` target
+            # emits — `dmg` alone warns "no updater-enabled targets were built".
+            args: --target universal-apple-darwin --bundles app,dmg
+          - name: Windows (x64)
+            runner: blacksmith-2vcpu-windows-2025
+            rust_targets: x86_64-pc-windows-msvc
+            args: --target x86_64-pc-windows-msvc --bundles nsis
+          # ubuntu-2204 (not -2404) on purpose: the AppImage links the build
+          # host's glibc, so building on the oldest supported LTS keeps the
+          # binary runnable on every distro from 22.04's glibc 2.35 up.
+          - name: Linux (x64)
+            runner: blacksmith-2vcpu-ubuntu-2204
+            rust_targets: x86_64-unknown-linux-gnu
+            args: --target x86_64-unknown-linux-gnu --bundles appimage,deb
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Tauri system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl wget file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform.rust_targets }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/launcher/src-tauri
+
+      # Scope the install to the launcher subtree so the sibling apps' native
+      # deps (better-sqlite3) don't compile on macOS/Windows runners.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter "@beacon/launcher..."
+
+      # The launcher bundle resolves @beacon/{protocol,shared,launch} from their
+      # dist/ (not src); build all three (in dependency order) so the bundle
+      # isn't shipped against a stale/missing dist. (@beacon/ui is source.)
+      # shell: bash so the `&&` chain runs the same on the Windows runner
+      # (whose default shell is pwsh) as on macOS.
+      - name: Build workspace packages
+        shell: bash
+        run: pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build
+
+      # release-please bumps only the root package.json; stamp the released
+      # version into the bundle (mirrors the CLI image/tarball jobs).
+      - name: Stamp launcher version
+        shell: bash
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          node -e "const fs=require('node:fs'); const p='apps/launcher/src-tauri/tauri.conf.json'; const j=JSON.parse(fs.readFileSync(p,'utf8')); j.version=process.env.VERSION; fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n');"
+
+      # Builds the frontend (beforeBuildCommand) + the native bundle, then
+      # uploads the artifacts to the release-please release for this tag.
+      #
+      # macOS signing + notarization activate automatically once the APPLE_*
+      # secrets exist; until then the env vars resolve empty and tauri-action
+      # produces an unsigned build. To notarize with an App Store Connect API
+      # key instead of an Apple ID, swap APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID
+      # for APPLE_API_KEY/APPLE_API_ISSUER/APPLE_API_KEY_PATH.
+      #
+      # Windows Authenticode signing via Azure Artifact Signing (formerly
+      # Trusted Signing). Mirrors the macOS pattern: inert until the AZURE_*
+      # secrets + AZURE_SIGNING_* variables are provisioned, then activates on
+      # its own. The signCommand is stamped here rather than committed so local
+      # and unsigned CI builds never require the signing CLI. The runner's
+      # preinstalled .NET, Azure libs, and Windows SDK signtool satisfy
+      # artifact-signing-cli's prerequisites; the AZURE_* env vars are read by
+      # the CLI when tauri-action's bundler invokes it per artifact.
+      - name: Enable Windows code signing
+        if: runner.os == 'Windows' && vars.AZURE_SIGNING_ACCOUNT != ''
+        shell: bash
+        env:
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: |
+          cargo install artifact-signing-cli --locked
+          node -e "
+            const fs = require('node:fs');
+            const p = 'apps/launcher/src-tauri/tauri.windows.conf.json';
+            const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+            j.bundle = {
+              ...(j.bundle ?? {}),
+              windows: {
+                ...(j.bundle?.windows ?? {}),
+                signCommand: {
+                  cmd: 'artifact-signing-cli',
+                  args: [
+                    '-e', process.env.AZURE_SIGNING_ENDPOINT,
+                    '-a', process.env.AZURE_SIGNING_ACCOUNT,
+                    '-c', process.env.AZURE_SIGNING_PROFILE,
+                    '-d', 'Beacon Launcher',
+                    '%1',
+                  ],
+                },
+              },
+            };
+            fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
+          "
+
+      - uses: tauri-apps/tauri-action@v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Public client id baked into the bundle's frontend (Vite reads VITE_*
+          # from the env). It's an id, not a secret, so a repo variable is right;
+          # unset → the shipped app shows the "not configured" sign-in state.
+          VITE_MICROSOFT_CLIENT_ID: ${{ vars.LAUNCHER_MICROSOFT_CLIENT_ID }}
+          # Public Atlas origin baked into the launcher bundle. The source
+          # default is also production, but keep release CI explicit so a future
+          # default change cannot ship a localhost directory client.
+          VITE_ATLAS_URL: https://beacon-mc.io
+          # Self-update signing (minisign). With createUpdaterArtifacts on,
+          # tauri-action signs the .app.tar.gz / -setup.exe and emits the .sig
+          # the updater verifies against the pubkey in tauri.conf.json. Unset →
+          # unsigned updater artifacts (downloads still work; self-update won't
+          # verify). The private key was generated with `tauri signer generate`;
+          # its public half is committed in tauri.conf.json.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Azure Artifact Signing service-principal credentials, read by
+          # artifact-signing-cli (the stamped Windows signCommand). Empty when
+          # signing isn't provisioned — the stamp step above is skipped then,
+          # so these resolve unused.
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        with:
+          projectPath: apps/launcher
+          tauriScript: pnpm tauri
+          args: ${{ matrix.platform.args }}
+          tagName: ${{ needs.release-please.outputs.tag_name }}
+          releaseName: Beacon ${{ needs.release-please.outputs.tag_name }}
+          # Atlas serves our own update feed (/download/launcher/latest.json), so
+          # don't upload tauri-action's release-asset latest.json (it would point
+          # at the private release URLs, which 404 for players).
+          includeUpdaterJson: false
+
+  publish-launcher:
+    name: Publish launcher to GHCR
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    needs: [release-please, build-launcher]
+    # Same gate as build-launcher. The launcher bundle is republished as a PUBLIC
+    # GHCR OCI artifact so Atlas can serve it anonymously at /download/launcher:
+    # the repo is private, so its GitHub release assets 404 for logged-out
+    # players. This mirrors the CLI's public-GHCR escape hatch. Atlas reads the
+    # raw layer back (no untar), which is why this is an oras artifact and not a
+    # docker image whose layers are gzipped tars.
+    #
+    # ONE-TIME OWNER STEP: the first push creates the `launcher` package PRIVATE.
+    # Flip it to public once (GitHub → repo Packages → launcher → Package
+    # settings → Change visibility → Public), exactly as the `cli` image was. The
+    # default GITHUB_TOKEN can't change package visibility, so this can't be
+    # automated here.
+    if: >-
+      needs.release-please.outputs.release_created == 'true' &&
+      vars.LAUNCHER_RELEASE_ENABLED == 'true'
+    permissions:
+      contents: read # download the release asset
+      packages: write # push the OCI artifact to GHCR
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install oras
+        uses: oras-project/setup-oras@v2
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=ghcr.io/${IMAGE_NAMESPACE}/launcher" >> "$GITHUB_OUTPUT"
+
+      # build-launcher uploaded the bundles to the release; pull them back
+      # rather than rebuild. The first two patterns (download installers) stay in
+      # sync with launcher-urls.ts; the updater artifacts are matched by suffix
+      # (the macOS .app.tar.gz is named after the .app, which varies) and are
+      # best-effort — an unsigned build has the tarball but no .sig, and a
+      # one-platform build still publishes what it has.
+      - name: Download launcher bundles from the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          mkdir -p dist
+          gh release download "$TAG_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "Beacon.Launcher_*_universal.dmg" \
+            --dir dist
+          gh release download "$TAG_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "Beacon.Launcher_*_x64-setup.exe" \
+            --dir dist
+          # Linux bundles are best-effort while the Linux lane proves itself:
+          # a missing AppImage/deb must not block the mac/win publish (Atlas
+          # serves a friendly 503 for the absent platform).
+          gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern "Beacon.Launcher_*_amd64.AppImage" --dir dist || true
+          gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern "Beacon.Launcher_*_amd64.deb" --dir dist || true
+          # Updater artifacts (self-update channel): macOS .app.tar.gz + .sig,
+          # Windows -setup.exe.sig, Linux .AppImage.sig (the .exe / .AppImage
+          # themselves are the downloads above).
+          gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern "*.app.tar.gz" --dir dist || true
+          gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern "*.app.tar.gz.sig" --dir dist || true
+          gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern "Beacon.Launcher_*_x64-setup.exe.sig" --dir dist || true
+          gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern "Beacon.Launcher_*_amd64.AppImage.sig" --dir dist || true
+
+      # Push each bundle as a layer of one artifact; oras sets each layer's
+      # org.opencontainers.image.title to the filename (run in `dist` so the
+      # title is the bare name), which is how Atlas picks + names the download.
+      # The macOS updater tarball + sig are renamed to canonical, space-free
+      # names first (the bundler names them "Beacon Launcher.app.tar.gz", which
+      # breaks oras's `file:mediaType` arg and is ugly as a title); Atlas matches
+      # the updater layers by suffix, so the exact prefix doesn't matter.
+      - name: Push launcher bundles to GHCR
+        working-directory: dist
+        shell: bash
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          shopt -s nullglob
+          for f in *.app.tar.gz; do
+            target="Beacon.Launcher_${VERSION}_universal.app.tar.gz"
+            [ "$f" = "$target" ] || mv -- "$f" "$target"
+          done
+          for f in *.app.tar.gz.sig; do
+            target="Beacon.Launcher_${VERSION}_universal.app.tar.gz.sig"
+            [ "$f" = "$target" ] || mv -- "$f" "$target"
+          done
+
+          files=()
+          for dmg in Beacon.Launcher_*_universal.dmg; do
+            files+=("${dmg}:application/x-apple-diskimage")
+          done
+          for exe in Beacon.Launcher_*_x64-setup.exe; do
+            files+=("${exe}:application/vnd.microsoft.portable-executable")
+          done
+          for app in Beacon.Launcher_*_amd64.AppImage; do
+            files+=("${app}:application/octet-stream")
+          done
+          for deb in Beacon.Launcher_*_amd64.deb; do
+            files+=("${deb}:application/vnd.debian.binary-package")
+          done
+          # Updater artifacts (self-update channel) — best-effort: present only
+          # on a signed build.
+          for tar in Beacon.Launcher_*_universal.app.tar.gz; do
+            files+=("${tar}:application/gzip")
+          done
+          for sig in *.sig; do
+            files+=("${sig}:application/octet-stream")
+          done
+
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no launcher bundles found to publish" >&2
+            exit 1
+          fi
+          oras push "${IMAGE}:${VERSION}" \
+            --artifact-type application/vnd.beacon.launcher \
+            "${files[@]}"
+          oras tag "${IMAGE}:${VERSION}" latest
+
+      # Dual-publish the same bundles to Atlas's own object store (Cloudflare R2)
+      # under launcher/<version>/<file>, the layout launcher-store.ts reads back.
+      # This lets the Atlas serve the launcher off its own infra
+      # (BEACON_LAUNCHER_ORIGIN=r2) with GitHub out of the runtime path. Inert
+      # until LAUNCHER_R2_ENABLED is set and the R2 credentials are provisioned;
+      # it runs ALONGSIDE the oras push above during cutover, so rolling back is
+      # just flipping the Atlas env flag (GHCR stays populated). Shares the `dist`
+      # working dir, so the macOS tarball/sig the push step renamed are canonical.
+      - name: Upload launcher bundles to R2
+        if: vars.LAUNCHER_R2_ENABLED == 'true'
+        working-directory: dist
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.ATLAS_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.ATLAS_R2_SECRET_ACCESS_KEY }}
+          # R2 ignores the region but the AWS CLI requires one to be set.
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ vars.ATLAS_R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.ATLAS_R2_BUCKET }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          shopt -s nullglob
+          # The same canonical names oras published; binaries and .sig globs are
+          # disjoint, so nothing uploads twice.
+          files=(
+            Beacon.Launcher_*_universal.dmg
+            Beacon.Launcher_*_x64-setup.exe
+            Beacon.Launcher_*_amd64.AppImage
+            Beacon.Launcher_*_amd64.deb
+            Beacon.Launcher_*_universal.app.tar.gz
+            *.sig
+          )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no launcher bundles found to upload to R2" >&2
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            echo "uploading $f -> s3://${R2_BUCKET}/launcher/${VERSION}/$f"
+            aws s3 cp --no-progress --endpoint-url "$R2_ENDPOINT" \
+              "$f" "s3://${R2_BUCKET}/launcher/${VERSION}/$f"
+          done
+
+      # Publish the same bundles to the downloads site
+      # (https://downloads.thoughtsonthingsllc.com, repo
+      # thoughts-on-things/downloads): its `downloads` R2 bucket under
+      # beacon/launcher/<version>/<file>, the layout launcher-downloads.ts
+      # redirects to. With BEACON_LAUNCHER_ORIGIN=downloads the Atlas sends
+      # players there instead of streaming bytes itself. Inert until
+      # DOWNLOADS_R2_ENABLED is set and the credentials are provisioned.
+      # This job has no checkout (it works on the downloaded `dist`); fetch just
+      # the upload script into a side directory so `dist` is left alone.
+      - name: Check out the downloads upload script
+        if: vars.DOWNLOADS_R2_ENABLED == 'true'
+        uses: actions/checkout@v7
+        with:
+          path: .beacon-scripts
+          sparse-checkout: scripts/upload-to-downloads.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Node for the downloads upload
+        if: vars.DOWNLOADS_R2_ENABLED == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Upload launcher bundles to the downloads site
+        if: vars.DOWNLOADS_R2_ENABLED == 'true'
+        working-directory: dist
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DOWNLOADS_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          DOWNLOADS_R2_BUCKET: ${{ vars.DOWNLOADS_R2_BUCKET }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          shopt -s nullglob
+          "$GITHUB_WORKSPACE/.beacon-scripts/scripts/upload-to-downloads.sh" "beacon/launcher/${VERSION}" \
+            Beacon.Launcher_*_universal.dmg \
+            Beacon.Launcher_*_x64-setup.exe \
+            Beacon.Launcher_*_amd64.AppImage \
+            Beacon.Launcher_*_amd64.deb \
+            Beacon.Launcher_*_universal.app.tar.gz \
+            *.sig
+
+  build-launcher-msix:
+    name: Build launcher MSIX (Microsoft Store)
+    runs-on: blacksmith-2vcpu-windows-2025
+    needs: release-please
+    # Release-gated and independently opt-in (its own toggle, separate from the
+    # download/self-update path's LAUNCHER_RELEASE_ENABLED). Packages the app as
+    # an MSIX with Microsoft's winapp CLI and attaches it to the GitHub Release
+    # for Partner Center submission. The Store re-signs on submission, so the
+    # artifact is intentionally UNSIGNED. WACK is intentionally NOT run as a gate:
+    # a WebView2 MSIX fails the S-Mode "blocked executables" test (CreateProcessW /
+    # ShellExecuteW are WebView2's), which does not block Store certification. See
+    # docs/LAUNCHER_WINDOWS_STORE.md.
+    if: >-
+      needs.release-please.outputs.release_created == 'true' &&
+      vars.LAUNCHER_MSSTORE_ENABLED == 'true'
+    permissions:
+      contents: write # attach the .msix to the release
+    steps:
+      - uses: actions/checkout@v7
+
+      # Fail fast with a readable message if the Store path is enabled but the
+      # identity isn't configured — otherwise winapp errors are cryptic.
+      - name: Require Store identity variables
+        shell: bash
+        env:
+          IDENTITY_NAME: ${{ vars.LAUNCHER_MSIX_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.LAUNCHER_MSIX_PUBLISHER }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.LAUNCHER_MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          missing=()
+          [ -n "$IDENTITY_NAME" ] || missing+=(LAUNCHER_MSIX_IDENTITY_NAME)
+          [ -n "$PUBLISHER" ] || missing+=(LAUNCHER_MSIX_PUBLISHER)
+          [ -n "$PUBLISHER_DISPLAY_NAME" ] || missing+=(LAUNCHER_MSIX_PUBLISHER_DISPLAY_NAME)
+          if [ ${#missing[@]} -ne 0 ]; then
+            echo "::error::LAUNCHER_MSSTORE_ENABLED=true but these repo variables are unset: ${missing[*]}. Copy them from Partner Center -> Product management -> Product identity (see docs/LAUNCHER_WINDOWS_STORE.md)."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/launcher/src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter "@beacon/launcher..."
+
+      - name: Build workspace packages
+        shell: bash
+        run: pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build
+
+      # release-please bumps only the root package.json; stamp the released
+      # version into the bundle (mirrors build-launcher).
+      - name: Stamp launcher version
+        shell: bash
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          node -e "const fs=require('node:fs'); const p='apps/launcher/src-tauri/tauri.conf.json'; const j=JSON.parse(fs.readFileSync(p,'utf8')); j.version=process.env.VERSION; fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n');"
+
+      # Build the release exe only (no NSIS/MSI bundle); winapp wraps it as MSIX.
+      # Same VITE_* env as build-launcher so the Store build signs in + browses
+      # the public directory identically.
+      - name: Build launcher (no bundle)
+        shell: bash
+        env:
+          VITE_MICROSOFT_CLIENT_ID: ${{ vars.LAUNCHER_MICROSOFT_CLIENT_ID }}
+          VITE_ATLAS_URL: https://beacon-mc.io
+        run: pnpm --filter @beacon/launcher tauri build --no-bundle --target x86_64-pc-windows-msvc
+
+      - name: Stamp MSIX manifest + stage the exe
+        shell: bash
+        working-directory: apps/launcher/src-tauri
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+          IDENTITY_NAME: ${{ vars.LAUNCHER_MSIX_IDENTITY_NAME }}
+          PUBLISHER: ${{ vars.LAUNCHER_MSIX_PUBLISHER }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.LAUNCHER_MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          # Store version: 4-part, first digit >= 1 (the Store rejects a 0 major),
+          # last digit 0 (Store-reserved). Ship Store major = app major + 1, so
+          # 0.55.0 -> 1.55.0.0 and a future 1.0.0 -> 2.0.0.0 stays monotonic.
+          export MSIX_VERSION="$(node -e "const v=(process.env.VERSION||'0.0.0').split('.').map(Number); process.stdout.write((v[0]+1)+'.'+v[1]+'.'+v[2]+'.0')")"
+          node -e "
+            const fs = require('node:fs');
+            const repl = {
+              __IDENTITY_NAME__: process.env.IDENTITY_NAME,
+              __PUBLISHER__: process.env.PUBLISHER,
+              __PUBLISHER_DISPLAY_NAME__: process.env.PUBLISHER_DISPLAY_NAME,
+              __VERSION__: process.env.MSIX_VERSION,
+            };
+            let m = fs.readFileSync('Package.appxmanifest', 'utf8');
+            for (const [k, v] of Object.entries(repl)) m = m.split(k).join(v);
+            fs.writeFileSync('Package.appxmanifest', m);
+          "
+          echo "MSIX version: $MSIX_VERSION"
+          # winapp pack needs exactly one .exe in the input folder.
+          mkdir -p dist
+          exe="$(ls target/x86_64-pc-windows-msvc/release/*.exe | head -n1)"
+          echo "Staging $exe"
+          cp "$exe" dist/
+
+      - uses: microsoft/setup-WinAppCli@v0.3
+
+      # No --cert: the Store re-signs on submission, so the upload is unsigned.
+      # Manifest + Assets/ are read from this working directory.
+      - name: Pack MSIX
+        shell: bash
+        working-directory: apps/launcher/src-tauri
+        run: winapp pack ./dist
+
+      - name: Upload MSIX to the release
+        shell: bash
+        working-directory: apps/launcher/src-tauri
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          msix="$(ls *.msix | head -n1)"
+          echo "Uploading $msix"
+          gh release upload "$TAG_NAME" "$msix" --clobber
+
+  # Beacon Atlas bakes the latest release into the installer it serves, so it
+  # redeploys after each release, from its own repository. Tell it a release is
+  # out once every image it will advertise is published (and mirrored, when the
+  # mirror is on). Inert until ATLAS_DISPATCH_ENABLED is set.
+  notify-atlas:
+    name: Notify Beacon Atlas
+    runs-on: ubuntu-latest
+    needs: [release-please, publish, publish-cli-image, mirror-images]
+    if: >-
+      always() &&
+      needs.release-please.outputs.release_created == 'true' &&
+      vars.ATLAS_DISPATCH_ENABLED == 'true' &&
+      needs.publish.result == 'success' &&
+      needs.publish-cli-image.result == 'success' &&
+      (vars.REGISTRY_MIRROR_ENABLED != 'true' || needs.mirror-images.result == 'success')
+    permissions: {}
+    steps:
+      - name: Send release event
+        env:
+          GH_TOKEN: ${{ secrets.ATLAS_DISPATCH_TOKEN }}
+          TARGET_REPO: ${{ vars.ATLAS_DISPATCH_REPO }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          gh api "repos/${TARGET_REPO}/dispatches" \
+            -f event_type=beacon-release \
+            -f "client_payload[version]=${VERSION}" \
+            -f "client_payload[tag]=${TAG_NAME}"
