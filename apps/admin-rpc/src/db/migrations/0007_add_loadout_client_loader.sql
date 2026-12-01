@@ -1,0 +1,1 @@
+ALTER TABLE `loadouts` ADD `client_loader` text DEFAULT '' NOT NULL;

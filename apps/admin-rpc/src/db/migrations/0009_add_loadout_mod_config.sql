@@ -1,0 +1,1 @@
+ALTER TABLE `loadouts` ADD `mod_config_json` text DEFAULT '[]' NOT NULL;

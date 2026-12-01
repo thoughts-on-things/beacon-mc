@@ -1,0 +1,1 @@
+DROP TABLE `loadout_handoffs`;
