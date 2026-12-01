@@ -1,0 +1,17 @@
+{
+  "title": "Beacon Atlas",
+  "pages": [
+    "index",
+    "getting-started",
+    "deploy",
+    "networking",
+    "manage",
+    "---Atlas Directory---",
+    "publish-to-atlas",
+    "privacy-and-heartbeats",
+    "---Reference---",
+    "operations",
+    "troubleshooting",
+    "..."
+  ]
+}

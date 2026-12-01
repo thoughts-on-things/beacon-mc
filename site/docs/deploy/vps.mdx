@@ -1,0 +1,183 @@
+---
+title: Hosting on a VPS
+description: Run a beacon on a cloud server end to end — provision, install Docker, deploy, and lock it down.
+---
+
+Running a beacon on your laptop is fine for trying it out, but for a server your
+friends actually use, put it on a machine that stays online. A small VPS does
+the job for a few dollars a month. This guide goes from a fresh server to a
+claimed dashboard.
+
+Want the shortest path first? [List a beacon](/launch) gives you the same
+cloud-init installer used by the manual flow below, ready to paste into any
+provider's create screen.
+
+## What you'll need
+
+- A VPS running a recent Linux (this guide uses **Ubuntu 22.04/24.04 LTS**).
+- SSH access as a user with `sudo`.
+- A plan for reaching the dashboard: [Tailscale](/docs/networking/tailscale)
+  (recommended — private, no open ports) or a
+  [custom domain](/docs/networking/custom-domain).
+
+## Sizing the server
+
+Minecraft is memory-hungry. Size for the server you want, leaving ~1 GB beyond
+the JVM for the OS, Beacon, and the live-map renderer.
+
+| Server | Players | `MC_MEMORY` | VPS RAM | vCPU |
+| --- | --- | --- | --- | --- |
+| Vanilla / Paper, small | 1–5 | `2G`–`3G` | 3–4 GB | 1–2 |
+| Paper, medium | 5–15 | `4G`–`6G` | 6–8 GB | 2 |
+| Modded / large | 10–30 | `8G`+ | 10 GB+ | 4 |
+
+<Callout type="info" title="CPU matters too">
+  Minecraft leans on fast single-core performance and RAM more than core count —
+  the main game loop runs on one thread. The Performance page reports CPU across
+  **all cores** (100% = one core), so a healthy multi-core server reads well
+  above 100%; it's only a problem when the box saturates. On a shared host, cap a
+  beacon with [`MC_CPU_LIMIT`](/docs/deploy/configuration#capping-cpu). Avoid the
+  cheapest burstable tiers for anything beyond a tiny server.
+</Callout>
+
+`MC_MEMORY` is just the JVM heap — the CLI sizes the container with extra
+off-heap headroom on top, and `beacon up` warns if your beacons' configured
+memory over-commits the host. So pick a VPS that fits the table and let the CLI
+do the math; you don't add headroom by hand.
+
+<Callout type="info" title="Don't rely on swap for Minecraft">
+  Swap can't substitute for RAM here: the JVM garbage collector walks the whole
+  heap, so a heap that spills into swap causes severe, repeated pauses — the
+  server stutters rather than dies. Right-size RAM from the table instead. Swap
+  is at most a thin cushion against the OOM killer during a brief spike, never a
+  way to run a bigger server than the box holds.
+</Callout>
+
+## Step 1 — Provision and connect
+
+Create the VPS, add your SSH key, then connect and update it:
+
+```sh
+ssh youruser@your-server-ip
+sudo apt update && sudo apt upgrade -y
+```
+
+## Step 2 — Install Docker and Node.js
+
+The CLI needs two things on the host: **Docker** (to run the stack) and
+**Node.js 20+** (to run the CLI itself). Install both from their official
+sources so you stay current:
+
+- **Docker Engine** — follow the
+  [official install guide](https://docs.docker.com/engine/install/) for your
+  distro. On a fresh Ubuntu box, Docker's
+  [convenience script](https://docs.docker.com/engine/install/ubuntu/#install-using-the-convenience-script)
+  is the quickest path:
+
+  ```sh
+  curl -fsSL https://get.docker.com | sh
+  sudo usermod -aG docker "$USER"
+  ```
+
+  Log out and back in (or run `newgrp docker`) so your user can run Docker
+  without `sudo`.
+
+- **Node.js 20+** — install from [nodejs.org/download](https://nodejs.org/en/download)
+  (the page generates the right commands for your platform and package manager),
+  or use [nvm](https://github.com/nvm-sh/nvm#installing-and-updating) and
+  `nvm install --lts`.
+
+Verify both before continuing:
+
+```sh
+docker run --rm hello-world
+node -v
+```
+
+## Step 3 — Install the Beacon CLI
+
+```sh
+curl -fsSL https://beacon-mc.io/install.sh | sh
+```
+
+If `beacon` isn't found afterward, add the install dir to your `PATH`:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+## Step 4 — Deploy
+
+Run the guided wizard and pick your ingress at the **Mode** step:
+
+```sh
+beacon
+```
+
+The wizard probes Docker, generates secrets, pins the release, pulls the
+images, starts the stack, and waits for health. On a small VPS, first-world
+generation can take up to ~90 seconds.
+
+Prefer scripted? Use `beacon create --yes` with explicit flags — see the
+[CLI reference](/docs/manage/cli).
+
+## Step 5 — Lock down the firewall
+
+Open only what your ingress needs.
+
+<Tabs items={["Tailscale mode", "Custom-domain mode"]}>
+  <Tab>
+
+Only the game port is public; the dashboard rides the tailnet:
+
+```sh
+sudo ufw allow OpenSSH
+sudo ufw allow 25565/tcp        # Minecraft players
+sudo ufw enable
+```
+
+  </Tab>
+  <Tab>
+
+Caddy also needs the web ports:
+
+```sh
+sudo ufw allow OpenSSH
+sudo ufw allow 25565/tcp        # Minecraft players
+sudo ufw allow 80/tcp           # ACME challenge + redirect
+sudo ufw allow 443/tcp          # dashboard over HTTPS
+sudo ufw enable
+```
+
+  </Tab>
+</Tabs>
+
+Apply the same rules in your provider's cloud firewall (security groups) if it
+has one — both layers must allow the traffic. More detail in
+[Ports & Access](/docs/networking).
+
+## Step 6 — Claim the dashboard
+
+Open the dashboard and claim the first admin account:
+
+```sh
+beacon admin
+```
+
+If the one-time claim URL scrolled past, run `beacon restart`, then
+`beacon logs admin-rpc` and open the latest `ADMIN CLAIM LINK`.
+
+## Keep it healthy
+
+<Cards>
+  <Card title="Back it up" href="/docs/manage/backups">
+    Turn on scheduled snapshots and copy them offsite — a VPS can fail.
+  </Card>
+  <Card title="Keep it current" href="/docs/deploy/updating">
+    Update Beacon when prompted; with the CLI it's one command.
+  </Card>
+  <Card title="Watch the load" href="/docs/troubleshooting">
+    `beacon status` and `beacon logs` surface trouble early. If the JVM is
+    being killed, raise VPS RAM or lower `MC_MEMORY`.
+  </Card>
+</Cards>

@@ -1,0 +1,105 @@
+---
+title: Run a Beacon
+description: Install the operator CLI, deploy the private stack, and claim administration.
+---
+
+A beacon is one self-hosted Minecraft server plus a private operator dashboard.
+The **Beacon CLI** handles everything on the host — it generates the Docker
+Compose files, secrets, and ingress configuration, then deploys and supervises
+the stack. You don't write Compose files or run `docker` by hand.
+
+A beacon can run indefinitely without ever appearing in a public directory.
+[Listing on the Atlas](/docs/publish-to-atlas) is a separate, explicit step.
+
+If you are starting from the public Atlas site, use
+[List a beacon](/launch) first. It walks new operators through standing a beacon
+up on any VPS with this same CLI path.
+
+<Callout type="warn" title="Alpha software">
+  Deploy on a host you control and keep backups. Review the release notes
+  before upgrading a live world.
+</Callout>
+
+## Prerequisites
+
+- **Docker** on the host: Docker Engine on Linux, or Docker Desktop on macOS /
+  Windows for local private beacons. A small Linux VPS is ideal for an
+  always-on server ([Hosting on a VPS](/docs/deploy/vps) covers provisioning
+  one from scratch).
+- **Node.js 20+** on the host (just to run the `beacon` CLI).
+- One inbound TCP port for players — the first beacon uses `25565`.
+
+## Install the CLI
+
+The installer pulls the public CLI image from Beacon's registry and links
+`beacon` onto your user `PATH`. No account, no token, no `npm install`.
+
+<CliInstallInstructions showPinned={false} />
+
+## Deploy and claim your beacon
+
+<Steps>
+  <Step>
+
+### Run guided setup
+
+```sh title="Create and deploy ~/.beacon"
+beacon
+```
+
+The onboarding wizard probes Docker, then walks you through **Preflight → Mode
+→ Details → Review → Deploy → Done**. It writes the deployment directory
+(`~/.beacon` by default), generates secrets, pins the release, streams the
+image pull and start, and waits until the stack is healthy.
+
+The **Mode** step is where you choose how the dashboard is reached:
+[Tailscale](/docs/networking/tailscale) (the default — private, no open ports)
+or a [custom domain](/docs/networking/custom-domain) with automatic TLS.
+
+  </Step>
+  <Step>
+
+### Claim the admin account
+
+When the stack is healthy, the **Done** screen prints a one-time
+`/claim?token=…` URL. Open it to create the first administrator account, then
+reopen the dashboard any time with `beacon admin`.
+
+Missed the link before claiming? See
+[I missed the admin claim URL](/docs/troubleshooting#i-missed-the-admin-claim-url).
+
+  </Step>
+  <Step>
+
+### Invite players and start playing
+
+From the dashboard you manage everything about the running server — players,
+invites, the allowlist, world settings, mods, snapshots, and the live map. See
+[Managing your beacon](/docs/manage/dashboard). Players connect to your host's
+Minecraft address on port `25565`.
+
+  </Step>
+</Steps>
+
+## Scripted setup
+
+For automation or reproducible production deploys, skip the wizard with
+`beacon create --yes` and explicit flags:
+
+```sh title="Non-interactive deploy"
+beacon create --yes \
+  --app-url https://mc.<tailnet>.ts.net \
+  --tailscale-auth-key tskey-... \
+  --mc-image itzg/minecraft-server:java25 \
+  --mc-version 26.1.2
+beacon doctor
+beacon up
+beacon status
+```
+
+Minecraft image and version are required explicit inputs. See the
+[CLI reference](/docs/manage/cli) for every command and flag.
+
+## What comes next
+
+<GettingStartedCards />
