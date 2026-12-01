@@ -1,0 +1,311 @@
+{
+  "name": "@beacon/shared",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./db": {
+      "types": "./dist/db/index.d.ts",
+      "default": "./dist/db/index.js"
+    },
+    "./db/pragmas": {
+      "types": "./dist/db/pragmas.d.ts",
+      "default": "./dist/db/pragmas.js"
+    },
+    "./rpc": {
+      "types": "./dist/rpc/index.d.ts",
+      "default": "./dist/rpc/index.js"
+    },
+    "./upgrade-status": {
+      "types": "./dist/upgrade-status.d.ts",
+      "default": "./dist/upgrade-status.js"
+    },
+    "./server-status": {
+      "types": "./dist/server-status.d.ts",
+      "default": "./dist/server-status.js"
+    },
+    "./server-presence": {
+      "types": "./dist/server-presence.d.ts",
+      "default": "./dist/server-presence.js"
+    },
+    "./server-pulse": {
+      "types": "./dist/server-pulse.d.ts",
+      "default": "./dist/server-pulse.js"
+    },
+    "./server-performance": {
+      "types": "./dist/server-performance.d.ts",
+      "default": "./dist/server-performance.js"
+    },
+    "./server-metrics": {
+      "types": "./dist/server-metrics.d.ts",
+      "default": "./dist/server-metrics.js"
+    },
+    "./smart-sleep": {
+      "types": "./dist/smart-sleep.d.ts",
+      "default": "./dist/smart-sleep.js"
+    },
+    "./chat": {
+      "types": "./dist/chat.d.ts",
+      "default": "./dist/chat.js"
+    },
+    "./chat-service": {
+      "types": "./dist/chat-service.d.ts",
+      "default": "./dist/chat-service.js"
+    },
+    "./chat-announcer-service": {
+      "types": "./dist/chat-announcer-service.d.ts",
+      "default": "./dist/chat-announcer-service.js"
+    },
+    "./console": {
+      "types": "./dist/console.d.ts",
+      "default": "./dist/console.js"
+    },
+    "./console-catalog": {
+      "types": "./dist/console-catalog.d.ts",
+      "default": "./dist/console-catalog.js"
+    },
+    "./console-tokens": {
+      "types": "./dist/console-tokens.d.ts",
+      "default": "./dist/console-tokens.js"
+    },
+    "./console-complete": {
+      "types": "./dist/console-complete.d.ts",
+      "default": "./dist/console-complete.js"
+    },
+    "./console-format": {
+      "types": "./dist/console-format.d.ts",
+      "default": "./dist/console-format.js"
+    },
+    "./console-log-service": {
+      "types": "./dist/console-log-service.d.ts",
+      "default": "./dist/console-log-service.js"
+    },
+    "./activity-service": {
+      "types": "./dist/activity-service.d.ts",
+      "default": "./dist/activity-service.js"
+    },
+    "./profile-service": {
+      "types": "./dist/profile-service.d.ts",
+      "default": "./dist/profile-service.js"
+    },
+    "./leaderboard-service": {
+      "types": "./dist/leaderboard-service.d.ts",
+      "default": "./dist/leaderboard-service.js"
+    },
+    "./summary-service": {
+      "types": "./dist/summary-service.d.ts",
+      "default": "./dist/summary-service.js"
+    },
+    "./operations-service": {
+      "types": "./dist/operations-service.d.ts",
+      "default": "./dist/operations-service.js"
+    },
+    "./managed-env-service": {
+      "types": "./dist/managed-env-service.d.ts",
+      "default": "./dist/managed-env-service.js"
+    },
+    "./docker-labels": {
+      "types": "./dist/docker-labels.d.ts",
+      "default": "./dist/docker-labels.js"
+    },
+    "./server-env-spec": {
+      "types": "./dist/server-env-spec.d.ts",
+      "default": "./dist/server-env-spec.js"
+    },
+    "./server-loader": {
+      "types": "./dist/server-loader.d.ts",
+      "default": "./dist/server-loader.js"
+    },
+    "./minecraft-version": {
+      "types": "./dist/minecraft-version.d.ts",
+      "default": "./dist/minecraft-version.js"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "default": "./dist/memory.js"
+    },
+    "./java-runtime": {
+      "types": "./dist/java-runtime.d.ts",
+      "default": "./dist/java-runtime.js"
+    },
+    "./mod-provider": {
+      "types": "./dist/mod-provider.d.ts",
+      "default": "./dist/mod-provider.js"
+    },
+    "./provider-http": {
+      "types": "./dist/provider-http.d.ts",
+      "default": "./dist/provider-http.js"
+    },
+    "./curseforge-client": {
+      "types": "./dist/curseforge-client.d.ts",
+      "default": "./dist/curseforge-client.js"
+    },
+    "./modrinth-client": {
+      "types": "./dist/modrinth-client.d.ts",
+      "default": "./dist/modrinth-client.js"
+    },
+    "./server-mods-service": {
+      "types": "./dist/server-mods-service.d.ts",
+      "default": "./dist/server-mods-service.js"
+    },
+    "./map-config-service": {
+      "types": "./dist/map-config-service.d.ts",
+      "default": "./dist/map-config-service.js"
+    },
+    "./map-dimensions": {
+      "types": "./dist/map-dimensions.d.ts",
+      "default": "./dist/map-dimensions.js"
+    },
+    "./vantage-version": {
+      "types": "./dist/vantage-version.d.ts",
+      "default": "./dist/vantage-version.js"
+    },
+    "./backup-remotes-service": {
+      "types": "./dist/backup-remotes-service.d.ts",
+      "default": "./dist/backup-remotes-service.js"
+    },
+    "./backup-policy-service": {
+      "types": "./dist/backup-policy-service.d.ts",
+      "default": "./dist/backup-policy-service.js"
+    },
+    "./backup-engine-service": {
+      "types": "./dist/backup-engine-service.d.ts",
+      "default": "./dist/backup-engine-service.js"
+    },
+    "./backup-capture-service": {
+      "types": "./dist/backup-capture-service.d.ts",
+      "default": "./dist/backup-capture-service.js"
+    },
+    "./snapshot-manifest": {
+      "types": "./dist/snapshot-manifest.d.ts",
+      "default": "./dist/snapshot-manifest.js"
+    },
+    "./client-pack": {
+      "types": "./dist/client-pack.d.ts",
+      "default": "./dist/client-pack.js"
+    },
+    "./client-pack-mrpack": {
+      "types": "./dist/client-pack-mrpack.d.ts",
+      "default": "./dist/client-pack-mrpack.js"
+    },
+    "./custom-mods": {
+      "types": "./dist/custom-mods.d.ts",
+      "default": "./dist/custom-mods.js"
+    },
+    "./custom-mods-service": {
+      "types": "./dist/custom-mods-service.d.ts",
+      "default": "./dist/custom-mods-service.js"
+    },
+    "./managed-mods": {
+      "types": "./dist/managed-mods.d.ts",
+      "default": "./dist/managed-mods.js"
+    },
+    "./spark": {
+      "types": "./dist/spark.d.ts",
+      "default": "./dist/spark.js"
+    },
+    "./bedrock-crossplay": {
+      "types": "./dist/bedrock-crossplay.d.ts",
+      "default": "./dist/bedrock-crossplay.js"
+    },
+    "./bedrock-crossplay-service": {
+      "types": "./dist/bedrock-crossplay-service.d.ts",
+      "default": "./dist/bedrock-crossplay-service.js"
+    },
+    "./voice-chat": {
+      "types": "./dist/voice-chat.d.ts",
+      "default": "./dist/voice-chat.js"
+    },
+    "./waypoint-markers": {
+      "types": "./dist/waypoint-markers.d.ts",
+      "default": "./dist/waypoint-markers.js"
+    },
+    "./biome-style": {
+      "types": "./dist/biome-style.d.ts",
+      "default": "./dist/biome-style.js"
+    },
+    "./biome-grid": {
+      "types": "./dist/biome-grid.d.ts",
+      "default": "./dist/biome-grid.js"
+    },
+    "./waypoint-service": {
+      "types": "./dist/waypoint-service.d.ts",
+      "default": "./dist/waypoint-service.js"
+    },
+    "./game-command-service": {
+      "types": "./dist/game-command-service.d.ts",
+      "default": "./dist/game-command-service.js"
+    },
+    "./worlds-service": {
+      "types": "./dist/worlds-service.d.ts",
+      "default": "./dist/worlds-service.js"
+    },
+    "./world-level-types": {
+      "types": "./dist/world-level-types.d.ts",
+      "default": "./dist/world-level-types.js"
+    },
+    "./loadouts-service": {
+      "types": "./dist/loadouts-service.d.ts",
+      "default": "./dist/loadouts-service.js"
+    },
+    "./settings-data-migration": {
+      "types": "./dist/settings-data-migration.d.ts",
+      "default": "./dist/settings-data-migration.js"
+    },
+    "./server-properties": {
+      "types": "./dist/server-properties.d.ts",
+      "default": "./dist/server-properties.js"
+    },
+    "./container-profile-service": {
+      "types": "./dist/container-profile-service.d.ts",
+      "default": "./dist/container-profile-service.js"
+    },
+    "./loadouts": {
+      "types": "./dist/loadouts.d.ts",
+      "default": "./dist/loadouts.js"
+    },
+    "./mod-config": {
+      "types": "./dist/mod-config.d.ts",
+      "default": "./dist/mod-config.js"
+    },
+    "./admin-claim-service": {
+      "types": "./dist/admin-claim-service.d.ts",
+      "default": "./dist/admin-claim-service.js"
+    },
+    "./util": {
+      "types": "./dist/util.d.ts",
+      "default": "./dist/util.js"
+    },
+    "./host-resources": {
+      "types": "./dist/host-resources.d.ts",
+      "default": "./dist/host-resources.js"
+    },
+    "./upgrade-helper": {
+      "types": "./dist/upgrade-helper.d.ts",
+      "default": "./dist/upgrade-helper.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
+  },
+  "dependencies": {
+    "@beacon/minecraft": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  }
+}
