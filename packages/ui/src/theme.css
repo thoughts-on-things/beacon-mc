@@ -1,0 +1,642 @@
+/* ---------------------------------------------------------------------------
+ * @beacon/ui: shared "Overworld" design system (v2)
+ *
+ * Tokens, keyframes, base layer, and utilities shared by every Beacon surface
+ * (the per-beacon `web` app, the public `atlas` site, and the desktop
+ * `launcher`). Import once, after `@import "tailwindcss"`, via
+ * `@import "@beacon/ui/theme.css"`.
+ *
+ * The language is **warm, crafted, and legible**. Minecraft DNA lives in the
+ * color, the pixel beacon mark, and a whisper of block bevel; everything around
+ * it is a serious modern tool. One core, two modes — a dense operator surface
+ * and a lively player surface.
+ *
+ *   Type      Bricolage Grotesque (display) · Figtree (body & UI) ·
+ *             Space Mono (data) · Silkscreen (the pixel nod, tiny labels)
+ *   Surfaces  warm near-black #100F0C → panel #1B1813 → raised #23201A,
+ *             sunken fields #0B0A08, warm tan hairlines
+ *   Accent    grass #46C97A (primary), gold #F2B53C, redstone #E76A4B,
+ *             diamond #5EC8E8, xp #9FD645
+ *
+ * App-specific rules (ambient backgrounds, the Vantage iframe frame) stay in
+ * each app's own globals.css: this file is design-system only.
+ * --------------------------------------------------------------------------- */
+
+/* Tailwind scans this package's primitives for utility-class usage. The path
+ * is resolved relative to this file, so any app importing the theme picks up
+ * the primitives without knowing where the package lives. */
+@source "./**/*.{ts,tsx}";
+
+/* ---------------------------------------------------------------------------
+ * Design tokens
+ *
+ * Tailwind v4 reads tokens from this @theme block and exposes them as utility
+ * classes (bg-background, text-muted-foreground, rounded-lg, etc) and as CSS
+ * variables (`--color-*`, `--radius-*`, `--text-*`, `--ease-*`).
+ *
+ * Token NAMES are stable across the v1 → v2 redesign: only the values change,
+ * so every consuming surface inherits the warm language automatically.
+ * --------------------------------------------------------------------------- */
+
+@theme inline {
+  --color-background: var(--bg-base);
+  --color-foreground: var(--text-primary);
+
+  --color-surface: var(--bg-elevated);
+  --color-surface-foreground: var(--text-primary);
+
+  --color-card: var(--bg-panel);
+  --color-card-foreground: var(--text-primary);
+
+  --color-popover: var(--bg-elevated);
+  --color-popover-foreground: var(--text-primary);
+
+  --color-muted: var(--bg-field);
+  --color-muted-foreground: var(--text-muted);
+
+  --color-subtle: var(--bg-field);
+  --color-subtle-foreground: var(--text-secondary);
+
+  --color-primary: var(--accent);
+  --color-primary-foreground: #0c2a18;
+
+  --color-secondary: rgba(210, 190, 150, 0.1);
+  --color-secondary-foreground: var(--text-primary);
+
+  --color-accent: rgba(70, 201, 122, 0.12);
+  /* Driven by a raw var (not a literal) so the light Atlas palette can flip it:
+   * pale mint reads on dark, but needs a dark green on parchment. */
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--danger);
+  /* Dark ember on redstone (5.7:1), mirroring the dark-on-grass primary:
+   * white on #E76A4B only reaches 3:1, short of AA for button labels. */
+  --color-destructive-foreground: #2a0d05;
+
+  --color-warning: var(--warn);
+  --color-warning-foreground: #2a1d04;
+
+  /* Text/icon color on faint danger/warning fills (bg-destructive/15,
+   * bg-warning/15): the hue itself on dark, a darker stop on parchment, where
+   * the bright redstone/gold drop under 3:1. Raw vars so palettes can flip. */
+  --color-destructive-text: var(--danger-text);
+  --color-warning-text: var(--warn-text);
+
+  --color-success: var(--accent-strong);
+  --color-success-foreground: #0c2a18;
+  /* The bright top of the grass gradient, exposed as a color token so
+   * `text-accent-strong` / `var(--color-accent-strong)` resolve (the Atlas
+   * landing hero reaches for both). */
+  --color-accent-strong: var(--accent-strong);
+
+  --color-info: var(--info);
+  --color-info-foreground: #05222c;
+
+  --color-border: var(--line-soft);
+  --color-border-strong: var(--line-strong);
+  --color-input: var(--line-soft);
+  --color-ring: rgba(70, 201, 122, 0.5);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
+  --color-text-fainter: var(--text-fainter);
+
+  /* Minecraft palette accents: used for decoration, icons, badge tones.
+   * Don't introduce these into core surface/text colors; the brand stays warm
+   * dark + grass green. Reach for these in `<Badge tone="…">`, advancement
+   * chips, and the brand-mark cube faces. */
+  --color-mc-grass: #46c97a;
+  --color-mc-grass-dark: #2e9e5c;
+  --color-mc-dirt: #a06a38;
+  --color-mc-dirt-dark: #5f3b18;
+  --color-mc-stone: #8a8170;
+  --color-mc-gold: #f2b53c;
+  --color-mc-diamond: #5ec8e8;
+  --color-mc-redstone: #e76a4b;
+  --color-mc-lapis: #5470d9;
+  --color-mc-emerald: #3fbf74;
+  --color-mc-xp: #9fd645;
+
+  /* Radius: softened from the v1 2px "block" look to a crafted 6–14px scale.
+   * Default to `rounded-lg` (14px) for cards and `rounded` (9px) for buttons,
+   * inputs, and badges. `rounded-full` only for true pills (status, avatars). */
+  --radius-pixel: 0;
+  --radius-block: 6px;
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius: 9px;
+  --radius-md: 11px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 22px;
+  --radius-full: 9999px;
+
+  /* Fonts. Each references its next/font (or @fontsource) loaded variable with
+   * a literal fallback, so utility usage (`font-mono`, `font-display`) renders
+   * the real face even before the app wires the variable. */
+  --font-sans:
+    var(--font-sans-loaded, "Figtree"), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono:
+    var(--font-mono-loaded, "Space Mono"), ui-monospace, SFMono-Regular, Menlo,
+    Monaco, Consolas, "Liberation Mono", monospace;
+  /* Display: a modern grotesque for headings, titles, and prominent numerals.
+   * Pair with `tracking-tight` on large text. NOT a pixel font — the pixel nod
+   * now lives in `--font-pixel`. */
+  --font-display:
+    var(--font-display-loaded, "Bricolage Grotesque"), "Figtree", ui-sans-serif,
+    system-ui, sans-serif;
+  /* Pixel: the Minecraft nod, for TINY uppercase labels only — eyebrows,
+   * section labels, live/status captions. Never for body, headings, or
+   * anything below ~9px; the pixel grid stops resolving. */
+  --font-pixel:
+    var(--font-pixel-loaded, "Silkscreen"), ui-monospace, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.05rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.2rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.6rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.7rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.95rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.2rem;
+  --text-4xl: 2.375rem;
+  --text-4xl--line-height: 2.55rem;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 3.15rem;
+  /* Marketing display sizes: only for full-bleed hero headlines (the Atlas
+   * immersive hero, download hero). Bricolage carries its own tight tracking,
+   * so line-heights hug the cap height for a dense, poster-like block. */
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 3.85rem;
+  --text-7xl: 4.75rem;
+  --text-7xl--line-height: 4.8rem;
+
+  --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Stepped easing for pixel-feeling motion: `steps(N)` instead of a smooth
+   * curve so the eye reads each frame discretely, like inventory animations. */
+  --ease-pixel: steps(6, end);
+
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --duration-slower: 520ms;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.36);
+  --shadow-md: 0 10px 26px -8px rgba(0, 0, 0, 0.46);
+  --shadow-lg: 0 24px 60px -16px rgba(0, 0, 0, 0.56);
+  --shadow-glow:
+    0 0 0 1px rgba(70, 201, 122, 0.18), 0 0 30px -2px rgba(70, 201, 122, 0.22);
+
+  /* "Whisper of block bevel": a soft warm highlight along the top edge — the
+   * crafted descendant of the v1 inventory-slot bevel. Compose with bg-card,
+   * bg-secondary, etc. */
+  --shadow-bevel: inset 0 1px 0 rgba(255, 240, 210, 0.05);
+  --shadow-bevel-strong:
+    inset 0 1px 0 rgba(255, 240, 210, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+
+  /* Surface / card elevation. */
+  --shadow-block-sm:
+    inset 0 1px 0 rgba(255, 240, 210, 0.04), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-block-md:
+    inset 0 1px 0 rgba(255, 240, 210, 0.05), 0 8px 20px -10px rgba(0, 0, 0, 0.55);
+  /* Hover lift for interactive cards: pairs with block-md at rest. */
+  --shadow-block-lg:
+    inset 0 1px 0 rgba(255, 240, 210, 0.06),
+    0 18px 44px -14px rgba(0, 0, 0, 0.6);
+  /* Collapsed shadow for `active:` presses. */
+  --shadow-block-press: inset 0 2px 4px rgba(0, 0, 0, 0.32);
+  /* Primary button: bright top highlight + grass glow. */
+  --shadow-block-glow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 4px 12px -4px rgba(70, 201, 122, 0.5);
+  /* Sunken form field. */
+  --shadow-field: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+  /* Floating "app window" mockups on marketing surfaces (the launcher preview,
+   * the Atlas console mock): one deep, shared drop so every fake window sits at
+   * the same altitude. Light palettes override it with a warm-tinted drop. */
+  --shadow-window:
+    0 2px 4px rgba(0, 0, 0, 0.3), 0 40px 80px -40px rgba(0, 0, 0, 0.75);
+
+  /* Named keyframes: Tailwind v4 surfaces these as `animate-*` utilities. */
+  --animate-block-bounce: block-bounce 1.6s var(--ease-spring) infinite;
+  --animate-block-float: block-float 5s ease-in-out infinite;
+  --animate-block-pop: block-pop 0.4s var(--ease-spring) both;
+  --animate-pixel-shimmer: pixel-shimmer 2.2s var(--ease-pixel) infinite;
+  --animate-pixel-pulse: pixel-pulse 1.4s steps(2, end) infinite;
+  --animate-block-spin: block-spin 0.85s steps(8, end) infinite;
+  /* Entry animations: `both` fill so the element holds its start state before
+   * the (often staggered) delay elapses, then settles on the end state.
+   * Disabled under `prefers-reduced-motion` (see base layer). */
+  --animate-fade-in: fade-in 0.4s var(--ease-emphasized) both;
+  --animate-fade-in-scale: fade-in-scale 0.5s var(--ease-emphasized) both;
+  --animate-slide-up: slide-up 0.5s var(--ease-emphasized) both;
+  /* Launcher marketing mockup (the shared `LauncherPreview` window): a slow
+   * idle bob for the 3D window and a looping install-progress fill. Both
+   * transform-only so they stay on the compositor. */
+  --animate-launcher-float: launcher-float 7s var(--ease-standard) infinite;
+  --animate-launcher-install: launcher-install 5s var(--ease-standard) infinite;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Warm surfaces, near-black → raised. */
+  --bg-base: #100f0c;
+  --bg-elevated: #23201a; /* raised: dialogs, popovers, dropdowns, menus */
+  --bg-panel: #1b1813; /* surface: cards, panels */
+  --bg-field: #0b0a08; /* sunken: inputs, wells */
+
+  /* Warm tan hairlines. `--line-rgb` composes tinted fills/dividers. */
+  --line-soft: rgba(210, 190, 150, 0.12);
+  --line-strong: rgba(210, 190, 150, 0.2);
+  --line-rgb: 210, 190, 150;
+
+  /* Warm off-white text ramp. Every step clears WCAG AA (4.5:1) for small
+   * text on base, panel, and raised surfaces: `faint` also on a
+   * `bg-secondary` fill over a panel. Don't darken these to quiet a label;
+   * drop a step (or the weight) instead. */
+  --text-primary: #f5efe3;
+  --text-secondary: #d8cfbf;
+  --text-muted: #b3a892;
+  --text-faint: #9b907a; /* ≥5.1:1 on raised */
+  --text-fainter: #928772; /* ≥4.5:1 on raised; Silkscreen micro-labels */
+
+  /* Grass green primary. `--accent-rgb` composes tinted fills, glows, meters;
+   * keep it in sync with --accent. `--accent-hi` is the gradient's bright top. */
+  --accent: #46c97a;
+  --accent-rgb: 70, 201, 122;
+  --accent-hi: #5bd98c;
+  --accent-strong: #5bd98c;
+  /* Text/icon color on faint accent fills (bg-primary/15, bg-success/15). Pale
+   * mint on the dark surfaces; the light Atlas :root overrides it to dark green. */
+  --accent-foreground: #bfe9cf;
+
+  --warn: #f2b53c;
+  --warn-rgb: 242, 181, 60;
+  --danger: #e76a4b;
+  --danger-rgb: 231, 106, 75;
+  --warn-text: #f2b53c;
+  --danger-text: #e76a4b;
+  --info: #5ec8e8; /* diamond */
+  /* Like --accent-rgb, the *-rgb channels feed decorative glows and stay the
+   * vivid dark-palette values even under light palettes (see the Atlas). */
+  --info-rgb: 94, 200, 232;
+  --xp: #9fd645;
+
+  /* Action gradients (primary / danger buttons). Exposed via the
+   * `gradient-primary` / `gradient-danger` utilities. */
+  --grad-primary: linear-gradient(180deg, #5bd98c, #46c97a);
+  --grad-danger: linear-gradient(180deg, #ee7e5f, #e0593a);
+}
+
+/* ---------------------------------------------------------------------------
+ * Keyframes
+ * --------------------------------------------------------------------------- */
+
+@keyframes block-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes block-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-2deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(2deg);
+  }
+}
+
+@keyframes block-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) translateY(8px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes pixel-shimmer {
+  0% {
+    background-position: -120% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes pixel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Flat in-plane spin for loading indicators. Stepped so it reads as a
+ * digital/block animation rather than a smooth CSS spinner. Rotates around Z
+ * only: an earlier version rotated around Y, which flipped flat icons edge-on
+ * instead of spinning them. */
+@keyframes block-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Entry animations: used to settle cards and rows in on first paint. Kept
+ * subtle (small offsets, fast curves) so a staggered grid reads as "dealt out"
+ * rather than sliding around. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes launcher-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+/* The install bar fills, holds full for a beat, then resets — looping the
+ * "download → ready" moment. scaleX from a left origin keeps it composited. */
+@keyframes launcher-install {
+  0% {
+    transform: scaleX(0.08);
+  }
+  60% {
+    transform: scaleX(0.82);
+  }
+  78%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Base layer
+ * --------------------------------------------------------------------------- */
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    height: 100%;
+  }
+
+  /* Firefox scrollbars: track the same warm hairline the WebKit thumb uses,
+   * and re-tint automatically wherever a palette overrides --line-strong. */
+  html {
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans-loaded, ""), var(--font-sans);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: rgba(var(--accent-rgb), 0.3);
+  }
+
+  /* Even out ragged multi-line headings. Card titles, dialog titles, and
+   * marketing headlines all render through h1–h3; `balance` caps out around
+   * six lines so long prose headings degrade gracefully. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--color-background),
+      0 0 0 4px var(--color-ring);
+    border-radius: var(--radius-block);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-radius: inherit;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 9999px;
+    border: 2px solid var(--color-background);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(var(--line-rgb), 0.32);
+  }
+
+  /* Honour reduced-motion: drop the decorative entry/idle animations so
+   * content lands at its resting state immediately. `both` fill on the entry
+   * keyframes means cancelling the animation leaves the element fully visible
+   * rather than stuck at opacity 0. */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade-in,
+    .animate-fade-in-scale,
+    .animate-slide-up,
+    .animate-block-pop,
+    .animate-block-float,
+    .animate-block-bounce,
+    .animate-pixel-pulse,
+    .animate-block-spin,
+    .animate-pixel-shimmer {
+      animation: none !important;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Utilities
+ * --------------------------------------------------------------------------- */
+
+@utility container-app {
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2rem);
+}
+
+@utility surface {
+  background: var(--color-card);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-block-md);
+}
+
+@utility surface-flat {
+  background: color-mix(in oklab, var(--color-card) 92%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+@utility no-scrollbar {
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* The display grotesque (Bricolage). Use on PageHeader/CardTitle/DialogTitle
+ * and prominent numerals. Tight tracking suits large weights. Numerals are
+ * tabular so live stats (player counts, TPS, uptime) don't jitter sideways as
+ * their digits tick over. */
+@utility font-display {
+  font-family: var(--font-display);
+  font-feature-settings: normal;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+
+/* The pixel nod (Silkscreen). Use ONLY on tiny uppercase labels: eyebrows,
+ * section labels, live/status captions. */
+@utility font-pixel {
+  font-family: var(--font-pixel);
+  font-feature-settings: normal;
+  letter-spacing: 0.04em;
+}
+
+/* Action gradients for primary / danger buttons. */
+@utility gradient-primary {
+  background-image: var(--grad-primary);
+}
+@utility gradient-danger {
+  background-image: var(--grad-danger);
+}
+
+/* `gradient-text` paints a single accent word in a grass→diamond clip gradient
+ * for marketing headlines — one accent word per headline, no more. Built on the
+ * raw `--accent` / `--info` vars (not the semantic tokens) so it tracks the
+ * nearest palette scope: vivid on the dark Atlas hero, a stop darker on
+ * parchment. Pair with `font-display`. */
+@utility gradient-text {
+  background-image: linear-gradient(
+    100deg,
+    var(--accent) 0%,
+    var(--accent-hi, var(--accent)) 42%,
+    var(--info) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* `block-bevel` paints the soft warm top highlight on any surface so cards and
+ * pills read as faceted rather than flat. Compose with bg-card, bg-secondary. */
+@utility block-bevel {
+  box-shadow: var(--shadow-bevel);
+}
+
+@utility block-bevel-strong {
+  box-shadow: var(--shadow-bevel-strong);
+}
+
+/* `pixel-grid` paints a faint 1px grid via CSS gradients: used on app
+ * backgrounds so the eye picks up a "graph paper" cadence behind cards. Tuned
+ * to be invisible until you look for it. */
+@utility pixel-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-border) 35%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--color-border) 35%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 16px 16px;
+}
+
+/* `pixelated` forces nearest-neighbour scaling on images: use on any `<img>`
+ * that should look chunky (player heads, sprite tiles). */
+@utility pixelated {
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+}
