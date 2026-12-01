@@ -1,0 +1,62 @@
+# Local-source Beacon dev overlay.
+#
+# Used by `just dev` with the root docker-compose.yml. It keeps the
+# production service graph but swaps shared host mounts into .beacon-dev/
+# and publishes web directly on localhost so no Tailscale/Caddy ingress is
+# needed for local verification.
+#
+# Two things are intentionally different from production:
+#   1. `web-data` is a bind mount under `${BEACON_DEV_STATE_DIR}/web-data`
+#      instead of a named Docker volume, so the migrate + seed (run in the
+#      one-shot `dev-tools` container — see scripts/beacon-dev.sh) and the
+#      stack share one SQLite file on the host.
+#   2. The `web` container has `BEACON_DEBUG_MENU=1`, which enables the
+#      floating debug menu (persona switcher, invite-token shortcuts).
+#      Never set in production — see `apps/web/src/debug/is-debug.ts`.
+
+services:
+  minecraft:
+    volumes:
+      - ${BEACON_DEV_STATE_DIR:?}/data:/data
+
+  admin-rpc:
+    volumes:
+      - ${BEACON_DEV_STATE_DIR:?}/web-data:/data
+      - ${BEACON_DEV_STATE_DIR:?}/data:/mc-data:rw
+      - ${BEACON_DEV_STATE_DIR:?}/backups:/backups:rw
+      - map-output:/map-output:rw
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  web:
+    environment:
+      BEACON_DEBUG_MENU: "1"
+    ports:
+      - "${BEACON_DEV_WEB_PORT:-3000}:3000/tcp"
+    volumes:
+      - ${BEACON_DEV_STATE_DIR:?}/web-data:/data
+      - map-output:/map-output:ro
+
+  # One-shot helper that runs the migrate + seed inside the project so the host
+  # never needs a native toolchain to build better-sqlite3 (see
+  # scripts/dev-tools.Dockerfile). No `profiles:` key, so it's always in scope
+  # for `docker compose run` yet never started by `up` (which lists services
+  # explicitly). Invoked only via `docker compose run --rm dev-tools <cmd>` from
+  # scripts/beacon-dev.sh; the web SQLite lives on the same host bind mount the
+  # stack uses, exposed here as /web-data.
+  dev-tools:
+    build:
+      context: .
+      dockerfile: scripts/dev-tools.Dockerfile
+    # Container-side SQLite paths live here, NOT as `docker compose run -e`
+    # flags: Git Bash / MSYS on Windows rewrites a leading-slash value like
+    # `/web-data/db.sqlite` into `C:/Program Files/Git/web-data/...` before it
+    # reaches docker. Compose reads these from the YAML verbatim, so they arrive
+    # intact. BEACON_DEBUG_MENU is fixed here too (the seed refuses to run
+    # without it); the slash-free, run-specific vars (BEACON_DEV_ATLAS,
+    # BEACON_SESSION_SECRET) are still passed per-invocation in
+    # scripts/beacon-dev.sh.
+    environment:
+      DB_PATH: /web-data/db.sqlite
+      BEACON_DEBUG_MENU: "1"
+    volumes:
+      - ${BEACON_DEV_STATE_DIR:?}/web-data:/web-data

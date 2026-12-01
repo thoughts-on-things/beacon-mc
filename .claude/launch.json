@@ -1,0 +1,34 @@
+{
+  "version": "0.0.1",
+  "_doc": "Preview launchers for LLM coding agents. Each just recipe is the single source of truth — keep these entries thin.",
+  "configurations": [
+    {
+      "name": "web",
+      "_doc": "Dev stack: web + admin-rpc + minecraft + Vantage on :3000, seeded with five debug personas (switch them from the debug menu). `just dev` is idempotent — re-running while the stack is up is a no-op. After it returns, the launcher tails logs so preview_stop has a process to kill; containers keep running between previews. `just down` resets state. autoPort:false because the port belongs to the Docker container, not the launcher process.",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-lc",
+        "pnpm install --frozen-lockfile && BEACON_DEV_OPEN=0 just dev && docker compose -p beacon-dev logs -f web admin-rpc"
+      ],
+      "port": 3000,
+      "autoPort": false
+    },
+    {
+      "name": "verify-web",
+      "_doc": "Host-run beacon web on :3000 against a pre-seeded /tmp/beacon-dev.sqlite, no Docker.",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-lc",
+        "set -a; . ./.env.dev; set +a; DB_PATH=/tmp/beacon-dev.sqlite exec pnpm --filter @beacon/web dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "launcher",
+      "_doc": "Beacon Launcher frontend (Vite + React) on :1420, in the browser — no Tauri/Rust required. The native window is `just launcher`.",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@beacon/launcher", "dev"],
+      "port": 1420
+    }
+  ]
+}

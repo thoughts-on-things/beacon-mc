@@ -1,0 +1,346 @@
+# Stack:
+#   minecraft  — game server, public on TCP 25565. Loader set by MC_TYPE
+#                (default PAPER); Beacon can switch it via the settings UI.
+#   admin-rpc  — privileged backend (docker.sock + RCON-write). Compose-network only.
+#   web        — Next.js app. No socket, no RCON-write. Calls admin-rpc. Listens
+#                on the compose network only; the active ingress proxy fronts it.
+#   tailscale  — ingress for COMPOSE_PROFILES=tailscale. Exposes `web` over the
+#                tailnet (Serve) or the public internet (Funnel, gated on TS_FUNNEL).
+#   caddy      — ingress for COMPOSE_PROFILES=custom-domain. Terminates TLS for
+#                BEACON_DOMAIN with an auto Let's Encrypt cert and proxies `web`.
+#
+# Ingress mode is selected by COMPOSE_PROFILES in .env: `tailscale` (default)
+# or `custom-domain`. Exactly one ingress proxy runs.
+# Public ingress: MC_HOST_PORT (Minecraft) + 443 (tailscale Funnel, or caddy + 80).
+# RCON (25575), admin-rpc (8080), web (3000) are NEVER published to the host.
+
+services:
+  minecraft:
+    image: ${MC_IMAGE:?MC_IMAGE must be set to an explicit itzg image tag, e.g. itzg/minecraft-server:java25}
+    container_name: ${MINECRAFT_CONTAINER:-minecraft}
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/beacon/minecraft-smart-sleep-entrypoint.sh"]
+    stdin_open: true
+    tty: true
+    ports:
+      - "${MC_HOST_PORT:-25565}:25565/tcp"
+      # Proximity voice (Simple Voice Chat) over UDP. Mapped 1:1 always so the
+      # binding is on the container from first boot — Beacon's managed recreates
+      # reuse the captured host profile, so the port can't be added later by a
+      # dashboard toggle alone. Harmless when voice is off (nothing binds it);
+      # open MC_VOICE_HOST_PORT at the host firewall / cloud security group when
+      # you enable voice (`beacon firewall`).
+      - "${MC_VOICE_HOST_PORT:-24454}:24454/udp"
+      # Bedrock crossplay (Geyser) over UDP. Same always-mapped pattern as voice:
+      # harmless until crossplay is enabled; open MC_BEDROCK_HOST_PORT at the
+      # host firewall when you turn it on (`beacon firewall`).
+      - "${MC_BEDROCK_HOST_PORT:-19132}:19132/udp"
+    environment:
+      EULA: "TRUE"
+      # Server loader. Seeded from .env; once Beacon's settings UI switches
+      # the loader it persists as a managed env override (see Phase 11).
+      TYPE: ${MC_TYPE:-PAPER}
+      VERSION: ${MC_VERSION:?MC_VERSION must be set to an explicit Minecraft release, e.g. 26.3}
+
+      MEMORY: ${MC_MEMORY:-12G}
+      USE_AIKAR_FLAGS: "TRUE"
+
+      ONLINE_MODE: "TRUE"
+      # Beacon is the access manager: it maintains the allowlist over RCON
+      # from /admin/people, so the server must always enforce a whitelist.
+      # These are forced TRUE on every recreate by admin-rpc (see ENFORCED_ENV
+      # in server-env-spec) and are not exposed as editable settings — seeded
+      # here only so the first boot, before any recreate, already enforces it.
+      ENABLE_WHITELIST: "TRUE"
+      ENFORCE_WHITELIST: "TRUE"
+      WHITELIST: ${MC_WHITELIST:-}
+      OPS: ${MC_OPS:-}
+
+      # The GameSpy query protocol (UDP) leaks the live player list and is a
+      # scanner enumeration vector with no upside for a private server. Pinned
+      # off explicitly; the advanced env editor can still re-enable it.
+      ENABLE_QUERY: "FALSE"
+
+      DIFFICULTY: ${MC_DIFFICULTY:-normal}
+      MODE: ${MC_MODE:-survival}
+      MOTD: ${MC_MOTD:-Minecraft Server}
+      MAX_PLAYERS: ${MC_MAX_PLAYERS:-20}
+      VIEW_DISTANCE: ${MC_VIEW_DISTANCE:-10}
+      SIMULATION_DISTANCE: ${MC_SIMULATION_DISTANCE:-10}
+      SPAWN_PROTECTION: ${MC_SPAWN_PROTECTION:-0}
+      # The pre-start wrapper selects native vs fallback before Java launches,
+      # so legacy autopause and its watchdog safeguard change atomically.
+      PAUSE_WHEN_EMPTY_SECONDS: ${MC_SMART_SLEEP_SECONDS:-60}
+      AUTOPAUSE_TIMEOUT_EST: ${MC_SMART_SLEEP_SECONDS:-60}
+      AUTOPAUSE_TIMEOUT_INIT: ${MC_SMART_SLEEP_SECONDS:-60}
+      AUTOPAUSE_TIMEOUT_KN: 5
+      AUTOPAUSE_PERIOD: 2
+      AUTOPAUSE_KNOCK_INTERFACE: eth0
+      ALLOW_NETHER: "TRUE"
+      ANNOUNCE_PLAYER_ACHIEVEMENTS: "TRUE"
+
+      TZ: ${TZ:-UTC}
+
+      ENABLE_RCON: "TRUE"
+      RCON_PASSWORD: "${MC_RCON_PASSWORD:?MC_RCON_PASSWORD must be set in .env -- generate with openssl rand -hex 24}"
+      RCON_PORT: 25575
+      # RCON is Beacon's control plane: the metrics sampler, allowlist/op
+      # reconcilers, presence/vitals, and the live-map poller all drive the
+      # server over RCON every few seconds. With the vanilla default
+      # (broadcast-rcon-to-ops=true) that housekeeping echoes `[Rcon: ...]`
+      # to every online operator's chat — constant spam to anyone playing.
+      # Default it off so the control plane stays silent in-game. Still an
+      # editable setting ("Echo RCON to ops"); flipping it back on restores
+      # the web console's async-plugin output recovery (see
+      # console-rcon-output.ts), which reads those same log echoes.
+      BROADCAST_RCON_TO_OPS: "FALSE"
+
+      # Plugins/mods fetched from Modrinth on each container start.
+      # Comma-separated project slugs. Empty by default — Beacon doesn't
+      # require any plugin or mod to run the live map (admin-rpc embeds
+      # the Vantage and renders from /data directly).
+      MODRINTH_PROJECTS: "${MC_MODRINTH_PROJECTS:-}"
+      # No CurseForge key here on purpose: admin-rpc resolves CurseForge
+      # pins to direct forgecdn URLs (itzg MODS/PLUGINS) at recreate, so
+      # the game container never talks to the CurseForge API.
+    volumes:
+      - ./data:/data
+      - ./minecraft-smart-sleep-entrypoint.sh:/beacon/minecraft-smart-sleep-entrypoint.sh:ro
+    healthcheck:
+      test: ["CMD", "mc-health"]
+      start_period: 2m
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  admin-rpc:
+    build:
+      context: .
+      dockerfile: apps/admin-rpc/Dockerfile
+    image: mc/admin-rpc:dev
+    container_name: ${ADMIN_RPC_CONTAINER:-mc-admin-rpc}
+    restart: unless-stopped
+    # Compose-network only. Never publish to host. Never expose via tailscale.
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      RCON_HOST: minecraft
+      RCON_PORT: 25575
+      RCON_PASSWORD: "${MC_RCON_PASSWORD:?MC_RCON_PASSWORD must be set in .env}"
+      ADMIN_RPC_TOKEN: "${ADMIN_RPC_TOKEN:?ADMIN_RPC_TOKEN must be set in .env -- generate with openssl rand -hex 32}"
+      PUBLIC_APP_URL: "${PUBLIC_APP_URL:?PUBLIC_APP_URL must be set in .env}"
+      DB_PATH: /data/db.sqlite
+      MINECRAFT_CONTAINER: "${MINECRAFT_CONTAINER:-minecraft}"
+      # Voice chat: the recreate path binds this UDP port onto the minecraft
+      # container (backfilling installs created before the compose port existed),
+      # and MC_PUBLIC_HOST pins voice_host for custom-domain setups.
+      MC_VOICE_HOST_PORT: "${MC_VOICE_HOST_PORT:-24454}"
+      # Bedrock crossplay: the recreate path binds this UDP port onto the
+      # minecraft container too (backfilling older installs).
+      MC_BEDROCK_HOST_PORT: "${MC_BEDROCK_HOST_PORT:-19132}"
+      MC_PUBLIC_HOST: "${MC_PUBLIC_HOST:-}"
+      DATA_DIR: /mc-data
+      BACKUPS_DIR: /backups
+      LOG_FILE: /mc-data/logs/latest.log
+      # OPTIONAL local CurseForge key. The default path is the Atlas's
+      # mod relay (registered beacons need nothing); a local key makes
+      # this beacon talk to CurseForge directly instead.
+      CF_API_KEY: "${CF_API_KEY:-}"
+      # Optional development/custom-build override. Release images include an
+      # offline bootstrap binary; normal installs follow VANTAGE_VERSION.
+      VANTAGE_BIN: "${VANTAGE_BIN:-}"
+      # Bootstrap release channel for existing installs. The admin map panel
+      # persists an explicit preference after its first apply. The cache
+      # survives admin-rpc image upgrades.
+      VANTAGE_VERSION: "${VANTAGE_VERSION:-latest}"
+      # Self-upgrade: running version, host project root, and host CLI install
+      # dir. The upgrade helper bind-mounts the project dir (for compose files)
+      # and the CLI install dir (to update the host binary). Written by the CLI.
+      # GH_TOKEN is no longer required (images are public, the release feed
+      # comes from the Atlas) but is kept for private forks / pinned images.
+      BEACON_VERSION: "${BEACON_VERSION:-}"
+      GH_TOKEN: "${GH_TOKEN:-}"
+      BEACON_PROJECT_DIR: "${BEACON_PROJECT_DIR:-}"
+      BEACON_CLI_INSTALL_DIR: "${BEACON_CLI_INSTALL_DIR:-}"
+      # Container image registry for the stack + self-upgrade. Default
+      # registry.beacon-mc.io (Beacon's own registry); set BEACON_IMAGE_REGISTRY
+      # (e.g. ghcr.io) so the dashboard upgrade helper resolves the SAME registry
+      # the release overlay pulls from, with BEACON_REGISTRY_USERNAME/PASSWORD for
+      # a private/custom registry. admin-rpc reads these and forwards them to the
+      # helper. See docs/DISTRIBUTION.md.
+      BEACON_IMAGE_REGISTRY: "${BEACON_IMAGE_REGISTRY:-}"
+      BEACON_REGISTRY_USERNAME: "${BEACON_REGISTRY_USERNAME:-}"
+      BEACON_REGISTRY_PASSWORD: "${BEACON_REGISTRY_PASSWORD:-}"
+      BEACON_CLI_IMAGE_REPO: "${BEACON_CLI_IMAGE_REPO:-}"
+      BEACON_IMAGE_REPO_PREFIX: "${BEACON_IMAGE_REPO_PREFIX:-}"
+      # Public release feed for the Updates page. Defaults to the Beacon Atlas;
+      # override only for local development against a dev Atlas.
+      BEACON_ATLAS_URL: "${BEACON_ATLAS_URL:-https://beacon-mc.io}"
+      # Atlas registration credential. The heartbeat publisher authenticates to
+      # Atlas with the client id/secret minted by `beacon auth register`.
+      # BEACON_ATLAS_INTERNAL_URL is the server-to-server reach (defaults to the
+      # public Atlas URL when empty).
+      BEACON_AUTH_CLIENT_ID: "${BEACON_AUTH_CLIENT_ID:-}"
+      BEACON_AUTH_CLIENT_SECRET: "${BEACON_AUTH_CLIENT_SECRET:-}"
+      BEACON_ATLAS_INTERNAL_URL: "${BEACON_ATLAS_INTERNAL_URL:-}"
+    volumes:
+      - web-data:/data
+      - ./data:/mc-data:rw
+      - ./backups:/backups:rw
+      # Vantage's embedded CLI writes tiles + live overlays here; web
+      # mounts the same volume read-only and serves them at /map-app/.
+      - map-output:/map-output:rw
+      # Vantage binary, Minecraft asset cache, and the live sidecar's
+      # on-demand tile cache. In live mode the `vantage server` sidecar
+      # also listens inside this container (default :8268, compose-network
+      # only, bearer-gated) — web proxies it at /map-app/live/ behind
+      # player sessions. Never published to the host.
+      - vantage-data:/var/lib/beacon:rw
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      minecraft:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: mc/web:dev
+    container_name: ${WEB_CONTAINER:-mc-web}
+    restart: unless-stopped
+    # Listens on the compose network only — never published to the host. The
+    # active ingress proxy (tailscale or caddy) reverse-proxies web:3000.
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      DB_PATH: /data/db.sqlite
+      ADMIN_RPC_URL: http://admin-rpc:8080
+      ADMIN_RPC_TOKEN: "${ADMIN_RPC_TOKEN:?}"
+      # First-party session signing (replaces Better Auth). Atlas brokers
+      # Minecraft login; this Beacon is a relying party.
+      BEACON_SESSION_SECRET: "${BEACON_SESSION_SECRET:?BEACON_SESSION_SECRET must be set in .env -- generate with openssl rand -hex 32}"
+      # The Atlas that brokers Minecraft login. BEACON_AUTH_ISSUER is the
+      # browser-facing issuer + the `iss` claim Beacon verifies;
+      # BEACON_AUTH_INTERNAL_URL is how the web container reaches Atlas for the
+      # server-to-server token + JWKS calls (defaults to the issuer). The client
+      # id/secret are written by `beacon auth register`.
+      BEACON_AUTH_ISSUER: "${BEACON_AUTH_ISSUER:?BEACON_AUTH_ISSUER must be set in .env -- the Atlas broker URL, e.g. https://beacon-mc.io}"
+      BEACON_AUTH_INTERNAL_URL: "${BEACON_AUTH_INTERNAL_URL:-}"
+      BEACON_AUTH_CLIENT_ID: "${BEACON_AUTH_CLIENT_ID:-}"
+      BEACON_AUTH_CLIENT_SECRET: "${BEACON_AUTH_CLIENT_SECRET:-}"
+      BOOTSTRAP_ADMIN_USERNAME: "${BOOTSTRAP_ADMIN_USERNAME:?BOOTSTRAP_ADMIN_USERNAME must be set in .env}"
+      # Surfaced to the UI on /pending and /map's "How to join" panel so
+      # invited players know which client version + address to connect to.
+      MC_VERSION: ${MC_VERSION:?MC_VERSION must be set to an explicit Minecraft release, e.g. 26.3}
+      MC_PUBLIC_HOST: ${MC_PUBLIC_HOST:-}
+      MC_PUBLIC_PORT: ${MC_PUBLIC_PORT:-25565}
+      # Bedrock join port shown to Bedrock members (crossplay).
+      MC_BEDROCK_HOST_PORT: ${MC_BEDROCK_HOST_PORT:-19132}
+      # Web reads Vantage output (tiles, live overlays, settings.json)
+      # from this directory at runtime. RO mount; admin-rpc owns writes.
+      MAP_OUTPUT_DIR: /map-output
+      PUBLIC_APP_URL: "${PUBLIC_APP_URL:?}"
+      # Trust the ingress proxy's client-IP header for the per-IP invite-code
+      # rate limit (see .env.example). Off by default; the instance-wide global
+      # floor always applies regardless of this flag.
+      BEACON_TRUST_PROXY_HEADERS: ${BEACON_TRUST_PROXY_HEADERS:-0}
+      # The Beacon Atlas the onboarding flow renders the live globe from. Soft
+      # default to the canonical Atlas so a fresh beacon shows other beacons out
+      # of the box; override for local development, or leave empty to render an
+      # empty globe.
+      BEACON_ATLAS_URL: "${BEACON_ATLAS_URL:-https://beacon-mc.io}"
+      # The pinned image tag is shown beside the Beacon mark in the Hub and
+      # operator Console. Keep it in lockstep with admin-rpc's upgrade target.
+      BEACON_VERSION: "${BEACON_VERSION:-}"
+    volumes:
+      - web-data:/data
+      - map-output:/map-output:ro
+    depends_on:
+      admin-rpc:
+        condition: service_healthy
+
+  # Ingress for COMPOSE_PROFILES=tailscale (the default mode).
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: ${TAILSCALE_CONTAINER:-mc-tailscale}
+    restart: unless-stopped
+    profiles:
+      - tailscale
+    hostname: ${TS_HOSTNAME:-mc}
+    environment:
+      # Soft default (`:-`, not `:?`): Compose interpolates every service in
+      # the file regardless of the active profile, so a hard requirement here
+      # would break custom-domain mode. tailscaled errors clearly if it is
+      # missing while this profile is actually active.
+      TS_AUTHKEY: "${TS_AUTHKEY:-}"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      # Default: no advertised tag — works with any plain auth key. To use
+      # Funnel (public exposure) you'll want tag:mc-server in your tailnet
+      # ACL with the `funnel` attr; once that's set, override via .env:
+      #   TS_EXTRA_ARGS=--accept-routes=false --advertise-tags=tag:mc-server
+      TS_EXTRA_ARGS: "${TS_EXTRA_ARGS:---accept-routes=false}"
+      # Funnel/Serve config is read from /config/serve.json. We start in
+      # Serve-only mode (tailnet HTTPS) and flip to Funnel by setting
+      # TS_FUNNEL=true via tailscale-serve.json (see step 7).
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale-serve.json:/config/serve.json:ro
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - net_admin
+      - sys_module
+    depends_on:
+      web:
+        condition: service_started
+    # Tailscale reaches `web` over the compose network (see tailscale-serve.json)
+    # and publishes nothing to the host -- traffic enters via the tailnet (Serve)
+    # or the public internet (Funnel), terminated by tailscaled in-container.
+
+  # Ingress for COMPOSE_PROFILES=custom-domain. Caddy obtains and renews a
+  # Let's Encrypt certificate for BEACON_DOMAIN automatically and reverse-proxies
+  # the dashboard. Needs inbound TCP 80 + 443 open on the host firewall (and the
+  # cloud provider's security list / NSG).
+  caddy:
+    image: caddy:2-alpine
+    container_name: ${CADDY_CONTAINER:-beacon-caddy}
+    restart: unless-stopped
+    profiles:
+      - custom-domain
+    ports:
+      - "${BEACON_HTTP_PORT:-80}:80/tcp"
+      - "${BEACON_HTTPS_PORT:-443}:443/tcp"
+    environment:
+      # Soft default for the same interpolation reason as TS_AUTHKEY above.
+      BEACON_DOMAIN: "${BEACON_DOMAIN:-}"
+      # ACME contact email. Caddy uses this both as the LE/ZeroSSL account
+      # contact and to auto-provision ZeroSSL EAB credentials, which lets the
+      # next cert request fall through to ZeroSSL if Let's Encrypt's 5-per-
+      # 168h-per-identifier rate limit is tripped. Required in custom mode.
+      BEACON_ACME_EMAIL: "${BEACON_ACME_EMAIL:-}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_started
+
+volumes:
+  web-data:
+  # Vantage output volume. admin-rpc writes; web reads. Persisting
+  # this lets a `docker compose down/up` cycle reuse the rendered tiles
+  # instead of re-rendering the whole world on every boot.
+  map-output:
+  vantage-data:
+  tailscale-state:
+  caddy-data:
+  caddy-config:
