@@ -1,0 +1,493 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@beacon/ui/theme.css";
+
+/* ---------------------------------------------------------------------------
+ * Minecraft chat-colour palette (`§` formatting codes)
+ *
+ * The canonical 16 colours the vanilla client renders for `§0`–`§f`. Used only
+ * by the operator console to render coloured server/plugin output (see
+ * console-format.ts). Kept app-local — it's a console concern, not a shared
+ * design-system token — and exposed by Tailwind as `text-mcf-*` utilities.
+ * --------------------------------------------------------------------------- */
+@theme {
+  --color-mcf-black: #000000;
+  --color-mcf-dark-blue: #0000aa;
+  --color-mcf-dark-green: #00aa00;
+  --color-mcf-dark-aqua: #00aaaa;
+  --color-mcf-dark-red: #aa0000;
+  --color-mcf-dark-purple: #aa00aa;
+  --color-mcf-gold: #ffaa00;
+  --color-mcf-gray: #aaaaaa;
+  --color-mcf-dark-gray: #555555;
+  --color-mcf-blue: #5555ff;
+  --color-mcf-green: #55ff55;
+  --color-mcf-aqua: #55ffff;
+  --color-mcf-red: #ff5555;
+  --color-mcf-light-purple: #ff55ff;
+  --color-mcf-yellow: #ffff55;
+  --color-mcf-white: #ffffff;
+}
+
+/* ---------------------------------------------------------------------------
+ * Ambient surfaces (app-specific)
+ *
+ * `.app-bg` paints the full app background: a faint pixel grid layered under
+ * the green/blue radial glows, so cards float over graph paper. `.map-frame`
+ * covers the Vantage iframe: kept as a class because Tailwind utilities
+ * can't easily express the `position:absolute; inset:0; border:0` requirement
+ * on a media element with the right cascade. These stay in the web app: the
+ * Vantage surface and the ambient app shell are not shared with the Hub.
+ * --------------------------------------------------------------------------- */
+
+.app-bg {
+  /* Warm Overworld ambient: a grass glow up top, a faint gold one top-right,
+   * over a warm near-black that lifts slightly toward the masthead. Glows are
+   * tied to the palette tokens (--accent-rgb / --warn-rgb) so they track the
+   * theme; the base gradient runs warm panel (#1b1813) → base (#100f0c). */
+  background:
+    radial-gradient(
+      900px 480px at 50% -120px,
+      rgba(var(--accent-rgb), 0.1),
+      transparent 70%
+    ),
+    radial-gradient(
+      720px 360px at 92% -10%,
+      rgba(var(--warn-rgb), 0.05),
+      transparent 65%
+    ),
+    linear-gradient(180deg, rgba(27, 24, 19, 0.92), rgba(16, 15, 12, 1) 46%),
+    var(--color-background);
+  position: relative;
+  /* Containment so the ::before pixel grid is layered behind children with
+   * z-index: -1 without leaking out of this stacking context. Critical: this
+   * lets us drop the previous `.app-bg > *` rule that forced
+   * `position: relative` on every direct child, including the chat bubble's
+   * `position: fixed` wrapper, which silently turned into in-flow layout and
+   * pushed the bubble below the fold on long pages. */
+  isolation: isolate;
+}
+
+.app-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(var(--line-rgb), 0.05) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(var(--line-rgb), 0.05) 1px,
+      transparent 1px
+    );
+  background-size: 24px 24px;
+  mask-image: radial-gradient(
+    ellipse 80% 60% at 50% 30%,
+    rgba(0, 0, 0, 0.9),
+    transparent 75%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 80% 60% at 50% 30%,
+    rgba(0, 0, 0, 0.9),
+    transparent 75%
+  );
+  z-index: -1;
+}
+
+.map-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * Vantage map experience
+ *
+ * Vantage injects its portable control stylesheet at runtime. The selectors
+ * below deliberately carry one extra `.beacon-vantage` scope so Beacon's
+ * token-driven Overworld skin wins without forking the viewer package. The
+ * renderer stays a real React/WebGL surface; these rules only arrange and skin
+ * its public controls.
+ * --------------------------------------------------------------------------- */
+
+.map-awaiting-render,
+.map-viewer-loading {
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      color-mix(in srgb, var(--color-primary) 12%, transparent),
+      transparent 42%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--color-border) 35%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-border) 35%, transparent) 1px,
+      transparent 1px
+    ),
+    var(--color-background);
+  background-size:
+    auto,
+    calc(var(--spacing) * 6) calc(var(--spacing) * 6),
+    calc(var(--spacing) * 6) calc(var(--spacing) * 6),
+    auto;
+}
+
+.beacon-vantage.vtg-root {
+  background: var(--color-background);
+  --vtg-accent: var(--color-primary);
+  --vtg-text: var(--color-foreground);
+  --vtg-muted: var(--color-text-muted);
+  --vtg-dim: var(--color-text-faint);
+  --vtg-line: var(--color-border-strong);
+}
+
+.beacon-vantage .vtg-glass {
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  box-shadow: var(--shadow-block-md), var(--shadow-bevel);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.beacon-vantage .vtg-panel {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-emphasized);
+}
+
+.beacon-vantage .vtg-panel.vtg-collapsed {
+  width: auto !important;
+}
+
+.beacon-vantage .vtg-panel header {
+  min-height: calc(var(--spacing) * 10);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+}
+
+.beacon-vantage .vtg-title {
+  font-family: var(--font-pixel);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+}
+
+.beacon-vantage .vtg-toggle,
+.beacon-vantage .vtg-seg,
+.beacon-vantage .vtg-seg button {
+  border-radius: var(--radius-block);
+}
+
+.beacon-vantage .vtg-toggle {
+  border-color: var(--color-border-strong);
+  background: var(--color-muted);
+  color: var(--color-text-muted);
+}
+
+.beacon-vantage .vtg-toggle.vtg-on,
+.beacon-vantage .vtg-seg button.vtg-seg-on,
+.beacon-vantage .vtg-navbtn.vtg-on {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.beacon-vantage .vtg-row,
+.beacon-vantage .vtg-navbtn,
+.beacon-vantage .vtg-depth-close {
+  border-radius: var(--radius-block);
+}
+
+.beacon-vantage .vtg-row:hover,
+.beacon-vantage .vtg-navbtn:hover,
+.beacon-vantage .vtg-depth-close:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-secondary);
+  color: var(--color-foreground);
+}
+
+.beacon-vantage .vtg-slider input[type="range"] {
+  background: var(--color-muted);
+  box-shadow: var(--shadow-field);
+}
+
+.beacon-vantage .vtg-slider input[type="range"]::-webkit-slider-thumb {
+  background: var(--color-primary);
+}
+
+.beacon-vantage .vtg-slider input[type="range"]::-moz-range-thumb {
+  background: var(--color-primary);
+}
+
+.beacon-vantage .vtg-nav {
+  bottom: calc(var(--spacing) * 3);
+  max-width: calc(100% - var(--spacing) * 6);
+  gap: calc(var(--spacing) * 0.5);
+  padding: var(--spacing);
+  overflow-x: auto;
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-emphasized);
+  scrollbar-width: none;
+}
+
+.beacon-vantage .vtg-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.beacon-vantage .vtg-navbtn {
+  width: calc(var(--spacing) * 7);
+  height: calc(var(--spacing) * 7);
+}
+
+.beacon-vantage .vtg-navbtn-text {
+  min-width: calc(var(--spacing) * 9);
+}
+
+.beacon-vantage .vtg-coords {
+  display: none;
+}
+
+.beacon-vantage .vtg-compass .vtg-n {
+  fill: var(--color-destructive);
+}
+
+.beacon-vantage .vtg-compass .vtg-s {
+  fill: var(--color-text-secondary);
+}
+
+/* The control rail.
+ *
+ * Vantage pins every corner panel — the roster, the biome legend, lighting,
+ * quality — to the same top-right corner independently, so on their own they
+ * stack on top of each other. `vantage-viewer-inner.tsx` wraps them in one
+ * element and this turns that element into the column they lay out in.
+ *
+ * Its width is published as a custom property on the map surface because the
+ * other half of the top row — Beacon's own world plate — is absolutely
+ * positioned in a different React subtree. A shared measurement is the only
+ * thing that keeps the two from overlapping at a phone width, which is why
+ * this lives here rather than as utilities on either side.
+ */
+/* The rail's own width, and what the world plate must leave beside it: the
+ * plate's inset, the rail's inset, and a gutter between them.
+ *
+ * Both are declared here so the /map shell can widen the rail at `lg`, but
+ * every `var()` below carries the same value as its fallback — the viewer is
+ * also mounted with its controls outside this shell (the home hero), and an
+ * undeclared custom property makes `width` invalid at computed-value time,
+ * which silently shrink-wraps the rail to about 100px. */
+.beacon-map-surface {
+  --map-rail-width: min(13.5rem, 42vw);
+  --map-rail-gutter: calc(var(--spacing) * 10);
+}
+
+.beacon-vantage .beacon-map-rail {
+  position: absolute;
+  top: calc(var(--spacing) * 3);
+  right: calc(var(--spacing) * 3);
+  z-index: 4;
+  display: flex;
+  width: var(--map-rail-width, min(13.5rem, 42vw));
+  max-height: calc(100% - var(--spacing) * 6);
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(var(--spacing) * 2);
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* Gaps between panels stay draggable map. */
+  pointer-events: none;
+}
+
+.beacon-vantage .beacon-map-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.beacon-vantage .beacon-map-rail > * {
+  pointer-events: auto;
+}
+
+.beacon-vantage .beacon-map-rail .vtg-panel {
+  position: static;
+  width: 100%;
+  /* Upstream's `calc(100% - 32px)` is measured against the viewport it pins
+   * itself to; inside an auto-height column it means nothing. A viewport
+   * fraction keeps a long biome legend or a full server's roster scrolling
+   * inside its own body instead of running the rail off the screen. */
+  max-height: 42vh;
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-emphasized);
+}
+
+/* A collapsed panel is just its header, so it shrinks to fit rather than
+ * holding a column's worth of empty width. */
+.beacon-vantage .beacon-map-rail .vtg-panel.vtg-collapsed {
+  width: auto !important;
+  align-self: flex-end;
+  max-height: none;
+}
+
+.beacon-map-plate {
+  max-width: calc(
+    100% - var(--map-rail-width, min(13.5rem, 42vw)) -
+      var(--map-rail-gutter, calc(var(--spacing) * 10))
+  );
+}
+
+/* Player faces are 8×8 skin pixels blown up; the package already asks for
+ * nearest-neighbour scaling, and the rounding follows Beacon's own pixelated
+ * avatars rather than upstream's softer radius. */
+.beacon-vantage .vtg-face {
+  border-radius: var(--radius-pixel);
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+}
+
+.beacon-vantage .vtg-face-blank {
+  background: var(--color-muted);
+}
+
+.beacon-vantage .vtg-follow.vtg-on {
+  color: var(--color-primary);
+}
+
+/* The dimension switcher.
+ *
+ * Upstream centres it above the map and drops it into the bottom stack on a
+ * phone. Beacon keeps it in that bottom stack at every width, joining the
+ * navigation cluster as part of one map toolbar.
+ *
+ * The top-centre slot is not available here at any viewport: Beacon's world
+ * plate owns the top-left and its width is content-driven — a long world name
+ * or a wordy status cell ("Updated 59 minutes ago") widens it without warning,
+ * and a centred row has no way to know. A switcher that lands on the plate on
+ * exactly the servers with the longest names is worse than one that always
+ * sits with the other controls.
+ *
+ * The `bottom` values clear the navigation cluster, which is the one control
+ * this row must never land on — they track its height at each breakpoint,
+ * with a couple of units of slack: both rows are sized by their font, so the
+ * gap moves a few pixels with the loaded metrics and a hairline margin is
+ * not one. */
+.beacon-vantage .vtg-dims {
+  top: auto;
+  right: auto;
+  bottom: calc(var(--spacing) * 18);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: calc(var(--spacing) * 1);
+  gap: calc(var(--spacing) * 0.5);
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-emphasized);
+}
+
+.beacon-vantage .vtg-dim-btn {
+  border-radius: var(--radius-block);
+  font-family: var(--font-pixel);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.beacon-vantage .vtg-dim-btn:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-secondary);
+  color: var(--color-foreground);
+}
+
+.beacon-vantage .beacon-vantage-depth {
+  left: calc(var(--spacing) * 3);
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-emphasized);
+}
+
+.beacon-vantage .vtg-depth-track {
+  background: linear-gradient(
+    var(--color-info),
+    var(--color-mc-grass) 12%,
+    var(--color-mc-stone) 48%,
+    var(--color-muted) 76%,
+    var(--color-background)
+  );
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-field);
+}
+
+.beacon-vantage .vtg-depth-cut {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-background) 0 calc(var(--spacing) * 1),
+    var(--color-muted) calc(var(--spacing) * 1) calc(var(--spacing) * 2)
+  );
+}
+
+.beacon-vantage .vtg-depth-thumb::before {
+  background: var(--color-primary);
+  box-shadow: var(--shadow-glow);
+}
+
+/* The global chat bubble competes with Vantage's quality panel and complete
+ * toolbar for the same bottom-right corner. Chat remains in the app nav on the
+ * immersive map surface, so the floating shortcut yields here at every width. */
+body:has(.beacon-map-surface) button[aria-label="Open chat"] {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .beacon-map-surface {
+    /* Both insets step from 3 to 4, so the reserve follows. */
+    --map-rail-gutter: calc(var(--spacing) * 12);
+  }
+
+  .beacon-vantage .vtg-nav {
+    bottom: calc(var(--spacing) * 4);
+    gap: calc(var(--spacing) * 1.5);
+    padding: calc(var(--spacing) * 1.5);
+  }
+
+  .beacon-vantage .vtg-navbtn {
+    width: calc(var(--spacing) * 7.5);
+    height: calc(var(--spacing) * 7.5);
+  }
+
+  .beacon-vantage .vtg-coords {
+    display: flex;
+  }
+
+  .beacon-vantage .beacon-map-rail {
+    top: calc(var(--spacing) * 4);
+    right: calc(var(--spacing) * 4);
+    max-height: calc(100% - var(--spacing) * 8);
+  }
+
+  /* The navigation cluster grows at this breakpoint; the dimension row above
+   * it moves with it. */
+  .beacon-vantage .vtg-dims {
+    bottom: calc(var(--spacing) * 19);
+  }
+
+  .beacon-vantage .beacon-vantage-depth {
+    left: calc(var(--spacing) * 4);
+  }
+}
+
+@media (min-width: 1024px) {
+  .beacon-map-surface {
+    --map-rail-width: 14.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beacon-vantage .vtg-panel,
+  .beacon-vantage .vtg-nav,
+  .beacon-vantage .vtg-dims,
+  .beacon-vantage .vtg-depth {
+    animation: none;
+  }
+}

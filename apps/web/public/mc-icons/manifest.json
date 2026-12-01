@@ -1,0 +1,78 @@
+{
+  "icons": {
+    "cake.png": {
+      "bytes": 8404,
+      "path": "10.%20Items/10.%20Food/Cake.png",
+      "quality": "hd",
+      "set": "items"
+    },
+    "chest.png": {
+      "bytes": 15681,
+      "path": "20.%20Blocks/33.%20Workplaces/Chest.png",
+      "quality": "hd",
+      "set": "blocks"
+    },
+    "clock.png": {
+      "bytes": 8408,
+      "path": "10.%20Items/20.%20Compass/Clock.png",
+      "quality": "hd",
+      "set": "items"
+    },
+    "compass.png": {
+      "bytes": 5270,
+      "path": "10.%20Items/20.%20Compass/Compass.png",
+      "quality": "hd",
+      "set": "items"
+    },
+    "creeper-head.png": {
+      "bytes": 15207,
+      "path": "20.%20Blocks/24.%20Skulls/Creeper_Head.png",
+      "quality": "hd",
+      "set": "blocks"
+    },
+    "diamond-pickaxe.png": {
+      "bytes": 5305,
+      "path": "10.%20Items/2.%20Pickaxes/Diamond_Pickaxe.png",
+      "quality": "hd",
+      "set": "items"
+    },
+    "diamond-sword.png": {
+      "bytes": 6311,
+      "path": "10.%20Items/1.%20Swords/Diamond_Sword.png",
+      "quality": "hd",
+      "set": "items"
+    },
+    "enchanting-table.png": {
+      "bytes": 34101,
+      "path": "20.%20Blocks/33.%20Workplaces/Enchanting_Table.png",
+      "quality": "hd",
+      "set": "blocks"
+    },
+    "experience-bottle.png": {
+      "bytes": 6823,
+      "path": "10.%20Items/15.%20Projectiles/Experience_Bottle.png",
+      "quality": "hd",
+      "set": "items"
+    },
+    "iron-pickaxe.png": {
+      "bytes": 7965,
+      "path": "10.%20Items/2.%20Pickaxes/Iron_Pickaxe.png",
+      "quality": "hd",
+      "set": "items"
+    },
+    "map.png": {
+      "bytes": 7783,
+      "path": "10.%20Items/18.%20Consumables/Map.png",
+      "quality": "hd",
+      "set": "items"
+    },
+    "totem-of-undying.png": {
+      "bytes": 8407,
+      "path": "10.%20Items/18.%20Consumables/Totem_Of_Undying.png",
+      "quality": "hd",
+      "set": "items"
+    }
+  },
+  "note": "Artwork is Minecraft / MC Legends / MC Dungeons (Mojang / Microsoft).",
+  "source": "McIcons / ccvaults.com \u2014 github.com/klashdevelopment/mcicons"
+}
