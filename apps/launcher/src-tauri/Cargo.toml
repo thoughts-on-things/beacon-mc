@@ -1,0 +1,103 @@
+[package]
+name = "beacon-launcher"
+version = "0.0.0"
+description = "Beacon Launcher — native cross-platform desktop launcher."
+authors = ["Beacon"]
+license = "Apache-2.0"
+publish = false
+edition = "2021"
+rust-version = "1.90"
+
+# The Tauri-recommended split: a lib crate (also the mobile entry point) and a
+# thin bin that calls into it.
+[lib]
+name = "beacon_launcher_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7", features = [] }
+
+# Each tauri / tauri-plugin-* crate tracks the major.minor of its @tauri-apps/*
+# npm package in ../package.json (the Tauri CLI rejects mismatched pairs), so
+# bump them together.
+[dependencies]
+tauri = { version = "2.12", features = ["macos-private-api"] }
+window-vibrancy = "0.8"
+tauri-plugin-deep-link = "2.6"
+# Self-update: check Atlas's update feed, download + verify a minisign-signed
+# bundle, and relaunch. rustls (no system OpenSSL) to match reqwest below and
+# keep the Linux compile job free of libssl; `system-proxy` restores the OS
+# proxy support the plugin's default features carry. See src/lib.rs + the
+# updater config in tauri.conf.json (endpoint + pubkey).
+tauri-plugin-updater = { version = "2.14", default-features = false, features = [
+  "rustls-tls",
+  "system-proxy",
+] }
+# Relaunch the app after an update is staged (the updater installs in place; the
+# process restart applies it).
+tauri-plugin-process = "2.4"
+# Cross-origin directory fetch from the packaged webview (the dev/preview Vite
+# proxy doesn't exist in a built app); bypasses the webview's CORS for the
+# scoped Atlas origins. See capabilities/default.json + src/lib/atlas.ts.
+tauri-plugin-http = "2.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Launch engine native ports: artifact downloads (rustls, no system OpenSSL),
+# sha1/sha256 verification, and archive extraction (natives jars + the Adoptium
+# JRE). See src/instance.rs and src/java.rs. reqwest's `rustls` feature would
+# build aws-lc-sys (C, plus NASM on Windows); `rustls-no-provider` with the ring
+# provider the updater already links keeps the build as it was, and
+# `http_client()` installs that provider before building its Client. 0.13
+# verifies certificates against the OS trust store (rustls-platform-verifier)
+# instead of bundled webpki roots.
+reqwest = { version = "0.13", default-features = false, features = [
+  "rustls-no-provider",
+  "form",
+  "http2",
+  "system-proxy",
+] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+sha1 = "0.11"
+sha2 = "0.11"
+hex = "0.4"
+# Read-only (natives jars + the Windows JRE zip), so inflate only: no zopfli.
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+flate2 = "1"
+tar = "0.4"
+
+[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
+# Keep beacon:// Play handoffs in the already-running launcher. The `deep-link`
+# feature forwards Windows/Linux protocol activations to the primary process.
+tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
+
+# Secure storage for the Microsoft refresh token (the launcher's one stored
+# secret). Per-OS native store, selected below. See src/auth.rs.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+# Detect MSIX package identity so the Store (packaged) build disables in-app
+# self-update: a packaged app updates through the Store, and Tauri's in-place
+# updater can't replace a packaged binary. Only the `ApplicationModel` feature is
+# pulled. See `running_with_package_identity` in lib.rs.
+windows = { version = "0.62", features = ["ApplicationModel"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# keyutils alone is the kernel session keyring — wiped on reboot, so players
+# would re-sign-in every boot. The persistent combo backs it with the Secret
+# Service (gnome-keyring / kwallet) over zbus: pure Rust, no libdbus, so CI
+# needs no extra system packages. `async-io` gives zbus its executor;
+# `crypto-rust` the encrypted-session cipher.
+keyring = { version = "3", features = [
+  "linux-native-async-persistent",
+  "async-io",
+  "crypto-rust",
+] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

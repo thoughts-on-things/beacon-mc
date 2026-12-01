@@ -1,0 +1,32 @@
+/* Launcher global stylesheet.
+ *
+ * Import order mirrors the Beacon web apps: Tailwind first, then the shared
+ * @beacon/ui design tokens (so <LiveEarth> and any reused primitive resolve
+ * their --color-* / font tokens), then the launcher's own native-idiom CSS
+ * last so its `.os-*` tokens layer on top. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@beacon/ui/theme.css";
+@import "./launcher.css";
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  /* The launcher fills the OS window; no page scroll of its own. */
+  overflow: hidden;
+  /* The native window supplies Mica/vibrancy where available. The launcher
+   * root paints the dark smoky fallback for browser previews and Linux. */
+  background: transparent;
+}
+
+/* The window root (`.lw-win`) fills the viewport. macOS rounds the corners and
+ * draws the frame; the prototype's floating shadow/border is intentionally
+ * gone (see launcher.css header). */
+#root > .lw-win {
+  height: 100%;
+}

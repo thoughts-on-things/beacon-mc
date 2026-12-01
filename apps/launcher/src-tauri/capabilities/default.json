@@ -1,0 +1,41 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities for the Beacon Launcher main window.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "deep-link:default",
+    "updater:default",
+    "process:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://beacon-mc.io/*" },
+        { "url": "https://*.beacon-mc.io/*" },
+        { "url": "http://localhost:3100/*" },
+        { "url": "https://*/i/*" },
+        { "url": "http://localhost:*/i/*" },
+        { "url": "https://*/api/play" },
+        { "url": "http://localhost:*/api/play" },
+        { "url": "https://*/auth/launcher/*" },
+        { "url": "http://localhost:*/auth/launcher/*" },
+        { "url": "https://api.modrinth.com/*" },
+        { "url": "https://api.curseforge.com/*" },
+        { "url": "https://piston-meta.mojang.com/*" },
+        { "url": "https://meta.fabricmc.net/*" },
+        { "url": "https://meta.quiltmc.org/*" },
+        { "url": "https://maven.neoforged.net/*" },
+        { "url": "https://maven.minecraftforge.net/*" },
+        { "url": "https://user.auth.xboxlive.com/*" },
+        { "url": "https://xsts.auth.xboxlive.com/*" },
+        { "url": "https://api.minecraftservices.com/*" }
+      ]
+    }
+  ]
+}

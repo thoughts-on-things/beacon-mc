@@ -1,0 +1,1519 @@
+/* ===========================================================================
+ * Beacon Launcher — native cross-platform launcher styles
+ *
+ * Ported from the design handoff (claude.ai/design). One shared launcher UI
+ * rendered per OS, switching only the *native idiom* via a class on the
+ * window root (set on <html> / the LauncherWindow root):
+ *   .os-mac   → macOS Tahoe / Liquid Glass   (implemented + verified)
+ *   .os-win   → Windows 11 Fluent / Mica      (tokens present; not wired yet)
+ *   .os-gnome → GNOME / libadwaita            (tokens present; not wired yet)
+ *
+ * Beacon shows through only as the grass-green accent (--accent) and the
+ * logo. Everything else defers to the platform.
+ *
+ * Divergence from the web design system (@beacon/ui / AGENTS.md) is
+ * intentional here: the launcher follows native OS idioms (vibrancy/glass,
+ * system fonts, rounded native chrome) rather than the "block & pixel" rules.
+ *
+ * Unlike the prototype, the real app fills an actual OS window, so the
+ * floating-artboard frame (border / radius / drop-shadow) is dropped — macOS
+ * draws the window frame, traffic lights, and corner rounding itself.
+ * ========================================================================= */
+
+*,*::before,*::after{box-sizing:border-box}
+
+/* Keyboard focus rings. Native apps indicate focus on keyboard nav, not on a
+ * mouse click, so we ring only on :focus-visible. Text fields and selects also
+ * brighten their border on focus (their own rules) for the familiar field look. */
+:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.field:focus-within{ border-color:var(--accent-line); }
+.set-select:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+/* ── Shared tokens ───────────────────────────────────────────────────────
+ * Aligned to the Beacon "Overworld" design system (@beacon/ui/theme.css):
+ * grass-green accent, warm near-black surfaces, warm-tan hairlines, and the
+ * Bricolage / Space Mono / Silkscreen type trio. The native OS idioms below
+ * layer their own glass/vibrancy on top; only the palette + type are shared. */
+.lw-win{
+  --accent:#46c97a;
+  --accent-press:#2e9e5c;
+  --accent-hi:#5bd98c;
+  --accent-soft:rgba(70,201,122,.15);
+  --accent-line:rgba(70,201,122,.42);
+  --accent-fg:#bfe9cf;
+
+  /* Warm-tan hairline base, straight from the design system (--line-rgb). */
+  --line-rgb:210,190,150;
+  --warm-hi:255,240,214;
+
+  --font-brand:"Bricolage Grotesque",var(--font),system-ui,sans-serif;
+  --font-tele:"Space Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+
+  --grass:#46c97a;
+  --gold:#f2b53c;
+  --cyan:#5ec8e8;
+  --red:#e76a4b;
+
+  --ok:#3fbf74;
+  --warn:#f2b53c;
+
+  --glass-blur:blur(28px) saturate(150%);
+  --glass-highlight:linear-gradient(180deg, rgba(var(--warm-hi),.09), rgba(var(--warm-hi),.02));
+  --glass-stroke:rgba(var(--line-rgb),.16);
+  --glass-stroke-soft:rgba(var(--line-rgb),.09);
+  --glass-shadow:0 1px 1px rgba(0,0,0,.25),0 18px 44px -26px rgba(0,0,0,.72);
+  --chrome-bg:rgba(28,25,20,.66);
+  --recessed-bg:linear-gradient(180deg, rgba(0,0,0,.22), rgba(0,0,0,.10));
+  --status-bg:linear-gradient(180deg, rgba(var(--warm-hi),.06), rgba(var(--warm-hi),.025));
+  --skeleton-quiet:rgba(var(--line-rgb),.09);
+  --skeleton-shine:linear-gradient(90deg, transparent 0%, rgba(var(--warm-hi),.10) 46%, transparent 100%);
+  --bar-fill:linear-gradient(180deg, #5bd98c, #46c97a);
+
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  font-feature-settings:"ss01","cv05","cv11";
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+}
+.lw-win, .lw-win *{ scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.22) transparent; }
+/* WebKit/WKWebView scrollbars: a slim glass thumb on a transparent gutter so
+ * scrollable surfaces read like native overlay scrollbars, not heavy tracks. */
+.lw-win ::-webkit-scrollbar{ width:10px; height:10px; }
+.lw-win ::-webkit-scrollbar-track{ background:transparent; }
+.lw-win ::-webkit-scrollbar-corner{ background:transparent; }
+.lw-win ::-webkit-scrollbar-thumb{ background-color:rgba(255,255,255,.18); border-radius:999px;
+  border:3px solid transparent; background-clip:padding-box; }
+.lw-win ::-webkit-scrollbar-thumb:hover{ background-color:rgba(255,255,255,.32); }
+
+/* ===========================================================================
+ * macOS — Liquid Glass / Tahoe
+ * ========================================================================= */
+.os-mac{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;
+  --text:#f5efe3;
+  --text-2:#c9bfad;
+  --text-3:#8b806c;
+  --win-radius:11px;
+  --win-border:0.5px solid rgba(var(--line-rgb),.16);
+  --tb-h:52px;
+
+  --chrome-bg:rgba(35,32,26,.60);
+  --sidebar-bg:rgba(31,28,22,.55);
+  --sidebar-w:218px;
+  --content-bg:linear-gradient(180deg, rgba(27,24,19,.86), rgba(16,15,12,.90));
+  --wallpaper:
+    radial-gradient(130% 100% at 0% 0%, rgba(70,201,122,.10), transparent 48%),
+    radial-gradient(90% 90% at 100% 0%, rgba(242,181,60,.06), transparent 52%),
+    linear-gradient(145deg, rgba(24,22,17,.95), rgba(12,11,9,.97));
+
+  --card-bg:var(--glass-highlight), rgba(38,34,27,.56);
+  --card-border:0.5px solid rgba(var(--line-rgb),.16);
+  --card-radius:14px;
+  --card-shadow:var(--glass-shadow);
+
+  --ctl-radius:9px;
+  --field-bg:linear-gradient(180deg, rgba(var(--warm-hi),.07), rgba(var(--warm-hi),.035));
+  --field-border:0.5px solid rgba(var(--line-rgb),.18);
+  --line:rgba(var(--line-rgb),.11);
+  --hover:rgba(var(--warm-hi),.06);
+  --sel:rgba(var(--warm-hi),.10);
+  --chip-bg:linear-gradient(180deg, rgba(var(--warm-hi),.075), rgba(var(--warm-hi),.035));
+  --track:rgba(var(--line-rgb),.15);
+  --dot-idle:rgba(var(--line-rgb),.38);
+
+  font-family:var(--font);
+  color:var(--text);
+  background:var(--wallpaper);
+}
+
+/* ===========================================================================
+ * Windows 11 — Fluent / Mica
+ * ========================================================================= */
+.os-win{
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,"Helvetica Neue",sans-serif;
+  --text:#f7f2e8;
+  --text-2:#cdc3b1;
+  --text-3:#988d78;
+  --win-radius:8px;
+  --win-border:1px solid rgba(var(--line-rgb),.10);
+  --tb-h:48px;
+
+  --chrome-bg:rgba(20,18,14,.42);
+  --sidebar-bg:rgba(24,21,16,.28);
+  --sidebar-w:240px;
+  --content-bg:rgba(22,20,15,.68);
+  /* Mica: warm desaturated wallpaper tint behind the whole window */
+  --wallpaper:
+    radial-gradient(920px 560px at 0% 0%, rgba(96,78,52,.22), transparent 64%),
+    radial-gradient(680px 460px at 100% 16%, rgba(70,201,122,.07), transparent 62%),
+    linear-gradient(150deg, rgba(33,30,23,.90), rgba(18,16,12,.93));
+
+  --card-bg:var(--glass-highlight), rgba(var(--warm-hi),.05);
+  --card-border:1px solid rgba(var(--line-rgb),.12);
+  --card-radius:8px;
+  --card-shadow:0 1px 2px rgba(0,0,0,.30),0 14px 36px -28px rgba(0,0,0,.78);
+
+  --ctl-radius:6px;
+  --field-bg:linear-gradient(180deg, rgba(var(--warm-hi),.06), rgba(var(--warm-hi),.03));
+  --field-border:1px solid rgba(var(--line-rgb),.13);
+  --line:rgba(var(--line-rgb),.09);
+  --hover:rgba(var(--warm-hi),.06);
+  --sel:rgba(var(--warm-hi),.09);
+  --chip-bg:linear-gradient(180deg, rgba(var(--warm-hi),.065), rgba(var(--warm-hi),.03));
+  --track:rgba(var(--line-rgb),.12);
+  --dot-idle:rgba(var(--line-rgb),.36);
+
+  font-family:var(--font);
+  color:var(--text);
+  background:var(--wallpaper);
+}
+
+/* ===========================================================================
+ * GNOME — libadwaita
+ * ========================================================================= */
+.os-gnome{
+  --font:"Cantarell","Adwaita Sans",-apple-system,system-ui,sans-serif;
+  --text:#f5efe3;
+  --text-2:#c4bba9;
+  --text-3:#8f8570;
+  --win-radius:12px;
+  --win-border:1px solid rgba(var(--line-rgb),.08);
+  --tb-h:47px;
+
+  --chrome-bg:#2a2621;
+  --sidebar-bg:#1a1712;
+  --sidebar-w:232px;
+  --content-bg:#201d18;
+  --wallpaper:linear-gradient(180deg, #242019, #1b1813);
+
+  --card-bg:linear-gradient(180deg, rgba(var(--warm-hi),.035), rgba(var(--warm-hi),.015)), #2a2621;
+  --card-border:1px solid rgba(var(--line-rgb),.09);
+  --card-radius:12px;
+  --card-shadow:0 1px 2px rgba(0,0,0,.3);
+
+  --ctl-radius:9px;
+  --field-bg:rgba(var(--warm-hi),.05);
+  --field-border:1px solid rgba(var(--line-rgb),.15);
+  --line:rgba(var(--line-rgb),.10);
+  --hover:rgba(var(--warm-hi),.05);
+  --sel:var(--accent-soft);
+  --chip-bg:rgba(var(--warm-hi),.07);
+  --track:rgba(var(--line-rgb),.13);
+  --dot-idle:rgba(var(--line-rgb),.36);
+
+  font-family:var(--font);
+  color:var(--text);
+  background:var(--wallpaper);
+}
+
+/* ===========================================================================
+ * Title bars
+ * ========================================================================= */
+.tb{ display:flex; align-items:center; flex:0 0 auto; position:relative; z-index:5; }
+
+/* macOS unified toolbar */
+.os-mac .tb{
+  height:52px; padding:0 16px;
+  gap:14px;
+  background:var(--chrome-bg);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  border-bottom:0.5px solid rgba(255,255,255,.07);
+  border-radius:var(--win-radius) var(--win-radius) 0 0;
+}
+.traffic{ display:flex; align-items:center; gap:8px; }
+.traffic i{ width:12px; height:12px; border-radius:50%; display:block;
+  box-shadow:inset 0 0 0 0.5px rgba(0,0,0,.14); }
+.traffic .tl-r{ background:#ff5f57; }
+.traffic .tl-y{ background:#febc2e; }
+.traffic .tl-g{ background:#28c840; }
+
+/* Windows caption */
+.os-win .tb{
+  height:48px; padding:0;
+  gap:0;
+  background:transparent;
+}
+.os-win .tb-title{
+  display:flex; align-items:center; gap:10px;
+  padding-left:16px; height:100%; flex:1; min-width:0;
+}
+/* Tauri drag regions only fire when the mousedown target carries the
+ * data-tauri-drag-region attribute itself — let the logo/app-name pass
+ * clicks through to the titled bar so it stays draggable everywhere. */
+.os-win .tb-title > *{ pointer-events:none; }
+.caption{ display:flex; align-items:stretch; height:100%; margin-left:auto; }
+.caption button{
+  width:46px; height:100%; border:0; background:transparent; cursor:default;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--text-2); transition:background .12s;
+}
+.caption button:hover{ background:var(--hover); }
+.caption button.cap-close:hover{ background:#c42b1c; color:#fff; }
+
+/* GNOME header bar */
+.os-gnome .tb{
+  height:47px; padding:0 8px 0 10px;
+  gap:6px;
+  background:var(--chrome-bg);
+  border-bottom:1px solid rgba(0,0,0,.4);
+  border-radius:var(--win-radius) var(--win-radius) 0 0;
+}
+.os-gnome .tb-center{
+  flex:1; min-width:0; text-align:center; height:100%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+}
+/* Tauri drag regions only fire on the attributed element itself — the title
+ * text must pass clicks through so the header stays draggable everywhere. */
+.os-gnome .tb-center > *{ pointer-events:none; }
+.os-gnome .tb-center b{ font-size:14px; font-weight:700; color:var(--text); letter-spacing:.1px; }
+.os-gnome .tb-center span{ font-size:11.5px; color:var(--text-3); margin-top:1px; }
+.gnome-ctl{ display:flex; align-items:center; gap:7px; }
+.gnome-ctl button{
+  width:26px; height:26px; border-radius:50%; border:0; cursor:default;
+  background:rgba(255,255,255,.1); color:#e3e6e7;
+  display:flex; align-items:center; justify-content:center; transition:background .12s;
+}
+.gnome-ctl button:hover{ background:rgba(255,255,255,.17); }
+.gnome-ctl button.g-close:hover{ background:#e0524a; color:#fff; }
+.hbtn{
+  width:33px; height:33px; border-radius:8px; border:0; cursor:default;
+  background:transparent; color:var(--text-2);
+  display:flex; align-items:center; justify-content:center; transition:background .12s;
+}
+.hbtn:hover{ background:var(--hover); }
+
+.tb-spacer{ flex:1; }
+
+/* Resize-drag edge strips for the undecorated GNOME window (window-chrome's
+ * <ResizeEdges/>). Above everything (the WM owns the pointer once the drag
+ * starts) but thin enough to never shadow real controls. Corners get a wider
+ * grab area, matching how GTK's own shadow-border hit zones feel. */
+.rz{ position:fixed; z-index:100; }
+.rz-n{ top:0; left:8px; right:8px; height:4px; cursor:n-resize; }
+.rz-s{ bottom:0; left:8px; right:8px; height:4px; cursor:s-resize; }
+.rz-e{ top:8px; bottom:8px; right:0; width:4px; cursor:e-resize; }
+.rz-w{ top:8px; bottom:8px; left:0; width:4px; cursor:w-resize; }
+.rz-ne{ top:0; right:0; width:10px; height:10px; cursor:ne-resize; }
+.rz-nw{ top:0; left:0; width:10px; height:10px; cursor:nw-resize; }
+.rz-se{ bottom:0; right:0; width:10px; height:10px; cursor:se-resize; }
+.rz-sw{ bottom:0; left:0; width:10px; height:10px; cursor:sw-resize; }
+
+/* App identity chip used in win/gnome title bars */
+.tb-appname{ font-size:12.5px; font-weight:600; color:var(--text-2); white-space:nowrap; }
+
+/* ===========================================================================
+ * Body = sidebar + content
+ * ========================================================================= */
+.lw-body{ flex:1; display:flex; min-height:0; position:relative; }
+
+.lw-sidebar{
+  width:var(--sidebar-w); flex:0 0 auto;
+  display:flex; flex-direction:column;
+  padding:8px 10px 12px;
+  background:var(--sidebar-bg);
+  position:relative; z-index:2;
+}
+.os-mac .lw-sidebar{
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  border-right:0.5px solid rgba(0,0,0,.07);
+}
+.os-win .lw-sidebar{ padding:4px 8px 12px; }
+.os-gnome .lw-sidebar{
+  border-right:1px solid rgba(0,0,0,.08);
+  padding:6px 8px 10px;
+}
+
+/* Brand lockup */
+.brand{ display:flex; align-items:center; gap:9px; padding:6px 8px 12px; }
+.brand .mark{ width:24px; height:24px; flex:0 0 auto; }
+.brand b{ font-size:15px; font-weight:600; letter-spacing:.2px; color:var(--text); font-family:var(--font-brand); }
+.brand small{ font-size:10px; font-weight:600; color:var(--text-3); letter-spacing:.4px;
+  text-transform:uppercase; margin-top:1px; display:block; }
+.os-win .brand{ padding-top:2px; }
+
+/* Nav */
+.nav{ display:flex; flex-direction:column; gap:2px; }
+.nav-label{ font-size:10.5px; font-weight:700; letter-spacing:.6px; text-transform:uppercase;
+  color:var(--text-3); padding:10px 10px 4px; }
+.navitem{
+  display:flex; align-items:center; gap:11px;
+  height:34px; padding:0 10px; border:0; width:100%;
+  background:transparent; color:var(--text-2);
+  font:inherit; font-size:13.5px; font-weight:500; cursor:default;
+  border-radius:var(--ctl-radius); position:relative; text-align:left;
+  transition:background .12s,color .12s;
+}
+.navitem svg{ width:17px; height:17px; flex:0 0 auto; opacity:.85; }
+.navitem:hover{ background:var(--hover); color:var(--text); }
+/* selected — mac: soft filled rounded */
+.os-mac .navitem.on{ background:var(--sel); color:var(--text); }
+.os-mac .navitem.on svg{ color:var(--accent); opacity:1; }
+/* selected — win: accent left pill + subtle fill */
+.os-win .navitem{ height:36px; font-size:14px; }
+.os-win .navitem.on{ background:var(--sel); color:var(--text); }
+.os-win .navitem.on::before{
+  content:""; position:absolute; left:-1px; top:50%; transform:translateY(-50%);
+  width:3px; height:16px; border-radius:2px; background:var(--accent);
+}
+.os-win .navitem.on svg{ color:var(--accent); opacity:1; }
+/* selected — gnome: accent tint */
+.os-gnome .navitem{ height:36px; }
+.os-gnome .navitem.on{ background:var(--accent-soft); color:var(--accent-press); }
+.os-gnome .navitem.on svg{ color:var(--accent-press); opacity:1; }
+
+.nav-foot{ margin-top:auto; display:flex; flex-direction:column; gap:3px;
+  padding-top:10px; border-top:1px solid var(--line); }
+
+/* Account row */
+.acct{ display:flex; align-items:center; gap:8px; height:42px; padding:0 10px; border-radius:var(--ctl-radius);
+  cursor:default; transition:background .12s; }
+.acct:hover{ background:var(--hover); }
+.acct .av{ position:relative; overflow:hidden; width:20px; height:20px; border-radius:6px; flex:0 0 auto;
+  display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:700;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); }
+.os-gnome .acct .av, .os-mac .acct .av{ border-radius:50%; }
+/* PlayerAvatar shows the player's MC face once a real skin loads, else the tone
+ * glyph (the username initial). The face fills the rounded avatar box. */
+.acct .av .av-glyph{ line-height:1; }
+.acct .av .av-face{ position:absolute; inset:0; border-radius:inherit; }
+.acct .who{ min-width:0; }
+.acct .who b{ display:block; font-size:12.5px; font-weight:600; color:var(--text);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.acct .who span{ display:block; font-size:11px; color:var(--text-3); }
+
+/* ===========================================================================
+ * Content
+ * ========================================================================= */
+.lw-content{
+  flex:1; min-width:0; display:flex; flex-direction:column;
+  background:var(--content-bg);
+  position:relative; overflow:hidden;
+}
+.lw-content::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(780px 520px at 20% -12%, rgba(255,255,255,.045), transparent 62%),
+    radial-gradient(680px 440px at 108% 14%, rgba(70,201,122,.05), transparent 62%);
+}
+.lw-content > *{ position:relative; }
+.os-gnome .lw-content{ border-radius:0; }
+
+.content-scroll{ flex:1; min-height:0; overflow-y:auto; overflow-x:hidden;
+  overscroll-behavior:contain; padding:22px 26px 30px; }
+.os-gnome .content-scroll{ padding:24px 28px 30px; }
+
+/* Page heading row */
+.page-head{ display:flex; align-items:center; gap:14px; margin-bottom:20px; }
+.page-head h1{ margin:0; font-size:24px; font-weight:700; letter-spacing:-.4px; color:var(--text); }
+.os-gnome .page-head h1{ font-weight:800; }
+.page-head .ph-sub{ font-size:13px; color:var(--text-3); margin-top:2px; }
+
+/* search field */
+.field{
+  display:flex; align-items:center; gap:7px; height:32px; padding:0 10px;
+  background:var(--field-bg); border:var(--field-border); border-radius:var(--ctl-radius);
+  color:var(--text-3); font-size:13px; min-width:180px;
+}
+.os-gnome .field{ height:36px; border-radius:8px; }
+.field svg{ width:14px; height:14px; }
+.field input{ border:0; background:transparent; outline:0; font:inherit; color:var(--text);
+  width:100%; }
+.field input::placeholder{ color:var(--text-3); }
+
+/* segmented control (mac) / tabs */
+.seg{ display:inline-flex; padding:2px; gap:2px; border-radius:8px;
+  background:var(--field-bg); border:var(--field-border); }
+.seg button{ border:0; background:transparent; font:inherit; font-size:12.5px; font-weight:500;
+  color:var(--text-2); padding:4px 12px; border-radius:6px; cursor:default; }
+/* Dark-theme selected segment: a lighter raised pill with legible light text
+ * (the web's white pill left light text illegible on white). */
+.seg button.on{ background:rgba(255,255,255,.16); color:var(--text); font-weight:600;
+  box-shadow:inset 0 0.5px 0 rgba(255,255,255,.22), 0 1px 2px rgba(0,0,0,.28); }
+/* Windows: a Fluent SegmentedControl — keep the base rounded pill (filled
+ * selected segment), just tighten the radii to the Windows scale. (The old
+ * underline-tab override left the container's border square, which read as an
+ * odd box around the toggle.) */
+.os-win .seg{ border-radius:6px; }
+.os-win .seg button{ border-radius:4px; padding:5px 13px; }
+
+/* ===========================================================================
+ * Buttons
+ * ========================================================================= */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  height:32px; padding:0 14px; border-radius:var(--ctl-radius);
+  font:inherit; font-size:13px; font-weight:600; cursor:default; white-space:nowrap;
+  border:var(--field-border); background:var(--field-bg); color:var(--text);
+  transition:filter .12s,background .12s;
+}
+.btn svg{ width:15px; height:15px; }
+.btn.sm{ height:27px; padding:0 11px; font-size:12px; }
+.btn.lg{ height:40px; padding:0 20px; font-size:14.5px; }
+.btn[disabled]{ opacity:.45; cursor:default; filter:none; pointer-events:none; }
+
+.btn-primary{ background:var(--accent); border:0; color:#fff;
+  box-shadow:0 1px 1px rgba(0,0,0,.12); }
+.btn-primary:hover{ filter:brightness(1.05); }
+.btn-primary:active{ background:var(--accent-press); }
+
+/* mac liquid-glass primary: subtle top sheen + inner highlight */
+.os-mac .btn-primary{
+  background:linear-gradient(180deg,#3bbe60,#2fa84f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.14);
+}
+.os-mac .btn{ box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
+
+/* win accent button: flat + control stroke */
+.os-win .btn{ background:var(--field-bg); }
+.os-win .btn-primary{ background:var(--accent); box-shadow:inset 0 -1px 0 rgba(0,0,0,.16); }
+.os-win .btn-primary:active{ background:var(--accent-press); }
+
+/* gnome: pill suggested-action for the big CTA, rounded-8 otherwise */
+.os-gnome .btn{ height:36px; font-weight:700; }
+.os-gnome .btn-primary{ box-shadow:none; }
+.os-gnome .btn.pill{ border-radius:999px; padding:0 22px; }
+
+.btn-ghost{ background:transparent; border-color:transparent; color:var(--text-2); }
+.btn-ghost:hover{ background:var(--hover); color:var(--text); }
+.os-win .btn-ghost{ background:transparent; }
+
+/* ===========================================================================
+ * Badges / chips / dots
+ * ========================================================================= */
+.chip{
+  display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 9px;
+  border-radius:999px; font-size:11.5px; font-weight:600; white-space:nowrap;
+  background:var(--chip-bg); color:var(--text-2);
+}
+.os-win .chip{ border-radius:4px; }
+.os-gnome .chip{ background:var(--chip-bg); }
+.chip svg{ width:12px; height:12px; }
+.chip.loader{ color:#e8b65f; background:rgba(233,169,58,.16); }
+.chip.ver{ color:#74d4ea; background:rgba(43,182,216,.16); font-family:var(--font-tele); font-size:11px; }
+.chip.accent{ color:#7ce6a0; background:var(--accent-soft); }
+.chip.update{ color:#7ce6a0; background:var(--accent-soft); font-size:11px; }
+.chip.update svg{ width:11px; height:11px; }
+
+.dot{ width:7px; height:7px; border-radius:50%; flex:0 0 auto; background:var(--dot-idle); }
+.dot.on{ background:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.dot.warn{ background:var(--warn); }
+
+.online{ display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--text-2); font-weight:500; }
+
+/* server icon (procedural) */
+.srv{ position:relative; flex:0 0 auto; border-radius:13px; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+  background:
+    repeating-linear-gradient(135deg, rgba(255,255,255,.14) 0 2px, transparent 2px 9px),
+    linear-gradient(150deg, var(--t1), var(--t2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(0,0,0,.08);
+  color:#fff; }
+.os-win .srv{ border-radius:8px; }
+.srv b{ font-size:1.1em; font-weight:800; letter-spacing:-.5px; font-family:var(--font-brand);
+  text-shadow:0 1px 2px rgba(0,0,0,.25); }
+.srv::after{ content:""; position:absolute; inset:0; pointer-events:none; opacity:.45; mix-blend-mode:overlay;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 1px, transparent 1px 5px); }
+
+/* ===========================================================================
+ * SERVERS VIEW — the player's installed servers, each on a loadout
+ * ========================================================================= */
+/* grid of installed servers (each pinned to one loadout) */
+.grid-label{ display:flex; align-items:center; gap:8px; margin:0 2px 12px; }
+.grid-label h3{ margin:0; font-size:11.5px; font-weight:700; color:var(--text-3); letter-spacing:.09em;
+  text-transform:uppercase; }
+.grid-label span{ font-size:12px; color:var(--text-3); }
+/* the "N MB on disk" stat in the page head */
+.page-head-stat{ font-size:12.5px; }
+.lib-empty{ padding:22px 18px; font-size:13px; text-align:center;
+  border:var(--card-border); border-radius:var(--card-radius);
+  background:var(--status-bg); box-shadow:0 1px 2px rgba(0,0,0,.16); }
+/* The grid adapts to the window instead of forcing two tracks: wide windows
+ * get three columns, the narrowest window still gets comfortable cards. */
+.lib-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:12px; }
+.lib-card{
+  display:flex; gap:13px; align-items:center; padding:13px;
+  border-radius:var(--card-radius); background:var(--card-bg);
+  border:var(--card-border); box-shadow:var(--card-shadow);
+  transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease; cursor:default;
+  position:relative;
+}
+.lib-card:hover{ border-color:var(--accent-line);
+  box-shadow:0 2px 8px rgba(0,0,0,.22), 0 18px 36px -20px rgba(0,0,0,.6); }
+.lib-card.is-clickable:hover{ transform:translateY(-1px); }
+.lib-card.is-clickable:active{ transform:translateY(0); }
+.lib-card .srv{ width:58px; height:58px; font-size:21px; align-self:flex-start; }
+.lc-main{ flex:1; min-width:0; }
+.lc-main .lc-name{ font-size:15.5px; font-weight:600; color:var(--text); letter-spacing:-.1px;
+  font-family:var(--font-brand);
+  display:flex; align-items:center; gap:7px; }
+.lc-name-text{ flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* the server's public host — its identity (friends.beacon-mc.io) */
+.lc-host{ display:block; margin-top:2px; font-size:11.5px; color:var(--text-3); letter-spacing:.01em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lc-tags{ display:flex; align-items:center; gap:6px; margin-top:9px; flex-wrap:wrap; }
+.lc-foot{ display:flex; align-items:center; gap:8px; margin-top:9px; flex-wrap:wrap; }
+.lc-dot{ color:var(--text-3); opacity:.7; }
+.lc-play{ width:38px; height:38px; border-radius:50%; flex:0 0 auto; padding:0;
+  display:flex; align-items:center; justify-content:center; }
+.os-win .lc-play{ border-radius:7px; }
+.lc-play svg{ width:15px; height:15px; margin-left:1px; }
+.lc-foot .sub{ font-size:12px; }
+
+/* on-disk cache state on a server card */
+.cache-state{ display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:500; }
+.cache-state > svg{ flex:0 0 auto; }
+.cache-state.is-ready{ color:var(--accent-fg); }
+.cache-state.is-ready > svg{ color:var(--accent); }
+.cache-state.is-cold{ color:var(--text-3); }
+.cache-state.is-pending{ color:var(--text-3); }
+
+/* "From the directory" discovery rail — reuses .lib-card, swaps the Play
+ * action for a compass that hands off to Browse. */
+.lib-section-gap{ margin-top:24px; }
+.lib-discover .lc-foot{ display:block; font-size:12px; margin-top:6px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lib-discover-go{ flex:0 0 auto; width:34px; height:34px; border-radius:50%;
+  display:grid; place-items:center; color:var(--text-3); background:var(--chip-bg);
+  transition:background .12s, color .12s; }
+.os-win .lib-discover-go{ border-radius:7px; }
+.lib-discover:hover .lib-discover-go{ color:var(--accent-press); background:var(--accent-soft); }
+
+/* ===========================================================================
+ * PROGRESS BARS & SPINNERS
+ * ========================================================================= */
+.bar{ height:8px; border-radius:999px; background:var(--track); overflow:hidden; position:relative;
+  box-shadow:inset 0 0 0 1px var(--glass-stroke-soft), inset 0 1px 2px rgba(0,0,0,.28); }
+.bar > i{ display:block; height:100%; border-radius:999px; background:var(--bar-fill);
+  position:relative; box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 12px -4px rgba(70,201,122,.75); }
+.bar.thin{ height:5px; }
+.bar.indeterminate > i{ width:34% !important; animation:lw-indet 1.4s ease-in-out infinite; }
+@keyframes lw-indet{ 0%{transform:translateX(-110%)} 100%{transform:translateX(320%)} }
+
+@keyframes lw-spin{ to{ transform:rotate(360deg) } }
+/* Spin utility for inline loading glyphs (steps, dir-status, confirm). */
+.spin{ animation:lw-spin 1s linear infinite; }
+
+.muted{ color:var(--text-3); }
+.tnum{ font-variant-numeric:tabular-nums; }
+.tele{ font-family:var(--font-tele); font-variant-numeric:tabular-nums; }
+
+/* ===========================================================================
+ * LIVE EARTH globe
+ *
+ * The real globe is the shared <LiveEarth> from @beacon/ui (canvas-rendered,
+ * with its own DOM + satellites), so the prototype's `.globe__*` placeholder
+ * styles are gone. The host only positions it via `.gh-globe` / `.cf-globe`.
+ * The keyframes below are kept — `lw-pulse` drives the live eyebrow dots.
+ * ========================================================================= */
+@keyframes lw-pulse{ 0%,100%{ opacity:1 } 50%{ opacity:.4 } }
+
+/* ===========================================================================
+ * GLOBE HERO — cinematic dark "live earth" banner inside the native app
+ * ========================================================================= */
+.globe-hero{
+  position:relative; overflow:hidden; height:clamp(240px, 36vh, 320px); margin-bottom:22px;
+  border-radius:var(--card-radius); color:#f3f6f9;
+  border:1px solid rgba(255,255,255,.09);
+  background:
+    radial-gradient(680px 460px at 76% 26%, rgba(46,158,92,.18), transparent 60%),
+    radial-gradient(520px 380px at 8% 120%, rgba(74,92,124,.20), transparent 60%),
+    linear-gradient(157deg, #191510 0%, #110e0a 52%, #0b0806 100%);
+  box-shadow:0 1px 2px rgba(0,0,0,.18),0 18px 40px -22px rgba(0,0,0,.5);
+}
+.os-mac .globe-hero{ border-radius:14px; }
+.os-win .globe-hero{ border-radius:8px; }
+.gh-grid{ position:absolute; inset:0; pointer-events:none;
+  background-image:radial-gradient(rgba(148,163,184,.12) 1px, transparent 1px);
+  background-size:26px 26px;
+  -webkit-mask-image:radial-gradient(ellipse 78% 82% at 72% 42%, #000, transparent 76%);
+  mask-image:radial-gradient(ellipse 78% 82% at 72% 42%, #000, transparent 76%); }
+.gh-scan{ position:absolute; inset:0; pointer-events:none; opacity:.5;
+  background-image:repeating-linear-gradient(0deg, rgba(148,163,184,.04) 0 1px, transparent 1px 4px); }
+.gh-globe{ position:absolute; top:50%; right:-44px; transform:translateY(-50%);
+  width:340px; height:340px; }
+@media (max-width:900px){ .gh-globe{ opacity:.4; } }
+
+.gh-content{ position:relative; z-index:3; max-width:55%; height:100%;
+  display:flex; flex-direction:column; justify-content:center; gap:8px; padding:24px 26px; }
+.gh-eyebrow{ display:inline-flex; align-items:center; gap:8px;
+  font-family:var(--font-tele); font-size:10.5px; letter-spacing:.18em; text-transform:uppercase;
+  color:#84e3aa; }
+.gh-eyebrow i{ width:6px; height:6px; border-radius:50%; background:#5bd98c;
+  box-shadow:0 0 8px #5bd98c; animation:lw-pulse 1.6s ease-in-out infinite; }
+.gh-name{ margin:0; font-family:var(--font-brand); font-weight:700; letter-spacing:-.4px;
+  font-size:clamp(28px,3.4vw,34px); line-height:1.02; color:#fff;
+  text-shadow:0 2px 18px rgba(46,158,92,.35); }
+.gh-host{ display:inline-flex; align-items:center; gap:6px;
+  font-size:12px; letter-spacing:.02em; color:rgba(226,232,240,.62); }
+.gh-host svg{ opacity:.7; }
+.gh-tagline{ margin:0; font-size:13px; line-height:1.45; color:rgba(226,232,240,.72); max-width:360px;
+  display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+.gh-meta{ display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-top:2px; }
+.gh-live{ display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#cbeED6; }
+.gh-live .dot{ background:#5bd98c; box-shadow:0 0 8px #5bd98c; }
+.gh-pill{ display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 10px; border-radius:999px;
+  font-family:var(--font-tele); font-size:11px; color:rgba(226,232,240,.82);
+  background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); }
+.os-win .gh-pill{ border-radius:4px; }
+.gh-actions{ display:flex; align-items:center; gap:10px; margin-top:8px; }
+
+/* dark-surface button overrides inside the hero */
+.globe-hero .btn{ background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.16); color:#eef2f6; }
+.globe-hero .btn:hover{ background:rgba(255,255,255,.15); }
+.globe-hero .btn-primary{ background:var(--accent); border:0; color:#fff;
+  box-shadow:0 0 0 1px rgba(74,222,128,.35),0 8px 22px -8px rgba(46,158,92,.7); }
+.os-mac .globe-hero .btn-primary{ background:linear-gradient(180deg,#41cb68,#2fa84f); }
+.globe-hero .btn-primary:hover{ filter:brightness(1.06); }
+
+.gh-corner{ position:absolute; width:9px; height:9px; pointer-events:none; z-index:3;
+  border-color:rgba(126,229,154,.55); }
+.gh-corner.tl{ top:11px; left:12px; border-top:1px solid; border-left:1px solid; }
+.gh-corner.tr{ top:11px; right:12px; border-top:1px solid; border-right:1px solid; }
+
+/* ===========================================================================
+ * FIRST-RUN FLOW — full-bleed dark stages (sign in / confirm / launching)
+ * ========================================================================= */
+.flow{
+  position:relative; flex:1; min-height:0; overflow:hidden; display:flex; color:#f3f6f9;
+  background:
+    radial-gradient(720px 520px at 78% 22%, rgba(70,201,122,.16), transparent 62%),
+    radial-gradient(560px 420px at 4% 118%, rgba(74,92,124,.18), transparent 60%),
+    linear-gradient(157deg, rgba(25,21,16,.94) 0%, rgba(17,14,10,.96) 55%, rgba(11,9,6,.98) 100%);
+}
+.flow .gh-grid, .flow .gh-scan{ position:absolute; inset:0; }
+/* The flow's one scroller: content taller than the window (the launching
+ * stepper, a long confirm summary) scrolls instead of clipping against the
+ * window edges. `margin:auto` children get safe centering for free — centered
+ * when they fit, scrollable from the top when they don't. */
+.flow-scroll{ position:relative; z-index:3; flex:1; min-width:0; display:flex;
+  overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; padding:14px 24px; }
+.flow .btn{ background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.16); color:#eef2f6; }
+.flow .btn:hover{ background:rgba(255,255,255,.15); }
+.flow .btn-primary{ background:var(--accent); border:0; color:#fff;
+  box-shadow:0 0 0 1px rgba(74,222,128,.35),0 8px 22px -8px rgba(46,158,92,.7); }
+.os-mac .flow .btn-primary{ background:linear-gradient(180deg,#43cb68,#2fa84f); }
+.flow .btn-primary:hover{ filter:brightness(1.06); }
+
+.fl-eyebrow{ display:inline-flex; align-items:center; gap:8px; font-family:var(--font-tele);
+  font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:#84e3aa; }
+.fl-eyebrow i{ width:6px; height:6px; border-radius:50%; background:#5bd98c; box-shadow:0 0 8px #5bd98c;
+  animation:lw-pulse 1.6s ease-in-out infinite; }
+
+/* — The centered glass panel (sign in / launching / end states) — */
+.flow-center{ position:relative; margin:auto; width:100%; max-width:460px; padding:28px 38px;
+  display:flex; flex-direction:column; align-items:center; text-align:center; gap:11px;
+  border:1px solid var(--glass-stroke); border-radius:24px;
+  background:linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.028));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),
+    0 1px 2px rgba(0,0,0,.18),0 26px 70px -36px rgba(0,0,0,.80);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  backdrop-filter:blur(18px) saturate(145%); }
+.signin-mark{ width:72px; height:72px; display:grid; place-items:center; border-radius:18px;
+  background:linear-gradient(180deg, rgba(70,201,122,.18), rgba(70,201,122,.08));
+  border:1px solid rgba(70,201,122,.32);
+  box-shadow:0 0 40px -6px rgba(70,201,122,.5); margin-bottom:4px; }
+.signin-title{ font-family:var(--font-brand); font-weight:600; font-size:32px; line-height:1.05; color:#fff;
+  margin:0; letter-spacing:.4px; text-shadow:0 2px 22px rgba(70,201,122,.3); }
+.signin-sub{ font-size:14px; color:rgba(226,232,240,.72); line-height:1.5; max-width:360px; margin:0; }
+.ms-btn{ display:inline-flex; align-items:center; gap:11px; height:46px; padding:0 20px; border-radius:8px;
+  border:0; cursor:default; background:#fff; color:#1a1a1a; font:inherit; font-size:14px; font-weight:600;
+  box-shadow:0 8px 24px -10px rgba(0,0,0,.7); margin-top:6px; }
+.ms-logo{ width:17px; height:17px; display:grid; grid-template-columns:1fr 1fr; gap:2px; }
+.ms-logo i{ display:block; border-radius:1px; }
+.signin-foot{ font-size:11.5px; color:rgba(150,160,175,.8); margin-top:6px; line-height:1.5; max-width:330px; }
+.signin-foot a{ color:#84e3aa; }
+.signin-foot code{ font-family:var(--font-tele); color:#9fb0c4; font-size:11px; }
+.ms-btn:disabled{ opacity:.5; }
+
+/* — Device-code sign-in — */
+.dc-code{ display:flex; align-items:center; gap:12px; margin-top:6px; }
+.dc-code code{ font-family:var(--font-tele); font-size:30px; font-weight:600; letter-spacing:.32em;
+  color:#fff; padding:12px 18px 12px 24px; border-radius:10px; background:var(--recessed-bg);
+  border:1px solid var(--glass-stroke); box-shadow:inset 0 0 24px -10px rgba(70,201,122,.45); }
+.dc-actions{ display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:14px; }
+.dc-url{ font-size:11.5px; color:rgba(160,172,188,.82); letter-spacing:.02em; }
+.dc-error{ display:flex; align-items:flex-start; gap:8px; max-width:360px; text-align:left;
+  font-size:12.5px; line-height:1.45; color:#f4b9b0; background:linear-gradient(180deg, rgba(190,70,60,.13), rgba(190,70,60,.07));
+  border:1px solid rgba(190,70,60,.3); border-radius:8px; padding:9px 12px; margin-top:2px; }
+.dc-error svg{ flex:0 0 auto; margin-top:1px; }
+
+/* — Confirm loadout — */
+.flow-confirm{ position:relative; }
+.cf-globe{ position:absolute; right:-70px; top:50%; transform:translateY(-50%); width:460px; height:460px; z-index:1; }
+/* Vertically centered while it fits; the flow scroller takes over when the
+ * summary (open mod list) grows taller than the window. */
+.cf-left{ position:relative; margin:auto 0; width:56%; max-width:540px; padding:6px 0 6px 18px;
+  display:flex; flex-direction:column; gap:12px; }
+.cf-name{ font-family:var(--font-brand); font-weight:600; font-size:40px; line-height:1; color:#fff; margin:2px 0 0;
+  letter-spacing:.5px; text-shadow:0 2px 26px rgba(70,201,122,.32); }
+.cf-tagline{ font-size:13.5px; color:rgba(226,232,240,.74); max-width:420px; line-height:1.5; margin:0; }
+.cf-host{ font-size:12px; color:rgba(176,186,200,.82); }
+.cf-host b{ color:#e6ebf0; font-weight:600; }
+.cf-compat{ display:flex; align-items:center; gap:9px; width:min(440px,100%); padding:9px 11px;
+  border:1px solid var(--accent-line); border-radius:10px; background:var(--accent-soft);
+  color:#84e3aa; font-size:11.5px; line-height:1.4; }
+.cf-compat > svg{ flex:0 0 auto; }
+.cf-compat > div{ min-width:0; display:flex; flex-direction:column; gap:1px; }
+.cf-compat b{ color:#eef4ef; font-size:12px; }
+.cf-compat span{ color:rgba(214,222,232,.78); }
+.cf-compat.is-blocked{ border-color:rgba(231,106,75,.32); background:rgba(231,106,75,.11); color:#f0a890; }
+.cf-compat.is-checking,.cf-compat.is-unchecked{ border-color:var(--glass-stroke-soft);
+  background:var(--status-bg); color:rgba(214,222,232,.78); }
+.cf-compat .spin{ color:var(--accent); }
+/* loading state while the loadout manifest resolves from the beacon */
+.cf-state{ display:flex; align-items:center; gap:10px; margin-top:8px;
+  width:fit-content; max-width:100%; padding:10px 12px;
+  border:1px solid var(--glass-stroke-soft); border-radius:12px;
+  background:var(--status-bg); box-shadow:var(--card-shadow);
+  font-size:14px; color:rgba(226,232,240,.82); }
+.cf-state .spin{ color:var(--accent); flex:0 0 auto; }
+.cf-summary{ margin:6px 0 2px; border:1px solid var(--glass-stroke-soft); border-radius:12px; overflow:hidden;
+  background:var(--status-bg); max-width:440px; box-shadow:0 1px 2px rgba(0,0,0,.18); }
+.cf-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding:8px 14px; font-size:12.5px; }
+.cf-row + .cf-row{ border-top:1px solid rgba(255,255,255,.07); }
+.cf-row .k{ color:rgba(178,188,202,.85); }
+.cf-row .v{ color:#fff; font-weight:600; }
+.cf-row .v.mono{ font-family:var(--font-tele); font-weight:500; font-size:11.5px; color:rgba(214,222,232,.92); }
+.cf-row .v.acc{ color:#84e3aa; font-family:var(--font-tele); }
+.cf-actions{ display:flex; gap:12px; margin-top:10px; align-items:center; }
+.cf-note{ font-size:11.5px; color:rgba(158,168,184,.82); display:flex; align-items:center; gap:7px; margin-top:6px; }
+.cf-note svg{ width:13px; height:13px; color:#84e3aa; }
+/* Mods row → an expandable disclosure that reveals the actual mod list. */
+.cf-row-toggle{ appearance:none; background:transparent; border:0; cursor:pointer;
+  font:inherit; color:inherit; width:100%; text-align:left; }
+.cf-row-toggle:hover{ background:rgba(255,255,255,.04); }
+.cf-row-toggle .v{ display:inline-flex; align-items:center; gap:6px; }
+.cf-chev{ opacity:.62; transition:transform .18s ease; }
+.cf-row-toggle.open .cf-chev{ transform:rotate(180deg); }
+.cf-modlist{ border-top:1px solid rgba(255,255,255,.07); max-height:198px; overflow-y:auto;
+  background:var(--recessed-bg); }
+.cf-modlist + .cf-row{ border-top:1px solid rgba(255,255,255,.07); }
+.modlist{ list-style:none; margin:0; padding:2px 0; display:flex; flex-direction:column; }
+.modrow{ display:flex; align-items:center; gap:11px; padding:8px 14px; transition:background .12s ease; }
+.modrow + .modrow{ border-top:1px solid rgba(255,255,255,.05); }
+.modrow:hover{ background:rgba(255,255,255,.035); }
+.modrow-ico{ flex:0 0 auto; width:30px; height:30px; border-radius:7px; object-fit:cover;
+  background:rgba(255,255,255,.05); image-rendering:pixelated;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.1), 0 1px 2px rgba(0,0,0,.35); }
+.modrow-ico.is-fallback{ display:grid; place-items:center; color:rgba(190,200,214,.58);
+  image-rendering:auto; box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); }
+.modrow-main{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.modrow-head{ display:flex; align-items:center; gap:8px; min-width:0; }
+.modrow-name{ flex:0 1 auto; font-size:12.5px; font-weight:600; color:#eef2f7; letter-spacing:.1px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.modrow-tag{ flex:0 0 auto; font-size:8.5px; font-weight:600; letter-spacing:.6px;
+  text-transform:uppercase; color:rgba(189,199,214,.78); border:1px solid rgba(255,255,255,.16);
+  border-radius:5px; padding:1px 5px; line-height:1.55; }
+.modrow-size{ flex:0 0 auto; margin-left:auto; padding-left:8px; font-family:var(--font-tele);
+  font-variant-numeric:tabular-nums; font-size:10.5px; color:rgba(200,210,222,.68); }
+.modrow-reason{ font-size:11px; color:rgba(176,186,200,.66); line-height:1.35;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.modrow-compat{ font-size:10.5px; color:var(--accent-press); line-height:1.35;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.modrow-compat.bad{ color:#f0a890; }
+.modrow-version{ flex:0 0 auto; min-width:156px; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.modrow-version select{ width:156px; height:26px; padding:0 24px 0 8px; border:var(--field-border);
+  border-radius:7px; background:var(--field-bg); color:var(--text-2); font:inherit; font-size:10.5px;
+  outline:0; }
+.modrow-version select:focus-visible{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+.modrow-status{ font-size:9px; font-weight:650; letter-spacing:.035em; color:var(--text-3); }
+.modrow-status.is-repaired,.modrow-status.is-updated{ color:var(--accent-press); }
+.modrow-status.is-incompatible{ color:#f0a890; }
+.modrow-status.is-unchecked{ color:var(--text-3); }
+.os-win .modrow-version select{ border-radius:4px; }
+/* A switched-off optional mod dims to read as "won't install". */
+.modrow.is-off{ opacity:.5; }
+.modrow.is-off .modrow-ico{ filter:grayscale(.7); }
+
+/* Optional-mod on/off switch: a hidden native checkbox driving a CSS track. */
+.modrow-switch{ flex:0 0 auto; margin-left:8px; position:relative;
+  width:34px; height:20px; cursor:pointer; }
+.modrow-switch input{ position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
+.modrow-switch-track{ display:block; width:34px; height:20px; border-radius:999px;
+  background:rgba(255,255,255,.12); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+  transition:background .14s ease; }
+.modrow-switch-thumb{ position:absolute; top:3px; left:3px; width:14px; height:14px;
+  border-radius:50%; background:#e7ecf2; box-shadow:0 1px 2px rgba(0,0,0,.4);
+  transition:transform .14s cubic-bezier(.22,.61,.36,1); }
+.modrow-switch input:checked + .modrow-switch-track{ background:var(--accent); }
+.modrow-switch input:checked + .modrow-switch-track .modrow-switch-thumb{ transform:translateX(14px); }
+.modrow-switch input:focus-visible + .modrow-switch-track{
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 0 0 2px var(--accent-soft); }
+.os-win .modrow-switch-track{ border-radius:4px; }
+.os-win .modrow-switch-thumb{ border-radius:3px; }
+
+/* — Launching — */
+.launch-beacon{ position:relative; width:84px; height:72px; display:grid; place-items:center; margin-bottom:2px; }
+.launch-beam{ position:absolute; bottom:38px; left:50%; width:16px; height:180px; z-index:0;
+  transform:translateX(-50%); transform-origin:bottom; border-radius:10px; filter:blur(3px);
+  background:linear-gradient(to top, rgba(70,201,122,.75), rgba(126,229,154,.04));
+  animation:beam-pulse 1.9s ease-in-out infinite; }
+.launch-beacon svg{ position:relative; z-index:1; }
+@keyframes beam-pulse{ 0%,100%{ opacity:.5; transform:translateX(-50%) scaleY(.88); } 50%{ opacity:1; transform:translateX(-50%) scaleY(1.06); } }
+.launch-status{ font-family:var(--font-tele); font-size:12px; color:rgba(190,200,214,.9); letter-spacing:.04em; }
+.launch-status .blink{ color:#84e3aa; }
+.launch-beacon.is-error{ filter:grayscale(.5); opacity:.7; }
+.launch-beacon.is-error svg{ color:#e2675f; }
+.launch-tip{ margin-top:6px; display:flex; gap:9px; align-items:center; padding:10px 14px; border-radius:12px;
+  background:var(--status-bg); border:1px solid var(--glass-stroke-soft); font-size:12px;
+  color:rgba(200,210,220,.82); max-width:380px; text-align:left; }
+.launch-tip svg{ width:15px; height:15px; flex:0 0 auto; color:#e8b65f; }
+
+/* — Game session: live status chip + log console — */
+.flow-center.is-wide{ max-width:780px; }
+.session-chip{ display:inline-flex; align-items:center; gap:8px; height:26px; padding:0 13px; border-radius:999px;
+  font-family:var(--font-tele); font-size:11px; letter-spacing:.07em; text-transform:uppercase;
+  color:#84e3aa; background:rgba(126,229,154,.09); border:1px solid rgba(126,229,154,.28); }
+.session-chip i{ width:7px; height:7px; border-radius:50%; background:currentColor;
+  animation:chip-pulse 1.7s ease-in-out infinite; }
+.session-chip.is-error{ color:#ef8a83; background:rgba(226,103,95,.09); border-color:rgba(226,103,95,.32); }
+.session-chip.is-error i, .session-chip.is-idle i{ animation:none; }
+.session-chip.is-idle{ color:var(--text-2); background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.14); }
+@keyframes chip-pulse{ 0%,100%{ opacity:1; } 50%{ opacity:.3; } }
+.log-console{ width:100%; margin-top:6px; text-align:left; border-radius:12px; overflow:hidden;
+  border:1px solid rgba(255,255,255,.12); background:rgba(6,9,13,.62); }
+.log-console-head{ display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:6px 8px 6px 13px; border-bottom:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.045); }
+.log-console-title{ font-family:var(--font-tele); font-size:11px; letter-spacing:.07em;
+  text-transform:uppercase; color:var(--text-2); }
+.log-console-body{ margin:0; height:250px; overflow:auto; padding:10px 13px;
+  font:11.5px/1.6 ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  color:#c9d1dc; white-space:pre-wrap; word-break:break-word; overscroll-behavior:contain; }
+.log-line{ display:block; }
+.log-line.is-warn{ color:#e8b65f; }
+.log-line.is-error{ color:#ef8a83; }
+.log-empty{ color:var(--text-3); font-style:italic; }
+
+/* Install phase stepper (resolve→download→java→spawn) with a connector rail,
+ * recessed into its own glass inset so the phases read as one unit. */
+.launch-sub{ font-size:13px; color:rgba(214,222,232,.64); margin-top:2px; }
+.launch-steps{ list-style:none; margin:6px 0 0; padding:14px 16px 13px; width:100%; max-width:344px;
+  display:flex; flex-direction:column; text-align:left;
+  background:var(--recessed-bg); border:1px solid var(--glass-stroke-soft); border-radius:14px;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.20); }
+.lstep{ position:relative; display:flex; gap:12px; padding-bottom:13px; }
+.lstep:last-child{ padding-bottom:0; }
+/* the rail from each step's icon down to the next, filled green once passed */
+.lstep:not(:last-child)::before{ content:""; position:absolute; left:10px; top:22px; bottom:2px; width:2px;
+  border-radius:2px; background:var(--track); transition:background .3s ease; }
+.lstep.is-done:not(:last-child)::before{ background:var(--accent); }
+.lstep-ico{ position:relative; z-index:1; width:21px; height:21px; flex:0 0 auto; border-radius:50%;
+  display:grid; place-items:center; border:1.5px solid rgba(255,255,255,.18);
+  background:var(--status-bg); color:rgba(190,200,214,.7); transition:border-color .25s, background .25s, box-shadow .25s; }
+.lstep.is-done .lstep-ico{ border-color:var(--accent); background:var(--accent); color:#fff; }
+.lstep.is-active .lstep-ico{ border-color:var(--accent); color:#84e3aa;
+  background:rgba(70,201,122,.12); box-shadow:0 0 0 4px rgba(70,201,122,.1); }
+.lstep-body{ flex:1 1 auto; min-width:0; padding-top:2px; display:flex; flex-direction:column; gap:7px; }
+.lstep-label{ font-size:13px; font-weight:500; color:rgba(190,200,214,.55); transition:color .25s ease; }
+.lstep.is-active .lstep-label{ color:#fff; font-weight:600; }
+.lstep.is-done .lstep-label{ color:rgba(214,222,232,.82); }
+.lstep-bar{ width:100%; max-width:100%; margin:1px 0 0; }
+.lstep-bar > i{ transition:width .2s linear; }
+.lstep-meta{ font-family:var(--font-tele); font-size:10.5px; color:rgba(176,186,200,.7);
+  font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* ===========================================================================
+ * BROWSE SERVERS — full live globe + native master/detail list
+ * ========================================================================= */
+.browse{ flex:1; min-height:0; display:flex; flex-direction:column; padding:22px 26px 24px; }
+
+/* directory connection status, beside the page title */
+.dir-status{ display:inline-flex; align-items:center; gap:6px; margin-left:10px;
+  min-height:24px; padding:2px 8px; border-radius:999px;
+  background:var(--chip-bg); border:1px solid var(--glass-stroke-soft);
+  font-size:12px; color:var(--text-3); }
+.dir-status .spin{ animation:lw-spin 1s linear infinite; }
+.dir-retry{ display:inline-flex; align-items:center; gap:4px; margin-left:6px;
+  border:var(--field-border); background:var(--field-bg); color:var(--text-2);
+  font:inherit; font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:999px;
+  cursor:default; transition:border-color .12s, color .12s; }
+.dir-retry:hover{ border-color:var(--accent-line); color:var(--text); }
+.dir-retry svg{ width:12px; height:12px; }
+
+.browse-main{ flex:1; min-height:0; display:flex; gap:16px; }
+
+/* the cinematic globe panel (left) */
+.browse-globe{
+  flex:1; min-width:0; position:relative; overflow:hidden;
+  border-radius:14px; border:1px solid rgba(255,255,255,.09); color:#f3f6f9;
+  background:
+    radial-gradient(620px 460px at 60% 34%, rgba(46,158,92,.16), transparent 60%),
+    radial-gradient(480px 360px at 8% 116%, rgba(74,92,124,.18), transparent 60%),
+    linear-gradient(157deg, #191510 0%, #110e0a 52%, #0b0806 100%);
+  box-shadow:0 1px 2px rgba(0,0,0,.18),0 18px 40px -22px rgba(0,0,0,.5);
+}
+.os-win .browse-globe{ border-radius:8px; }
+.bg-globe{ position:absolute; inset:0; display:grid; place-items:center; }
+.bg-hint{ position:absolute; left:14px; bottom:12px; right:14px; z-index:3;
+  display:flex; align-items:center; justify-content:space-between;
+  font-family:var(--font-tele); font-size:10.5px; letter-spacing:.04em; color:rgba(148,163,184,.85); }
+.bg-hint span{ display:inline-flex; align-items:center; gap:6px; }
+.bg-hint svg{ opacity:.8; }
+
+/* the list / detail column (right) */
+/* The list/detail column tracks the window instead of a hard 330px, so the
+ * globe keeps real room at the minimum window size. */
+.browse-side{ width:clamp(340px, 34%, 440px); flex:0 0 auto; display:flex; flex-direction:column; min-height:0; }
+
+.browse-controls{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+/* Popups size to their content (so "North America" / "Most players online"
+ * never clip) and wrap to a second row when they can't share one. */
+.browse-controls .set-select{ flex:1 1 auto; width:auto; }
+
+.browse-list{ flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:6px;
+  padding-right:2px; }
+.browse-row{
+  display:flex; align-items:center; gap:11px; width:100%; text-align:left;
+  padding:10px 12px; border:var(--card-border); border-radius:var(--card-radius);
+  background:var(--card-bg); box-shadow:var(--card-shadow); color:var(--text);
+  font:inherit; cursor:default; transition:border-color .12s,background .12s;
+}
+.browse-row:hover{ border-color:var(--accent-line); }
+.browse-row.on{ border-color:var(--accent-line); background:var(--sel); }
+.browse-row .bdot{ width:9px; height:9px; border-radius:50%; flex:0 0 auto;
+  box-shadow:0 0 7px -1px currentColor; }
+.br-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.br-name{ font-size:14px; font-weight:600; color:var(--text); font-family:var(--font-brand);
+  letter-spacing:.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.br-sub{ font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.browse-empty{ display:flex; flex-direction:column; gap:6px; padding:28px 12px; text-align:center;
+  border:var(--card-border); border-radius:var(--card-radius);
+  background:var(--status-bg); box-shadow:0 1px 2px rgba(0,0,0,.16); }
+.browse-empty p{ margin:0; font-size:14px; font-weight:600; color:var(--text); }
+.browse-empty span{ font-size:12.5px; line-height:1.5; }
+
+/* loading skeleton — shimmer rows that mirror the result list's metrics */
+.browse-skel{ display:flex; flex-direction:column; gap:6px; }
+.skel-row{ display:flex; align-items:center; gap:11px; padding:10px 12px;
+  border:var(--card-border); border-radius:var(--card-radius); background:var(--card-bg);
+  box-shadow:var(--card-shadow); position:relative; overflow:hidden; isolation:isolate; }
+.skel-row::after{ content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:var(--skeleton-shine); transform:translateX(-120%);
+  animation:skel-sweep 1.9s ease-in-out infinite; }
+.skel-dot{ width:9px; height:9px; border-radius:50%; flex:0 0 auto; }
+.skel-line{ flex:1; height:11px; border-radius:6px; }
+.skel-pill{ width:42px; height:11px; border-radius:6px; flex:0 0 auto; }
+.skel-dot, .skel-line, .skel-pill{
+  background:var(--skeleton-quiet); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
+@keyframes skel-sweep{ 0%{ transform:translateX(-120%) } 58%,100%{ transform:translateX(120%) } }
+
+/* selected-beacon detail */
+.browse-detail{ flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:11px;
+  padding:5px 2px 8px; }
+.browse-back{ align-self:flex-start; margin-bottom:2px; padding-left:6px; }
+.bd-name{ margin:0; font-family:var(--font-brand); font-size:26px; font-weight:600; letter-spacing:.3px;
+  color:var(--text); }
+.bd-vibe{ margin:0; font-size:13px; line-height:1.5; color:var(--text-2); }
+.bd-meta{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:1px; }
+.bd-tele{ font-size:10.5px; letter-spacing:.06em; color:var(--text-3); margin-top:2px; }
+.bd-tele b{ color:var(--accent-press); }
+.bd-actions{ display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; }
+.bd-actions .btn{ flex:1 1 150px; min-width:0; }
+.bd-actions .btn[disabled]{ opacity:.45; cursor:default; }
+.bd-note{ display:flex; align-items:flex-start; gap:8px; padding:10px 12px;
+  border-radius:var(--card-radius); font-size:12px; line-height:1.45;
+  border:1px solid var(--glass-stroke-soft); background:var(--status-bg);
+  color:var(--text-2); user-select:none; }
+.bd-note svg{ flex:0 0 auto; margin-top:1px; }
+.bd-note.ok{ border-color:rgba(70,201,122,.26); background:rgba(70,201,122,.09); color:#bdeccb; }
+.bd-note.ok svg{ color:var(--accent); }
+.bd-note.warn{ border-color:rgba(233,169,58,.26); background:rgba(233,169,58,.08); color:#dcc99d; }
+.bd-note.warn svg{ color:var(--gold); }
+
+/* ===========================================================================
+ * SETTINGS — native form rows
+ * ========================================================================= */
+.set-scroll{ max-width:680px; }
+.set-section{ margin-bottom:26px; }
+.set-section h3{ margin:0 2px 10px; font-size:12px; font-weight:700; letter-spacing:.5px;
+  text-transform:uppercase; color:var(--text-3); }
+.set-row{
+  display:flex; align-items:center; gap:18px; padding:14px 16px;
+  border:var(--card-border); background:var(--card-bg); box-shadow:var(--card-shadow);
+}
+.set-row:first-of-type{ border-radius:var(--card-radius) var(--card-radius) 0 0; }
+.set-row:last-of-type{ border-radius:0 0 var(--card-radius) var(--card-radius); }
+.set-section .set-row + .set-row{ border-top:0; }
+.set-label{ flex:1; min-width:0; }
+.set-label b{ display:block; font-size:13.5px; font-weight:600; color:var(--text); }
+.set-label span{ display:block; font-size:12px; color:var(--text-3); margin-top:2px; line-height:1.45; }
+
+.set-select{
+  height:30px; padding:0 28px 0 10px; border:var(--field-border); border-radius:var(--ctl-radius);
+  background:var(--field-bg); color:var(--text); font:inherit; font-size:13px; cursor:default;
+  appearance:none; -webkit-appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 9px center;
+}
+.set-select:focus{ outline:0; border-color:var(--accent-line); }
+.set-select option{ color:#1a1a1a; }
+
+/* Memory as a RAM stick: chip segments (one per GB) that fill to the value,
+ * with a gold contact-pin strip along the bottom edge. Click or drag to set. */
+.ram{ display:flex; align-items:center; gap:14px; flex:0 0 auto; }
+.ram-stick{ position:relative; display:flex; align-items:flex-end; gap:3px;
+  width:224px; height:36px; padding:6px 7px 10px; border-radius:6px; cursor:pointer;
+  outline:none; touch-action:none;
+  background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+  border:0.5px solid rgba(255,255,255,.10); }
+.ram-stick:focus-visible{ border-color:var(--accent-line); box-shadow:0 0 0 2px var(--accent-soft); }
+/* gold contact pins */
+.ram-stick::after{ content:""; position:absolute; left:7px; right:7px; bottom:3.5px; height:2.5px;
+  border-radius:1px; opacity:.6;
+  background:repeating-linear-gradient(90deg, var(--gold) 0 3px, transparent 3px 6px); }
+.ram-cell{ flex:1 1 0; align-self:stretch; border-radius:2px; background:rgba(255,255,255,.08);
+  transition:background .08s ease, box-shadow .08s ease; }
+.ram-cell.on{ background:linear-gradient(180deg, var(--grass), var(--accent));
+  box-shadow:0 0 6px var(--accent-soft); }
+.ram-val{ min-width:64px; font-size:14px; font-weight:700; color:var(--text); }
+.ram-val small{ margin-left:3px; font-size:11px; font-weight:600; color:var(--text-3); }
+
+.set-dir{ display:flex; align-items:center; gap:9px; flex:0 0 auto; }
+.set-dir-field{ min-width:240px; }
+.set-dir-field input{ font-family:var(--font-tele); font-size:11.5px; }
+
+/* A settings row whose control sits BELOW the label (the wide JVM-args field). */
+.set-row-stacked{ flex-direction:column; align-items:stretch; gap:10px; }
+.set-jvm-field{ width:100%; font-family:var(--font-tele); font-size:11.5px; }
+.set-jvm-field input{ font-family:var(--font-tele); font-size:11.5px; }
+
+/* Window size: Default/Custom toggle + width × height inputs. */
+.set-window{ display:flex; align-items:center; gap:10px; flex:0 0 auto; flex-wrap:wrap;
+  justify-content:flex-end; }
+.set-window-dims{ display:flex; align-items:center; gap:7px; }
+.set-window-num{ width:68px; height:30px; padding:0 8px; text-align:center;
+  border:var(--field-border); border-radius:var(--ctl-radius);
+  background:var(--field-bg); color:var(--text); font:inherit; font-size:13px;
+  font-variant-numeric:tabular-nums; }
+.set-window-num:focus{ outline:0; border-color:var(--accent-line); }
+.set-window-x{ color:var(--text-3); font-size:12px; }
+
+
+.set-account{ display:flex; align-items:center; gap:14px; padding:12px 14px;
+  border:var(--card-border); border-radius:var(--card-radius); background:var(--card-bg);
+  box-shadow:var(--card-shadow); }
+.set-account .acct{ flex:1; pointer-events:none; }
+.set-account .acct .av{ width:38px; height:38px; font-size:15px; }
+.set-account .acct .who b{ font-size:14px; }
+.set-signout{ flex:0 0 auto; }
+
+/* Danger button (destructive confirms, e.g. uninstall). */
+.btn-danger{ background:var(--red); border:0; color:#fff; box-shadow:0 1px 1px rgba(0,0,0,.14); }
+.btn-danger:hover{ filter:brightness(1.06); }
+.btn-danger:active{ filter:brightness(.95); }
+.os-mac .btn-danger{ background:linear-gradient(180deg,#e6605a,#d8463f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 3px rgba(0,0,0,.18); }
+
+/* ===========================================================================
+ * UPDATE BANNER — slim self-update bar below the title bar
+ * ========================================================================= */
+.update-bar{
+  flex:0 0 auto; z-index:4; display:flex; align-items:center; gap:10px;
+  padding:0 16px; height:38px;
+  background:
+    linear-gradient(180deg, rgba(70,201,122,.15), rgba(70,201,122,.08)),
+    var(--chrome-bg);
+  border-bottom:1px solid var(--accent-line); color:var(--text);
+  font-size:13px;
+}
+.update-bar > svg{ flex:0 0 auto; color:var(--accent); }
+.update-bar.is-ready > svg{ color:var(--accent); }
+.update-bar .ub-text{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.update-bar .ub-text b{ font-weight:600; }
+.update-bar .ub-actions{ margin-left:auto; display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+.update-bar .btn.sm{ height:24px; }
+.ub-x{ width:24px; height:24px; border:0; background:transparent; color:var(--text-3);
+  border-radius:var(--ctl-radius); display:grid; place-items:center; cursor:default;
+  transition:background .12s, color .12s; }
+.ub-x:hover{ background:var(--hover); color:var(--text); }
+.update-bar .ub-bar{ margin-left:auto; width:120px; height:5px; border-radius:999px;
+  background:var(--track); overflow:hidden; flex:0 0 auto;
+  box-shadow:inset 0 0 0 1px var(--glass-stroke-soft); }
+.update-bar .ub-bar > i{ display:block; height:100%; border-radius:999px; background:var(--bar-fill);
+  transition:width .2s linear; }
+
+@media (prefers-reduced-motion: reduce){
+  .bar.indeterminate > i,
+  .skel-row::after,
+  .spin,
+  .fl-eyebrow i,
+  .gh-eyebrow i,
+  .launch-beam{
+    animation:none;
+  }
+}
+
+/* Settings → Updates control */
+.set-update{ display:flex; align-items:center; gap:12px; flex:0 0 auto; }
+.set-update-ver{ font-size:13px; font-weight:600; color:var(--text-2); }
+.set-update-status{ display:inline-flex; align-items:center; gap:7px; font-size:12.5px;
+  color:var(--text-2); }
+.set-update-status .spin{ color:var(--accent); }
+.set-update-status.ok{ color:var(--accent-press); }
+.set-update-status.ok svg{ color:var(--accent); }
+
+/* ===========================================================================
+ * WINDOWS 11 — Fluent pass (largest platform; lean into native)
+ *
+ * Layered Mica surfaces, reveal-on-hover cards, Fluent accent/standard
+ * buttons, and the signature accent-underline text field. Scoped to `.os-win`
+ * (appended last so it wins over the shared rules) so macOS / GNOME are
+ * untouched.
+ * ========================================================================= */
+/* Mica: a quieter desaturated base with a faint accent breath up top; content
+ * layers as a translucent sheet over it. */
+.os-win .lw-content{
+  background:linear-gradient(180deg, rgba(33,35,41,.72), rgba(24,26,31,.8));
+}
+.os-win .lw-content::before{
+  background:
+    radial-gradient(1100px 340px at 50% -12%, rgba(70,201,122,.06), transparent 60%),
+    radial-gradient(820px 520px at 10% -8%, rgba(120,140,170,.05), transparent 62%);
+}
+
+/* Fluent cards: crisp 1px stroke + layer fill, with a reveal on hover (the fill
+ * lifts and the stroke brightens) rather than a heavy shadow jump. */
+.os-win .lib-card,
+.os-win .srv-card,
+.os-win .browse-row{
+  background:linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.03));
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:0 1px 1px rgba(0,0,0,.2);
+}
+.os-win .lib-card:hover,
+.os-win .srv-card:hover,
+.os-win .browse-row:hover{
+  background:linear-gradient(180deg, rgba(255,255,255,.085), rgba(255,255,255,.045));
+  border-color:rgba(255,255,255,.16);
+  box-shadow:0 2px 4px rgba(0,0,0,.24), 0 12px 28px -18px rgba(0,0,0,.6);
+}
+
+/* Fluent standard button: a subtle control fill + 1px stroke. (Defined before
+ * the accent button so the accent background wins for `.btn.btn-primary`.) */
+.os-win .btn{
+  background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.045));
+  border:1px solid rgba(255,255,255,.10);
+  box-shadow:0 1px 0 rgba(0,0,0,.12);
+}
+.os-win .btn:hover{ background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.06)); }
+
+/* Fluent accent button: a top inner highlight over a darker base edge. */
+.os-win .btn-primary{
+  background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 90%, #ffffff 10%), var(--accent));
+  border:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.20), inset 0 -1px 0 rgba(0,0,0,.26);
+}
+.os-win .btn-primary:hover{ filter:brightness(1.05); }
+.os-win .btn-primary:active{ filter:brightness(.96); }
+
+/* Fluent text field: a quiet fill with a heavier bottom edge that becomes a
+ * 2px accent underline on focus (drawn with box-shadow, so no layout shift). */
+.os-win .field{
+  background:rgba(255,255,255,.045);
+  border:1px solid rgba(255,255,255,.09);
+  border-bottom-color:rgba(255,255,255,.2);
+  border-radius:5px;
+}
+.os-win .field:focus-within{
+  border-color:rgba(255,255,255,.10);
+  box-shadow:inset 0 -2px 0 var(--accent);
+}
+
+/* NavigationView: reveal hover + a taller accent indicator on the selection. */
+.os-win .navitem:hover{ background:rgba(255,255,255,.05); }
+.os-win .navitem.on{ background:rgba(255,255,255,.07); }
+.os-win .navitem.on::before{ height:18px; }
+
+/* ===========================================================================
+ * MOD SEARCH DIALOG + removable add-on rows
+ *
+ * The Modrinth search modal (opened from the server detail's "Your add-ons")
+ * and the trash affordance on a player-added mod. Player-facing, so it leans
+ * warm-glass like the flow screens rather than the dense operator rows.
+ * ========================================================================= */
+/* a removable add-on's trash affordance */
+.modrow-remove{ flex:0 0 auto; margin-left:8px; width:26px; height:26px; border-radius:7px;
+  border:0; background:transparent; color:var(--text-3); display:grid; place-items:center;
+  cursor:default; transition:background .12s, color .12s; }
+.modrow-remove:hover{ background:rgba(231,106,75,.14); color:#f0a890; }
+.os-win .modrow-remove{ border-radius:4px; }
+
+/* — Modrinth search dialog — a full, centered modal (portaled to <body>, so it
+ *   escapes the sheet drawer's transform and fills the window, not the drawer). */
+.modsearch-scrim{ position:fixed; inset:0; z-index:80; display:grid; place-items:center;
+  padding:40px 24px;
+  background:rgba(6,5,4,.62); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+  animation:ms-fade .16s ease; }
+@keyframes ms-fade{ from{ opacity:0 } to{ opacity:1 } }
+.modsearch{ width:min(760px,94vw); height:min(660px,84vh); display:flex; flex-direction:column;
+  border:1px solid var(--glass-stroke); border-radius:20px; overflow:hidden;
+  background:linear-gradient(180deg, rgba(37,33,26,.98), rgba(20,18,13,.99));
+  box-shadow:inset 0 1px 0 rgba(var(--warm-hi),.07), 0 40px 100px -34px rgba(0,0,0,.85);
+  animation:ms-pop .22s cubic-bezier(.22,.61,.36,1); }
+@keyframes ms-pop{ from{ transform:translateY(12px) scale(.985); opacity:.4 } to{ transform:none; opacity:1 } }
+
+.modsearch-head{ flex:0 0 auto; display:flex; align-items:flex-start; gap:14px; padding:20px 22px 16px;
+  border-bottom:1px solid var(--line); }
+.modsearch-heading{ flex:1; min-width:0; }
+.modsearch-title{ margin:0; font-family:var(--font-brand); font-size:19px; font-weight:700;
+  letter-spacing:-.2px; color:var(--text); }
+.modsearch-sub{ margin:4px 0 0; font-size:12.5px; line-height:1.5; color:var(--text-3); }
+.modsearch-close{ flex:0 0 auto; width:34px; height:34px; border-radius:10px; border:0;
+  background:transparent; color:var(--text-3); display:grid; place-items:center; cursor:default;
+  transition:background .12s, color .12s; }
+.modsearch-close:hover{ background:var(--hover); color:var(--text); }
+.os-win .modsearch-close{ border-radius:6px; }
+
+.modsearch-searchbar{ flex:0 0 auto; padding:16px 22px 12px; }
+/* A self-evident search input: a clearly filled well with an inset depth and an
+ * accent focus ring — the base --field tokens are near-invisible on this dark
+ * modal, which read as "no searchbar". */
+.modsearch-field{ height:46px; border-radius:12px; gap:10px;
+  background:linear-gradient(180deg, rgba(var(--warm-hi),.08), rgba(var(--warm-hi),.035));
+  border:1px solid rgba(var(--line-rgb),.22);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.28); color:var(--text-3); }
+.modsearch-field:focus-within{ border-color:var(--accent-line);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.28), 0 0 0 3px var(--accent-soft); }
+.modsearch-field svg{ width:17px; height:17px; }
+.modsearch-field input{ font-size:15px; }
+.modsearch-clear{ flex:0 0 auto; width:22px; height:22px; border-radius:6px; border:0; cursor:default;
+  background:rgba(var(--line-rgb),.14); color:var(--text-2); display:grid; place-items:center;
+  transition:background .12s, color .12s; }
+.modsearch-clear:hover{ background:rgba(var(--line-rgb),.24); color:var(--text); }
+
+.modsearch-error{ flex:0 0 auto; display:flex; align-items:flex-start; gap:8px; margin:0 22px 8px;
+  padding:10px 13px; border:1px solid rgba(231,106,75,.3); border-radius:11px;
+  background:rgba(231,106,75,.10); color:#f0b3a5; font-size:12.5px; line-height:1.45; }
+.modsearch-error svg{ flex:0 0 auto; margin-top:1px; }
+
+/* the quiet counterpart: "also added <dependency>" after a pick. Grass rgba
+ * literals, not var(--accent-*): the dialog portals to <body>, outside the
+ * .lw-* token scope (same reason .modsearch-error hardcodes its red). */
+.modsearch-note{ flex:0 0 auto; display:flex; align-items:flex-start; gap:8px; margin:0 22px 8px;
+  padding:10px 13px; border:1px solid rgba(70,201,122,.3); border-radius:11px;
+  background:rgba(70,201,122,.10); color:#bfe9cf; font-size:12.5px; line-height:1.45; }
+.modsearch-note svg{ flex:0 0 auto; margin-top:1px; }
+
+.modsearch-results{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  padding:4px 12px 12px; display:flex; flex-direction:column; gap:2px; }
+
+/* idle hint + starter chips */
+.modsearch-hint{ margin:auto; display:flex; flex-direction:column; align-items:center; gap:16px;
+  text-align:center; padding:24px; max-width:420px; }
+.modsearch-hint-ico{ width:64px; height:64px; border-radius:18px; display:grid; place-items:center;
+  color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent-line); }
+.modsearch-hint-text{ margin:0; font-size:13.5px; line-height:1.55; color:var(--text-2); }
+.modsearch-chips{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+.modsearch-chip{ height:32px; padding:0 16px; border-radius:999px;
+  border:1px solid rgba(var(--line-rgb),.22); background:rgba(var(--warm-hi),.06);
+  color:var(--text-2); font:inherit; font-size:12.5px; font-weight:600;
+  cursor:default; transition:border-color .12s, color .12s, background .12s; }
+.modsearch-chip:hover{ border-color:var(--accent-line); color:var(--text);
+  background:var(--accent-soft); }
+.modsearch-chip[aria-pressed="true"]{ border-color:var(--accent-line);
+  color:var(--text); background:var(--accent-soft); }
+
+/* source pills (only rendered when this build ships >1 catalog) */
+.modsearch-sources{ display:flex; gap:8px; align-items:center; margin-top:10px; }
+
+.modsearch-state{ margin:auto; display:flex; align-items:center; justify-content:center; gap:9px;
+  padding:34px 20px; font-size:13px; color:var(--text-2); }
+
+/* result rows */
+.modsearch-row{ display:flex; align-items:center; gap:14px; padding:11px 12px; border-radius:13px;
+  transition:background .12s; }
+.modsearch-row:hover{ background:var(--hover); }
+.modsearch-ico{ flex:0 0 auto; width:48px; height:48px; border-radius:12px; object-fit:cover;
+  background:rgba(var(--warm-hi),.05); image-rendering:pixelated;
+  box-shadow:inset 0 0 0 1px rgba(var(--line-rgb),.14), 0 1px 3px rgba(0,0,0,.35); }
+.modsearch-ico.is-fallback{ display:grid; place-items:center; color:var(--text-3); image-rendering:auto; }
+.modsearch-row-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.modsearch-row-head{ display:flex; align-items:baseline; gap:8px; min-width:0; }
+.modsearch-row-name{ font-family:var(--font-brand); font-size:15px; font-weight:600; color:var(--text);
+  letter-spacing:-.1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:0 1 auto; }
+.modsearch-row-by{ flex:0 0 auto; font-size:11.5px; color:var(--text-3); }
+.modsearch-row-desc{ min-width:0; font-size:12.5px; color:var(--text-3); line-height:1.4;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.modsearch-row-meta{ display:flex; align-items:center; gap:8px; min-width:0; margin-top:1px; }
+.modsearch-stat{ flex:0 0 auto; display:inline-flex; align-items:center; gap:4px;
+  font-size:11px; color:var(--text-3); }
+.modsearch-stat svg{ opacity:.75; }
+.modsearch-cat{ flex:0 0 auto; font-size:10.5px; font-weight:500; color:var(--text-2);
+  text-transform:capitalize; padding:1px 8px; border-radius:999px; background:rgba(var(--line-rgb),.10); }
+.os-win .modsearch-cat{ border-radius:4px; }
+
+/* add / added affordance — a clearly-filled accent button that solidifies on hover */
+.modsearch-add{ flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; height:33px; padding:0 16px;
+  border-radius:999px; border:1px solid rgba(70,201,122,.55); background:rgba(70,201,122,.16);
+  color:var(--accent-fg); font:inherit; font-size:12.5px; font-weight:600; cursor:default; white-space:nowrap;
+  box-shadow:inset 0 1px 0 rgba(var(--warm-hi),.06);
+  transition:background .12s, color .12s, border-color .12s; }
+.modsearch-add:hover{ background:var(--accent); border-color:var(--accent); color:#08130c; }
+.modsearch-add:disabled{ opacity:.6; }
+.modsearch-add svg{ flex:0 0 auto; }
+.os-win .modsearch-add{ border-radius:6px; }
+.modsearch-added{ flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; font-size:12.5px;
+  font-weight:600; color:var(--accent-fg); padding:0 10px; }
+.modsearch-added svg{ color:var(--accent); }
+
+/* loading skeleton */
+.modsearch-skel{ display:flex; flex-direction:column; gap:2px; padding:2px 0; }
+.modsearch-skel-row{ display:flex; align-items:center; gap:14px; padding:11px 12px; }
+.modsearch-skel-ico{ flex:0 0 auto; width:48px; height:48px; border-radius:12px; }
+.modsearch-skel-lines{ flex:1; display:flex; flex-direction:column; gap:8px; }
+.modsearch-skel-line{ height:11px; border-radius:6px; width:66%; }
+.modsearch-skel-line.short{ width:40%; }
+.modsearch-skel-ico, .modsearch-skel-line{ position:relative; overflow:hidden; isolation:isolate;
+  background:var(--skeleton-quiet); }
+.modsearch-skel-ico::after, .modsearch-skel-line::after{ content:""; position:absolute; inset:0;
+  background:var(--skeleton-shine); transform:translateX(-120%);
+  animation:skel-sweep 1.9s ease-in-out infinite; }
+
+.modsearch-foot{ flex:0 0 auto; padding:10px 22px; border-top:1px solid var(--line);
+  display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.modsearch-foot .tele{ font-family:var(--font-tele); font-size:10px; letter-spacing:.06em;
+  color:var(--text-3); text-transform:uppercase; }
+
+@media (prefers-reduced-motion: reduce){
+  .modsearch-scrim, .modsearch{ animation:none; }
+  .modsearch-skel-ico::after, .modsearch-skel-line::after{ animation:none; }
+}
+
+/* ===========================================================================
+ * SERVER DETAIL — the full-page view pushed from a server card
+ *
+ * Replaces the old cramped drawer: a hero with identity + live status + primary
+ * actions, a stat row, then the loadout and player add-ons side by side, and a
+ * management footer. Roomy, so it can grow richer over time.
+ * ========================================================================= */
+.sd-scroll{ max-width:1080px; }
+
+.sd-back{ display:inline-flex; align-items:center; gap:3px; margin:0 0 16px -6px;
+  padding:5px 11px 5px 6px; border:0; border-radius:9px; background:transparent;
+  color:var(--text-2); font:inherit; font-size:13px; font-weight:600; cursor:default;
+  transition:background .12s, color .12s; }
+.sd-back:hover{ background:var(--hover); color:var(--text); }
+.sd-back-chev{ transform:rotate(90deg); }
+.os-win .sd-back{ border-radius:5px; }
+
+/* hero */
+.sd-hero{ display:flex; align-items:flex-start; gap:18px; flex-wrap:wrap; padding:20px 22px;
+  border:var(--card-border); border-radius:var(--card-radius); background:var(--card-bg);
+  box-shadow:var(--card-shadow); margin-bottom:14px; }
+.sd-hero-icon{ width:74px; height:74px; font-size:29px; flex:0 0 auto; }
+.sd-hero-main{ flex:1 1 320px; min-width:0; }
+.sd-name{ margin:0; font-family:var(--font-brand); font-size:26px; font-weight:700; letter-spacing:-.4px;
+  color:var(--text); line-height:1.1; }
+.sd-host{ margin-top:3px; font-size:12.5px; color:var(--text-3); letter-spacing:.01em; }
+.sd-chips{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:11px; }
+.sd-online{ font-size:12.5px; }
+.sd-summary{ margin:12px 0 0; font-size:13px; line-height:1.5; color:var(--text-2); max-width:60ch; }
+.sd-hero-actions{ flex:0 0 auto; display:flex; flex-direction:column; gap:9px; min-width:158px; }
+.sd-hero-actions .btn{ justify-content:flex-start; }
+
+/* stat row */
+.sd-stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(158px,1fr)); gap:10px;
+  margin-bottom:14px; }
+.sd-stat{ display:flex; align-items:center; gap:12px; padding:12px 15px;
+  border:var(--card-border); border-radius:var(--card-radius); background:var(--card-bg);
+  box-shadow:var(--card-shadow); }
+.sd-stat-ico{ width:34px; height:34px; border-radius:9px; flex:0 0 auto; display:grid; place-items:center;
+  color:var(--text-2); background:var(--chip-bg); }
+.sd-stat-ico svg{ width:17px; height:17px; }
+.sd-stat-body{ min-width:0; display:flex; flex-direction:column; gap:2px; }
+.sd-stat-label{ font-size:11px; color:var(--text-3); letter-spacing:.02em; }
+.sd-stat-value{ font-size:14.5px; font-weight:600; color:var(--text);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.sd-ingest{ font-size:11px; letter-spacing:.05em; color:var(--text-3); margin:-2px 2px 16px; }
+.sd-ingest b{ color:var(--accent-press); }
+
+/* stacked full-width sections (loadout, then add-ons) */
+.sd-sections{ display:flex; flex-direction:column; gap:14px; }
+
+.sd-section{ display:flex; flex-direction:column; padding:16px 18px 18px;
+  border:var(--card-border); border-radius:var(--card-radius); background:var(--card-bg);
+  box-shadow:var(--card-shadow); }
+.sd-section-head{ display:flex; align-items:center; gap:9px; margin-bottom:12px; }
+.sd-section-head h2{ margin:0; font-size:11.5px; font-weight:700;
+  letter-spacing:.09em; text-transform:uppercase; color:var(--text-3); }
+.sd-section-count{ font-size:12px; color:var(--text-3); }
+.sd-section-note{ margin-left:2px; font-size:12px; color:var(--text-2); font-weight:600; }
+.sd-add{ margin-left:auto; }
+/* "Check for updates" — a subtle pill, right-aligned in the loadout head */
+.sd-refresh{ margin-left:auto; display:inline-flex; align-items:center; gap:6px; height:27px; padding:0 12px;
+  border:var(--field-border); border-radius:999px; background:var(--field-bg); cursor:default;
+  font:inherit; font-size:11.5px; font-weight:600; color:var(--text-2);
+  transition:border-color .12s, color .12s, background .12s; }
+.sd-refresh:hover{ border-color:var(--accent-line); color:var(--text); }
+.sd-refresh:disabled{ opacity:.6; }
+.sd-refresh .spin{ color:var(--accent); }
+.os-win .sd-refresh{ border-radius:6px; }
+.sd-section-hint{ margin:10px 2px 0; font-size:11.5px; color:var(--text-3); line-height:1.45; }
+.sd-state{ display:flex; align-items:center; gap:9px; padding:14px 4px; font-size:13px; color:var(--text-2); }
+.sd-state .spin{ color:var(--accent); }
+/* loader + version + mod count + size, above the mod list */
+.sd-loadout-meta{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-bottom:12px;
+  font-size:12.5px; color:var(--text-2); font-weight:500; }
+.sd-loadout-meta .tnum{ color:var(--text-3); }
+.sd-dot{ color:var(--text-3); opacity:.6; }
+.sd-modlist{ border:var(--card-border); border-radius:var(--card-radius); overflow:hidden;
+  background:var(--recessed-bg); }
+.sd-modlist .modrow + .modrow{ border-top:1px solid var(--line); }
+.sd-addonlist{ margin:0; }
+
+.sd-update{ display:flex; align-items:center; gap:11px; flex-wrap:wrap; padding:11px 13px; margin-bottom:12px;
+  border:1px solid var(--accent-line); border-radius:var(--card-radius); background:var(--accent-soft); }
+.sd-update > svg{ flex:0 0 auto; color:var(--accent-press); }
+.sd-update-text{ flex:1 1 220px; min-width:0; }
+.sd-update-text b{ display:block; font-size:13px; font-weight:600; color:var(--text); }
+.sd-update-text span{ display:block; font-size:12px; color:var(--text-2); margin-top:2px; line-height:1.45; }
+.sd-update-btn{ flex:0 0 auto; }
+
+.sd-compat{ display:flex; align-items:center; gap:10px; padding:10px 12px; margin-bottom:12px;
+  border:1px solid var(--accent-line); border-radius:var(--card-radius); background:var(--accent-soft);
+  color:var(--accent-press); }
+.sd-compat > svg{ flex:0 0 auto; }
+.sd-compat > div{ min-width:0; display:flex; flex-direction:column; gap:2px; }
+.sd-compat b{ font-size:12.5px; color:var(--text); }
+.sd-compat span{ font-size:11.5px; line-height:1.4; color:var(--text-2); }
+.sd-compat.is-blocked{ border-color:rgba(231,106,75,.28); background:rgba(231,106,75,.09); color:#f0a890; }
+.sd-compat.is-checking{ font-size:11.5px; color:var(--text-2); }
+.sd-compat.is-checking .spin{ color:var(--accent); }
+
+@media (max-width:760px){
+  .modrow{ flex-wrap:wrap; }
+  .modrow-version{ width:100%; min-width:0; padding-left:41px; flex-direction:row; align-items:center; }
+  .modrow-version select{ width:auto; min-width:0; flex:1; }
+}
+
+.sd-addons-empty{ display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center;
+  padding:24px 16px; border:1px dashed rgba(var(--line-rgb),.22); border-radius:var(--card-radius);
+  background:var(--recessed-bg); }
+.sd-addons-empty-ico{ width:48px; height:48px; border-radius:13px; display:grid; place-items:center;
+  color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent-line); }
+.sd-addons-empty p{ margin:0; font-size:12.5px; line-height:1.5; color:var(--text-2); max-width:280px; }
+
+.sd-manage{ margin-top:20px; padding-top:16px; border-top:1px solid var(--line); }
+.sd-manage-actions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.sd-uninstall{ margin-left:auto; color:var(--red); }
+.sd-uninstall:hover{ background:rgba(231,106,75,.12); color:#f0a890; }
+.sd-error{ display:flex; align-items:flex-start; gap:7px; margin-bottom:11px; font-size:12.5px; line-height:1.4;
+  color:#f0b3a5; background:rgba(231,106,75,.10); border:1px solid rgba(231,106,75,.28);
+  border-radius:var(--ctl-radius); padding:9px 12px; }
+.sd-error svg{ flex:0 0 auto; margin-top:1px; }
+.sd-confirm{ display:flex; flex-direction:column; gap:11px; padding:14px 16px;
+  border:1px solid rgba(231,106,75,.3); border-radius:var(--card-radius); background:rgba(231,106,75,.06); }
+.sd-confirm-text{ margin:0; font-size:12.5px; line-height:1.5; color:var(--text-2); max-width:60ch; }
+.sd-confirm-text b{ color:var(--text); font-weight:600; }
+.sd-confirm-actions{ display:flex; gap:9px; }

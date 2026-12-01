@@ -1,0 +1,3 @@
+# Rust / Tauri build output (also anchored at the repo-root .gitignore).
+/target/
+/gen/schemas/

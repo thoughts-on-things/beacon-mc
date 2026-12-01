@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX package manifest for the Microsoft Store build of Beacon Launcher.
+
+  This is NOT used by `tauri build` (Tauri has no MSIX target). It is consumed by
+  Microsoft's `winapp pack` (see .github/workflows/launcher-msix.yml and the
+  build-launcher-msix job in release.yml), which produces the .msix uploaded to
+  Partner Center. The Store re-signs the package on submission, so the artifact
+  is intentionally unsigned in CI.
+
+  The placeholder tokens below are stamped in CI:
+    __IDENTITY_NAME__          -> repo var LAUNCHER_MSIX_IDENTITY_NAME
+    __PUBLISHER__              -> repo var LAUNCHER_MSIX_PUBLISHER   (CN=...)
+    __PUBLISHER_DISPLAY_NAME__ -> repo var LAUNCHER_MSIX_PUBLISHER_DISPLAY_NAME
+    __VERSION__                -> (appMajor+1).appMinor.appPatch.0
+  The three identity values come from Partner Center -> Product management ->
+  Product identity and are case- and whitespace-sensitive. The version's first
+  digit must be >= 1 (the Store rejects a 0 major) and the last must be 0
+  (Store-reserved); CI derives it from the release-please version.
+
+  `Executable="$targetnametoken$.exe"` is resolved by `winapp pack` to whichever
+  single .exe is staged in the pack input folder, so the exact binary name (which
+  Tauri derives from productName) doesn't need to be hard-coded here.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+
+  <Identity
+    Name="__IDENTITY_NAME__"
+    Publisher="__PUBLISHER__"
+    Version="__VERSION__" />
+
+  <Properties>
+    <DisplayName>Beacon Launcher</DisplayName>
+    <PublisherDisplayName>__PUBLISHER_DISPLAY_NAME__</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <!-- Win10 2004+ / Win11. WebView2 is the Evergreen runtime (preinstalled on
+         Win11 and on Win10 with current Edge); not bundled. -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Beacon Launcher"
+        Description="One-click play for modded Minecraft Beacons."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <!-- Small tile only. A Square310x310Logo would also require a
+             Wide310x150Logo, which Tauri doesn't generate. -->
+        <uap:DefaultTile Square71x71Logo="Assets\Square71x71Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- Register the beacon:// scheme for the packaged app. The standalone
+             NSIS installer registers it at install time; an MSIX app must declare
+             it here or "Play in Beacon" deep links won't reach a Store install. -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="beacon">
+            <uap:DisplayName>Beacon play links</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Required for a Win32 (full-trust) app packaged as MSIX. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
