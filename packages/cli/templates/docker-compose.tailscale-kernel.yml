@@ -1,0 +1,24 @@
+# Tailscale kernel-networking overlay — used on Linux hosts in tailscale mode.
+#
+# Kernel mode (TS_USERSPACE=false) is faster than userspace but needs the host's
+# /dev/net/tun device and the NET_ADMIN + SYS_MODULE capabilities. A native Linux
+# host has these; Docker Desktop's Linux VM (macOS / Windows) does not expose the
+# tun device to containers, so a bind mount of a non-existent /dev/net/tun would
+# fail to start the container there.
+#
+# The Beacon CLI layers this file (via projectOverlays) only when the project is
+# in tailscale mode and TS_USERSPACE is not "true" — i.e. on Linux hosts and for
+# existing installs whose .env predates the key (which default to kernel mode).
+# macOS / Windows projects set TS_USERSPACE=true and never layer this, running
+# tailscaled in userspace networking instead.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.release.yml \
+#     -f docker-compose.tailscale-kernel.yml up -d
+services:
+  tailscale:
+    # Compose concatenates these onto the base service's (empty) lists.
+    volumes:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - net_admin
+      - sys_module

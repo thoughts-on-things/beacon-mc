@@ -1,0 +1,29 @@
+# Release overlay — run the prebuilt images Beacon publishes (to its own
+# registry, registry.beacon-mc.io, mirrored from GHCR) instead of building
+# `web` / `admin-rpc` from source.
+#
+# The production host uses this so a deploy needs neither the repo checked
+# out nor a build toolchain — just the compose files and .env. Beacon's
+# registry serves anonymous pulls, so no `docker login` is needed; set
+# BEACON_IMAGE_REGISTRY=ghcr.io to fall back to GHCR. `minecraft` and
+# `tailscale` are already upstream images, so they are unchanged here.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.release.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.release.yml up -d
+#
+# The Beacon CLI runs these commands through `beacon up`. Pin a version with
+# BEACON_VERSION in .env (e.g. BEACON_VERSION=0.1.0); leave it unset to track
+# `latest`.
+#
+# Requires Docker Compose v2.24+ for the `!reset` tag. See docs/RELEASING.md.
+
+services:
+  admin-rpc:
+    # Drop the local build context so Compose pulls the image instead of
+    # building it.
+    build: !reset null
+    image: ${BEACON_IMAGE_REGISTRY:-registry.beacon-mc.io}/thoughts-on-things/beacon/admin-rpc:${BEACON_VERSION:-latest}
+
+  web:
+    build: !reset null
+    image: ${BEACON_IMAGE_REGISTRY:-registry.beacon-mc.io}/thoughts-on-things/beacon/web:${BEACON_VERSION:-latest}

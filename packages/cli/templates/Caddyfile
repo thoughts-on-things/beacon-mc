@@ -1,0 +1,27 @@
+# Custom-domain ingress for Beacon.
+#
+# Used only when COMPOSE_PROFILES=custom-domain. Caddy automatically obtains
+# and renews a TLS certificate for $BEACON_DOMAIN and reverse-proxies the
+# dashboard. It needs inbound TCP 80 + 443 reachable from the internet.
+#
+# In Tailscale mode this file is present but unused (the `caddy` service only
+# starts under the `custom-domain` profile).
+#
+# Cert issuers: $BEACON_ACME_EMAIL registers an ACME account with Let's
+# Encrypt AND enables ZeroSSL as a fallback CA. If Let's Encrypt's 5-cert /
+# 168h-per-identifier limit is hit (e.g. after several redeploys on the same
+# domain), Caddy auto-provisions EAB with ZeroSSL using this email and the
+# next renewal lands a trusted cert without waiting out the limit.
+
+{
+	# Quoted so an unset BEACON_ACME_EMAIL substitutes to `""` (valid Caddyfile)
+	# rather than ` ` (parse error). Empty value gracefully degrades to LE-only
+	# with no ACME contact — matches the pre-fallback behavior. Set a real
+	# email to register the ACME account contact AND enable ZeroSSL as a
+	# second issuer (Caddy auto-provisions EAB on your behalf).
+	email "{$BEACON_ACME_EMAIL}"
+}
+
+{$BEACON_DOMAIN} {
+	reverse_proxy web:3000
+}

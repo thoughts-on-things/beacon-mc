@@ -1,0 +1,43 @@
+{
+  "name": "@beacon/cli",
+  "version": "0.0.0",
+  "description": "VPS installer and control TUI for hosted Beacon Minecraft servers.",
+  "type": "module",
+  "bin": {
+    "beacon": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "install.sh",
+    "install.ps1",
+    "bootstrap.sh"
+  ],
+  "scripts": {
+    "build": "rm -rf dist tsconfig.tsbuildinfo tsconfig.build.tsbuildinfo && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "test": "tsx --test \"src/**/*.test.{ts,tsx}\"",
+    "smoke": "pnpm build && node dist/index.js --help >/dev/null && tmpdir=$(mktemp -d) && node dist/index.js create \"$tmpdir\" --yes --app-url https://mc.example.ts.net --tailscale-auth-key tskey-test --mc-image itzg/minecraft-server:java25 --mc-version 26.1.2 >/dev/null && node dist/index.js doctor --dir \"$tmpdir\" >/dev/null; rc=$?; rm -rf \"$tmpdir\"; exit $rc",
+    "pack:release": "pnpm --filter @beacon/cli... build && node scripts/pack-release.mjs",
+    "clean": "rm -rf dist dist-artifacts tsconfig.tsbuildinfo"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@beacon/shared": "workspace:*",
+    "commander": "^15.1.0",
+    "ink": "^8.0.0",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^6.0.0",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "ink-testing-library": "^4.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  },
+  "license": "Apache-2.0"
+}

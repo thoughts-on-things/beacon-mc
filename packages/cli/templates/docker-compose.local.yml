@@ -1,0 +1,18 @@
+# Local ingress overlay — used when COMPOSE_PROFILES=local.
+#
+# Publishes the web dashboard directly to this host's loopback so you can reach
+# it at http://localhost:${BEACON_WEB_PORT:-3000} without Tailscale or a public
+# domain. No TLS and no remote ingress: this is for running a beacon on your own
+# machine (macOS / Windows / Linux + Docker), not for hosting one for the public.
+#
+# Bound to 127.0.0.1 on purpose — the dashboard has no TLS here, so it should not
+# be reachable from the LAN. Players still reach Minecraft on MC_HOST_PORT, which
+# the base compose publishes on all interfaces as usual.
+#
+# The Beacon CLI layers this file only for local-mode projects:
+#   docker compose -f docker-compose.yml -f docker-compose.release.yml \
+#     -f docker-compose.local.yml up -d
+services:
+  web:
+    ports:
+      - "127.0.0.1:${BEACON_WEB_PORT:-3000}:3000/tcp"

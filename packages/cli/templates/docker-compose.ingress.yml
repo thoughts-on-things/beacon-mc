@@ -1,0 +1,20 @@
+# Shared-ingress overlay for Beacon.
+#
+# Included via `-f docker-compose.ingress.yml` when COMPOSE_PROFILES=custom-domain-shared.
+# Joins the web service to the external `beacon-ingress` Docker network so the
+# standalone shared Caddy ingress container can reverse-proxy to it.
+#
+# The beacon-ingress network MUST exist before compose commands run — the CLI
+# ensures this via ensureIngressNetwork() before any compose invocation for a
+# shared-ingress beacon.
+
+services:
+  web:
+    networks:
+      default:
+      beacon-ingress:
+
+networks:
+  beacon-ingress:
+    name: beacon-ingress
+    external: true
