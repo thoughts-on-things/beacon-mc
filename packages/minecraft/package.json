@@ -1,0 +1,47 @@
+{
+  "name": "@beacon/minecraft",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./beacon-auth": {
+      "types": "./dist/beacon-auth.d.ts",
+      "default": "./dist/beacon-auth.js"
+    },
+    "./minecraft-auth": {
+      "types": "./dist/minecraft-auth.d.ts",
+      "default": "./dist/minecraft-auth.js"
+    },
+    "./mc-identity": {
+      "types": "./dist/mc-identity.d.ts",
+      "default": "./dist/mc-identity.js"
+    },
+    "./mc-skin": {
+      "types": "./dist/mc-skin.d.ts",
+      "default": "./dist/mc-skin.js"
+    },
+    "./server-list-ping": {
+      "types": "./dist/server-list-ping.d.ts",
+      "default": "./dist/server-list-ping.js"
+    },
+    "./floodgate": {
+      "types": "./dist/floodgate.d.ts",
+      "default": "./dist/floodgate.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
+  },
+  "dependencies": {
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  }
+}
