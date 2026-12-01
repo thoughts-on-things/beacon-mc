@@ -1,0 +1,21 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+# pnpm 11+ reads only auth/registry settings from .npmrc; everything else lives here.
+linkWorkspacePackages: true
+preferWorkspacePackages: true
+autoInstallPeers: true
+allowBuilds:
+  esbuild: true
+  lefthook: true
+  sharp: true
+  unrs-resolver: true
+  # better-sqlite3 13 bundles N-API prebuilds for every platform we ship and loads
+  # them before any build/ output. Building it would only run node-gyp, which the
+  # release runners and slim images don't have.
+  better-sqlite3: false
+# Security pins recorded in pnpm-lock.yaml — declared here so
+# `pnpm install --frozen-lockfile` sees a matching config.
+overrides:
+  esbuild@<=0.24.2: '>=0.25.0'
+  postcss@<8.5.10: '>=8.5.10'

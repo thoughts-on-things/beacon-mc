@@ -1,0 +1,16 @@
+# Git hooks, managed by lefthook. Installed automatically via the root
+# package.json `prepare` script on `pnpm install`.
+# Mirrors the CI checks so breakage is caught before it's pushed.
+
+pre-commit:
+  parallel: true
+  commands:
+    lint:
+      run: pnpm lint
+    typecheck:
+      run: pnpm typecheck
+
+pre-push:
+  commands:
+    test:
+      run: pnpm test

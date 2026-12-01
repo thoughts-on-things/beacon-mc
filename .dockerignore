@@ -1,0 +1,32 @@
+# Keep Docker build context (and the resulting image layers) lean. Anything
+# listed here is invisible to every `COPY` in the Dockerfile, so prod images
+# never end up with dev-only fixtures or local caches baked in.
+
+# --- Local volumes / artifacts the container should never see -------------
+data/
+backups/
+web-data/
+.beacon-dev/
+
+# --- Build outputs (Dockerfile produces these fresh) ----------------------
+**/node_modules/
+**/.next/
+**/dist/
+**/.turbo/
+**/.tsbuildinfo
+**/*.tsbuildinfo
+
+# --- Git + editor cruft ---------------------------------------------------
+.git/
+.gitignore
+.DS_Store
+
+# --- Secrets / configs that get re-injected via env -----------------------
+.env
+.env.*
+!.env.example
+
+# --- Other ----------------------------------------------------------------
+*.tar
+*.tar.gz
+docker-compose.override.yml
