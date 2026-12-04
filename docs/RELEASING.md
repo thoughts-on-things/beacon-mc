@@ -130,6 +130,11 @@ Atlas's object store under `launcher/<version>/` (`LAUNCHER_R2_ENABLED`).
 Windows store details: [LAUNCHER_WINDOWS_STORE.md](LAUNCHER_WINDOWS_STORE.md).
 Signing setup: [`apps/launcher/README.md`](../apps/launcher/README.md).
 
+To republish one release's launcher (a failed or skipped launcher build), run
+the Release workflow manually with `launcher_tag` set, e.g.
+`gh workflow run release.yml -f launcher_tag=v0.85.0`. Only the launcher jobs
+run; they build that tag and upload to its existing GitHub Release.
+
 ### npm packages
 
 `publish-packages` publishes four packages to npm under the release version,

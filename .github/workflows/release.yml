@@ -9,6 +9,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      launcher_tag:
+        description: >-
+          Rebuild and publish only the launcher for an existing release tag
+          (e.g. v0.85.0). Leave empty for a normal release-please run.
+        required: false
+        default: ""
 
 # A release is not safe to interrupt — never cancel one mid-publish.
 concurrency:
@@ -39,15 +46,40 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
+      # The launcher jobs key off these, so a manual launcher_tag run can
+      # republish one release's launcher without re-running anything else.
+      launcher_release: ${{ steps.launcher.outputs.release }}
+      launcher_tag: ${{ steps.launcher.outputs.tag }}
+      launcher_version: ${{ steps.launcher.outputs.version }}
     steps:
       # Reads Conventional Commits on main, maintains the Release PR, and —
       # when that PR merges — bumps the version, writes CHANGELOG.md, tags
       # the release, and publishes a GitHub Release. Config lives in
       # release-please-config.json + .release-please-manifest.json.
       - id: release
+        if: inputs.launcher_tag == ''
         uses: googleapis/release-please-action@v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: launcher
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.launcher_tag }}
+          CREATED: ${{ steps.release.outputs.release_created }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          VERSION: ${{ steps.release.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            if [[ ! "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::launcher_tag must look like v1.2.3"; exit 1
+            fi
+            gh release view "$INPUT_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+            { echo "release=true"; echo "tag=$INPUT_TAG"; echo "version=${INPUT_TAG#v}"; } >> "$GITHUB_OUTPUT"
+          else
+            { echo "release=$CREATED"; echo "tag=$TAG"; echo "version=$VERSION"; } >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     name: Build ${{ matrix.app }} image (${{ matrix.target.platform }})
@@ -508,7 +540,7 @@ jobs:
     # provisioned (the step below activates itself); Linux ships an AppImage
     # (self-updating) + .deb.
     if: >-
-      needs.release-please.outputs.release_created == 'true' &&
+      needs.release-please.outputs.launcher_release == 'true' &&
       vars.LAUNCHER_RELEASE_ENABLED == 'true'
     permissions:
       contents: write
@@ -536,6 +568,9 @@ jobs:
             args: --target x86_64-unknown-linux-gnu --bundles appimage,deb
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The release tag, so a manual launcher_tag run builds that release.
+          ref: ${{ needs.release-please.outputs.launcher_tag }}
 
       - name: Install Tauri system dependencies
         if: runner.os == 'Linux'
@@ -585,7 +620,7 @@ jobs:
       - name: Stamp launcher version
         shell: bash
         env:
-          VERSION: ${{ needs.release-please.outputs.version }}
+          VERSION: ${{ needs.release-please.outputs.launcher_version }}
         run: |
           node -e "const fs=require('node:fs'); const p='apps/launcher/src-tauri/tauri.conf.json'; const j=JSON.parse(fs.readFileSync(p,'utf8')); j.version=process.env.VERSION; fs.writeFileSync(p, JSON.stringify(j,null,2)+'\n');"
 
@@ -675,8 +710,8 @@ jobs:
           projectPath: apps/launcher
           tauriScript: pnpm tauri
           args: ${{ matrix.platform.args }}
-          tagName: ${{ needs.release-please.outputs.tag_name }}
-          releaseName: Beacon ${{ needs.release-please.outputs.tag_name }}
+          tagName: ${{ needs.release-please.outputs.launcher_tag }}
+          releaseName: Beacon ${{ needs.release-please.outputs.launcher_tag }}
           # Atlas serves our own update feed (/download/launcher/latest.json), so
           # don't upload tauri-action's release-asset latest.json (it would point
           # at the private release URLs, which 404 for players).
@@ -699,7 +734,7 @@ jobs:
     # default GITHUB_TOKEN can't change package visibility, so this can't be
     # automated here.
     if: >-
-      needs.release-please.outputs.release_created == 'true' &&
+      needs.release-please.outputs.launcher_release == 'true' &&
       vars.LAUNCHER_RELEASE_ENABLED == 'true'
     permissions:
       contents: read # download the release asset
@@ -728,7 +763,7 @@ jobs:
       - name: Download launcher bundles from the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          TAG_NAME: ${{ needs.release-please.outputs.launcher_tag }}
         run: |
           mkdir -p dist
           gh release download "$TAG_NAME" \
@@ -770,7 +805,7 @@ jobs:
         shell: bash
         env:
           IMAGE: ${{ steps.image.outputs.name }}
-          VERSION: ${{ needs.release-please.outputs.version }}
+          VERSION: ${{ needs.release-please.outputs.launcher_version }}
         run: |
           shopt -s nullglob
           for f in *.app.tar.gz; do
@@ -832,7 +867,7 @@ jobs:
           AWS_DEFAULT_REGION: auto
           R2_ENDPOINT: ${{ vars.ATLAS_R2_ENDPOINT }}
           R2_BUCKET: ${{ vars.ATLAS_R2_BUCKET }}
-          VERSION: ${{ needs.release-please.outputs.version }}
+          VERSION: ${{ needs.release-please.outputs.launcher_version }}
         run: |
           shopt -s nullglob
           # The same canonical names oras published; binaries and .sig globs are
@@ -886,7 +921,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DOWNLOADS_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           DOWNLOADS_R2_BUCKET: ${{ vars.DOWNLOADS_R2_BUCKET }}
-          VERSION: ${{ needs.release-please.outputs.version }}
+          VERSION: ${{ needs.release-please.outputs.launcher_version }}
         run: |
           shopt -s nullglob
           "$GITHUB_WORKSPACE/.beacon-scripts/scripts/upload-to-downloads.sh" "beacon/launcher/${VERSION}" \
