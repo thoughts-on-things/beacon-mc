@@ -5,7 +5,7 @@ import {
   beaconAudience,
   verifyIdentityAssertion,
   type VerifiedBeaconIdentity,
-} from "@beacon/minecraft/beacon-auth";
+} from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import { requireEnv } from "@beacon/shared/util";
 import type { JWK } from "jose";
 

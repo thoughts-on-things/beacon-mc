@@ -4,7 +4,7 @@
 // the launcher (or `beacon play`) knows which beacon to fetch the loadout
 // manifest from — loadouts live on each beacon's web app, not on Atlas. This
 // is a bilateral wire contract: apps/web builds the link, the launcher/CLI
-// parse it. It lives in `@beacon/protocol` (not the launch engine) so the web
+// parse it. It lives in `@thoughts-on-things/beacon-protocol` (not the launch engine) so the web
 // side can build links without depending on the launcher.
 //
 // Format: `beacon://play/<loadoutId>?host=<url-encoded beacon origin>`

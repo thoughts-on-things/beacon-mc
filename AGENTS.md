@@ -38,7 +38,7 @@ deep-dive docs below — link them.
   allowlist mutation, backups, lifecycle. Reachable only from `web` on the
   Compose network.
 - `apps/launcher`: Cross-platform desktop launcher (Tauri v2 shell + Vite/React
-  frontend). Reuses `@beacon/ui`; follows native OS idioms, not the web design
+  frontend). Reuses `@thoughts-on-things/beacon-ui`; follows native OS idioms, not the web design
   system. `build` is Vite-only — the Rust shell builds via `tauri:build`.
 - `packages/shared`: Drizzle schema, shared services and RPC contract.
   Both `web` and `admin-rpc` depend on it; it builds via `tsc` before
@@ -56,6 +56,14 @@ deep-dive docs below — link them.
   `apps/launcher` and Beacon Atlas.
 - `site/docs`: operator docs (MDX), published at
   [beacon-mc.io/docs](https://beacon-mc.io/docs).
+- `packages/site`: packs `site/docs`, `CHANGELOG.md` and the CLI installers
+  into one versioned npm package for Beacon Atlas. Its copies are build
+  output; edit the originals.
+- Published to npm with every release as `@thoughts-on-things/beacon-*`:
+  `beacon-protocol`, `minecraft`, `ui` and `site`. Beacon Atlas pins these
+  versions, so treat their exports as public API. Everything else is a private
+  `@beacon/*` workspace package. See
+  [docs/RELEASING.md](docs/RELEASING.md#npm-packages).
 - `packages/cli`: operator CLI. Users deploy beacons with `beacon`, not
   `docker compose` directly.
 - `data/`, `backups/`, `web-data/`: world, snapshots, sqlite — production
@@ -561,7 +569,7 @@ inside [`packages/ui/src/theme.css`](packages/ui/src/theme.css).
 ## Tokens: what they are and how to use them
 
 All design tokens live in the `@theme` block in `packages/ui/src/theme.css`
-(each app imports it via `@import "@beacon/ui/theme.css"`). Tailwind v4 exposes
+(each app imports it via `@import "@thoughts-on-things/beacon-ui/theme.css"`). Tailwind v4 exposes
 them automatically as utility classes (`bg-background`, `text-muted-foreground`,
 `rounded-lg`, `duration-(--duration-fast)`) and as CSS variables
 (`var(--color-primary)`, `var(--ease-emphasized)`). The language is the warm
@@ -607,11 +615,11 @@ Reach for them instead of inventing alternatives.
 ## Primitive library
 
 Shared primitives live in [`packages/ui/src`](packages/ui/src) and are
-imported from `@beacon/ui`; the handful of web-only pieces (`CardLink`,
+imported from `@thoughts-on-things/beacon-ui`; the handful of web-only pieces (`CardLink`,
 `McIcon`, `PlayerAvatar`, `RankChip`) live in
 [`apps/web/src/components/ui/`](apps/web/src/components/ui). Built by hand in
 shadcn new-york style; Radix under the hood where interactivity needs it.
-`cn()` (exported from `@beacon/ui`) merges class lists.
+`cn()` (exported from `@thoughts-on-things/beacon-ui`) merges class lists.
 
 | Primitive          | Notes                                                          |
 | ------------------ | -------------------------------------------------------------- |
@@ -725,7 +733,7 @@ Conventions for any motion-heavy surface like this:
   `prefers-reduced-motion` guard, so every entrance/transition is written as
   `reduced ? false (or {duration:0}) : <target>`. Content must land at its
   resting state with motion off.
-- **Easing comes from typed constants.** `@beacon/ui` exports
+- **Easing comes from typed constants.** `@thoughts-on-things/beacon-ui` exports
   `EASE_EMPHASIZED` / `EASE_STANDARD` / `EASE_SPRING`
   (`packages/ui/src/motion.ts`) — `[number,number,number,number]` tuples
   mirroring the `--ease-*` tokens, typed so motion reads them as curves, not

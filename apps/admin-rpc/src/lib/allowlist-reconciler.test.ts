@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { eq } from "drizzle-orm";
 import { user, userProfile } from "@beacon/shared/db";
-import type { McIdentityResult } from "@beacon/minecraft/mc-identity";
+import type { McIdentityResult } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import { runMigrations } from "../db/migrate.js";
 import { createDb, type DB } from "../db/client.js";
 import { RconUnavailableError } from "./rcon.js";

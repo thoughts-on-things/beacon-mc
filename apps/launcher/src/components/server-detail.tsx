@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type { PublicAtlasNode, PublicGlobeBeacon } from "@beacon/protocol/directory";
+import type { PublicAtlasNode, PublicGlobeBeacon } from "@thoughts-on-things/beacon-protocol/directory";
 import {
   clientModKey,
   isClientPackLoader,

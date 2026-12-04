@@ -20,7 +20,7 @@ import {
   NativeSelect,
   Textarea,
   cn,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 export const DELAY_OPTIONS: { value: string; label: string }[] = [
   { value: "0", label: "Apply now" },

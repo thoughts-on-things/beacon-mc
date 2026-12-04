@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
-import { hashToken, randomToken } from "@beacon/minecraft/beacon-auth";
+import { hashToken, randomToken } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import { appSession } from "@beacon/shared/db";
 import { db } from "../db/client";
 import { shouldUseSecureCookies } from "./cookie-security";

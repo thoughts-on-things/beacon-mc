@@ -6,15 +6,15 @@ import { Activity, Compass, Heart, Sparkles, Utensils } from "lucide-react";
 import { usePoll } from "@/lib/use-poll";
 import type { PresencePlayer, ServerPresence } from "@/lib/presence";
 import { formatDimension, formatHalves } from "@/lib/vitals-format";
-import { SegmentBar } from "@beacon/ui";
-import { StatusDot } from "@beacon/ui";
+import { SegmentBar } from "@thoughts-on-things/beacon-ui";
+import { StatusDot } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 const POLL_MS = 12_000;
 

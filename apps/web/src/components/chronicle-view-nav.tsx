@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BookOpenText, Radio } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 export function ChronicleViewNav({ active }: { active: "week" | "live" }) {
   const views = [

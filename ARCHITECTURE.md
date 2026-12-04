@@ -110,7 +110,7 @@ source), so catalogs plug in without reshaping the verbs, UI, or persisted
 data. Two providers ship today: Modrinth and CurseForge.
 
 Provider APIs are reached through the **Atlas mod relay** by default
-(`@beacon/protocol/mod-relay` is the contract; Beacon Atlas serves it): a
+(`@thoughts-on-things/beacon-protocol/mod-relay` is the contract; Beacon Atlas serves it): a
 registered beacon calls the relay with its
 existing registration credentials, and the Atlas holds the one CurseForge key
 (`ATLAS_CF_API_KEY`), caches responses across the whole fleet, and
@@ -480,6 +480,7 @@ beacon-mc/
 │   ├── minecraft/              ← Minecraft login/identity/skin/ping helpers
 │   ├── launch/                 ← launch engine core used by the launcher
 │   ├── ui/                     ← shared UI primitives
+│   ├── site/                   ← docs + changelog + installers, packaged for npm
 │   └── cli/                    ← the `beacon` operator CLI
 ├── apps/
 │   ├── web/                    ← per-beacon Next.js dashboard

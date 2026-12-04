@@ -108,17 +108,20 @@ security boundary, data model and auth flow in depth.
 | [`apps/launcher`](./apps/launcher) | Beacon Launcher, the desktop app for one-click play (Tauri) |
 | [`packages/cli`](./packages/cli) | `beacon`, the operator CLI |
 | [`packages/shared`](./packages/shared) | Database schema, shared services and the RPC contract |
-| [`packages/beacon-protocol`](./packages/beacon-protocol) | Wire contract between a beacon and Beacon Atlas |
-| [`packages/minecraft`](./packages/minecraft) | Minecraft login, identity, skin and server-ping helpers |
+| [`packages/beacon-protocol`](./packages/beacon-protocol) | Wire contract between a beacon and Beacon Atlas (npm) |
+| [`packages/minecraft`](./packages/minecraft) | Minecraft login, identity, skin and server-ping helpers (npm) |
 | [`packages/launch`](./packages/launch) | The launch engine behind the launcher |
-| [`packages/ui`](./packages/ui) | Shared design system |
+| [`packages/ui`](./packages/ui) | Shared design system (npm) |
+| [`packages/site`](./packages/site) | Docs, changelog and installers as one versioned package (npm) |
 | [`site/docs`](./site/docs) | Operator docs, published at [beacon-mc.io/docs](https://beacon-mc.io/docs) |
 | [`docs`](./docs) | Engineering notes: [auth broker](./docs/AUTH_BROKER.md), [CLI](./docs/CLI.md), [deploy](./docs/DEPLOY.md), [releasing](./docs/RELEASING.md) |
 
 Beacon Atlas itself is run by the Beacon project and is not part of this
 repository. Beacons talk to it only through
-[`@beacon/protocol`](./packages/beacon-protocol) and the
-[auth broker contract](./docs/AUTH_BROKER.md).
+[`@thoughts-on-things/beacon-protocol`](./packages/beacon-protocol) and the
+[auth broker contract](./docs/AUTH_BROKER.md). The packages marked npm are
+published as `@thoughts-on-things/beacon-*` with every release
+([RELEASING.md](./docs/RELEASING.md#npm-packages)).
 
 ## Develop
 

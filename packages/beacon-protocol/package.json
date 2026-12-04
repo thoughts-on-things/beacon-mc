@@ -1,8 +1,15 @@
 {
-  "name": "@beacon/protocol",
+  "name": "@thoughts-on-things/beacon-protocol",
   "version": "0.0.0",
-  "private": true,
+  "description": "Wire contract between a Beacon server and Beacon Atlas: Zod schemas and types for heartbeats, listings, play links and the mod relay.",
   "license": "Apache-2.0",
+  "homepage": "https://beacon-mc.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thoughts-on-things/beacon-mc.git",
+    "directory": "packages/beacon-protocol"
+  },
+  "bugs": "https://github.com/thoughts-on-things/beacon-mc/issues",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -49,5 +56,14 @@
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!**/*.test.*",
+    "!**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

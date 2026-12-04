@@ -65,9 +65,9 @@ COPY --from=prod-deps /repo/node_modules ./node_modules
 # recreate without elevated privileges. Removing them makes the extracted /app
 # tree fully symlink-free on every host.
 RUN find ./node_modules -name .bin -type d -prune -exec rm -rf {} +
-COPY --from=build /repo/packages/minecraft/dist ./node_modules/@beacon/minecraft/dist
+COPY --from=build /repo/packages/minecraft/dist ./node_modules/@thoughts-on-things/beacon-minecraft/dist
 COPY --from=build /repo/packages/shared/dist ./node_modules/@beacon/shared/dist
-COPY --from=build /repo/packages/minecraft/package.json ./node_modules/@beacon/minecraft/package.json
+COPY --from=build /repo/packages/minecraft/package.json ./node_modules/@thoughts-on-things/beacon-minecraft/package.json
 COPY --from=build /repo/packages/shared/package.json ./node_modules/@beacon/shared/package.json
 COPY --from=build /repo/packages/cli/dist ./packages/cli/dist
 COPY --from=build /repo/packages/cli/templates ./packages/cli/templates

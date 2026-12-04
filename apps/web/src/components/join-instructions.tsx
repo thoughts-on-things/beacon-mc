@@ -4,8 +4,8 @@ import type {
   JoinInstructionsModel,
   LauncherInstruction,
 } from "@/lib/join-access-policy";
-import { cn } from "@beacon/ui";
-import { CopyButton } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
+import { CopyButton } from "@thoughts-on-things/beacon-ui";
 
 interface JoinInstructionsProps {
   model: JoinInstructionsModel;

@@ -4,9 +4,9 @@ import * as React from "react";
 import { KeyRound, RefreshCcw, TriangleAlert } from "lucide-react";
 
 import { rotateInviteCode } from "@/lib/actions/invites";
-import { cn } from "@beacon/ui";
-import { Button } from "@beacon/ui";
-import { CopyButton } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { CopyButton } from "@thoughts-on-things/beacon-ui";
 
 interface Props {
   inviteId: string;

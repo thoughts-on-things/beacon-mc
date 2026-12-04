@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Package, X } from "lucide-react";
 
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import type { ClientPackSummary } from "@/lib/client-pack";
 
 // Cookie that suppresses the home setup nudge once dismissed. Its value is

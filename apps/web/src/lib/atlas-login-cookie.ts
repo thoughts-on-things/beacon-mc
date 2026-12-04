@@ -3,7 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { requireEnv } from "@beacon/shared/util";
-import { LOGIN_ATTEMPT_TTL_SECONDS } from "@beacon/minecraft/beacon-auth";
+import { LOGIN_ATTEMPT_TTL_SECONDS } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import { shouldUseSecureCookies } from "./cookie-security";
 import { ATLAS_AUTH_FLOWS, type AtlasAuthFlow } from "./atlas-auth-flow";
 

@@ -1,4 +1,4 @@
-import { randomToken } from "@beacon/minecraft/beacon-auth";
+import { randomToken } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import { authClientId, authIssuer, isAtlasAuthConfigured } from "@/lib/atlas-auth";
 import { signLauncherAttempt } from "@/lib/launcher-link";
 

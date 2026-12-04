@@ -16,16 +16,16 @@ import {
   revealRepoPassword,
   type EngineConfig,
 } from "@/lib/actions/snapshot-engine";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { CopyButton } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { CopyButton } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -34,11 +34,11 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
-import { Switch } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
+import { Switch } from "@thoughts-on-things/beacon-ui";
 
 // Storage engine + encryption. The encryption password is the one piece of DR
 // state an admin must save themselves: this card is where they retrieve it.

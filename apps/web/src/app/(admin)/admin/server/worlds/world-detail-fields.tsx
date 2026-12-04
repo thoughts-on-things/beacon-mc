@@ -1,4 +1,4 @@
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import { renderFieldValue } from "@/components/world-field-value";
 

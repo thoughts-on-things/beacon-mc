@@ -4,14 +4,14 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import { DEFAULT_CHAT_ANNOUNCER_CONFIG } from "@beacon/shared/chat-announcer-service";
 import { DEFAULT_GAME_COMMAND_CONFIG } from "@beacon/shared/game-command-service";

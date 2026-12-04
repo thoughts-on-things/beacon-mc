@@ -6,8 +6,8 @@ import { rpc } from "@/lib/rpc";
 import { getServerInfo } from "@/lib/server-info";
 import { PageHeader } from "@/components/app-chrome";
 import { LoadoutDriftBanner } from "@/components/loadout-drift-banner";
-import { Card, CardContent } from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
+import { Card, CardContent } from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
 
 import { ModsHub } from "./mods-hub";
 import type { ModsCatalog } from "./types";

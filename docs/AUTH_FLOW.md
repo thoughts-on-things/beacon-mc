@@ -185,7 +185,7 @@ How the launcher's sign-in works:
 - **Token storage**: the refresh token lives **only in the OS keychain** (never
   the webview). On launch the launcher silently mints a fresh Microsoft access
   token from it and trades it — via the shared
-  `@beacon/minecraft/minecraft-auth` exchange (Xbox Live → XSTS → Minecraft
+  `@thoughts-on-things/beacon-minecraft/minecraft-auth` exchange (Xbox Live → XSTS → Minecraft
   Services → profile) — for a `PlayerIdentity`. Expiry/revocation routes back to
   sign-in.
 - **Setup**: the launcher reuses the **same Azure app as the broker** (already

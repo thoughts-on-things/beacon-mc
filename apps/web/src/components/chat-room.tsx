@@ -33,7 +33,7 @@ import {
   PlayerFace,
   Skeleton,
   cn,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import { skinSrc } from "@/lib/avatar";
 
 const POLL_INTERVAL_MS = 4_000;

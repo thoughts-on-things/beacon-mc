@@ -21,7 +21,7 @@
     "dev:launcher:app": "pnpm --filter @beacon/launcher tauri:dev",
     "build": "pnpm -r build",
     "gen:server-settings": "node scripts/generate-server-settings.mjs",
-    "typecheck": "pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build && pnpm -r typecheck",
+    "typecheck": "pnpm --filter @thoughts-on-things/beacon-protocol build && pnpm --filter @thoughts-on-things/beacon-minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build && pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test"
   },

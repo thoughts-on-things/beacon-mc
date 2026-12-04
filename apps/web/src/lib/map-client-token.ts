@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gt, lt } from "drizzle-orm";
-import { hashToken, randomToken } from "@beacon/minecraft/beacon-auth";
+import { hashToken, randomToken } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import { mapClientTokens, userProfile, type Status } from "@beacon/shared/db";
 import { db } from "../db/client";
 

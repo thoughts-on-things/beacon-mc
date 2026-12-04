@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
   Switch,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 const SAVE_DEBOUNCE_MS = 400;
 

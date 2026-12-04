@@ -42,7 +42,7 @@ import {
   RCON_SAFE_PLAYER_NAME_RE,
   resolveMcIdentity,
   type McIdentityResult,
-} from "@beacon/minecraft/mc-identity";
+} from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import {
   FLOODGATE_USERNAME_PREFIX,
   isFloodgateUuid,

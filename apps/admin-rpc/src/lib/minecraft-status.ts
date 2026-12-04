@@ -1,8 +1,8 @@
 import {
   pingMinecraftServer,
   type ServerListPingResult,
-} from "@beacon/minecraft/server-list-ping";
-import { RCON_SAFE_PLAYER_NAME_RE } from "@beacon/minecraft/mc-identity";
+} from "@thoughts-on-things/beacon-minecraft/server-list-ping";
+import { RCON_SAFE_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import type { MinecraftServerStatus } from "@beacon/shared/server-status";
 import { getLiveContainerEnv } from "./live-container-env.js";
 import { rconExec } from "./rcon.js";
@@ -11,7 +11,7 @@ import {
   observeSmartSleepPlayerCount,
 } from "./smart-sleep.js";
 
-// The raw Server List Ping protocol lives in @beacon/minecraft/server-list-ping —
+// The raw Server List Ping protocol lives in @thoughts-on-things/beacon-minecraft/server-list-ping —
 // this module is the admin-rpc-specific wrapper around it: env-driven defaults
 // for the single local server, a short result cache, and the mapping into the
 // `MinecraftServerStatus` shape the web app consumes.
@@ -25,7 +25,7 @@ import {
 // server stays hidden from the outside while Beacon keeps full visibility.
 
 // Re-exported for callers (and tests) that flatten MOTD chat components.
-export { descriptionToText } from "@beacon/minecraft/server-list-ping";
+export { descriptionToText } from "@thoughts-on-things/beacon-minecraft/server-list-ping";
 
 type QueryOptions = {
   host?: string;

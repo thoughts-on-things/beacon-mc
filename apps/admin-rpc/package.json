@@ -18,8 +18,8 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",
     "@aws-sdk/lib-storage": "^3.1179.0",
-    "@beacon/minecraft": "workspace:*",
-    "@beacon/protocol": "workspace:*",
+    "@thoughts-on-things/beacon-minecraft": "workspace:*",
+    "@thoughts-on-things/beacon-protocol": "workspace:*",
     "@beacon/shared": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "better-sqlite3": "^13.2.0",

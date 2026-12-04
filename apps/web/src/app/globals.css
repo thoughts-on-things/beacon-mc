@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@beacon/ui/theme.css";
+@import "@thoughts-on-things/beacon-ui/theme.css";
 
 /* ---------------------------------------------------------------------------
  * Minecraft chat-colour palette (`§` formatting codes)

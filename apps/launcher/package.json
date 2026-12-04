@@ -4,7 +4,7 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Beacon Launcher — native cross-platform desktop launcher (one-click play). macOS-first Tauri shell over a Vite + React frontend that reuses @beacon/ui.",
+  "description": "Beacon Launcher — native cross-platform desktop launcher (one-click play). macOS-first Tauri shell over a Vite + React frontend that reuses @thoughts-on-things/beacon-ui.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -18,10 +18,10 @@
   },
   "dependencies": {
     "@beacon/launch": "workspace:*",
-    "@beacon/minecraft": "workspace:*",
-    "@beacon/protocol": "workspace:*",
+    "@thoughts-on-things/beacon-minecraft": "workspace:*",
+    "@thoughts-on-things/beacon-protocol": "workspace:*",
     "@beacon/shared": "workspace:*",
-    "@beacon/ui": "workspace:*",
+    "@thoughts-on-things/beacon-ui": "workspace:*",
     "@fontsource/bricolage-grotesque": "^5.3.0",
     "@fontsource/space-mono": "^5.3.0",
     "@tauri-apps/api": "^2.12.5",

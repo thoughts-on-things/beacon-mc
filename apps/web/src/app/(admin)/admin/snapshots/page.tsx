@@ -8,8 +8,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
 
 import { SnapshotRow } from "./snapshot-row";
 import { SnapshotsOverview } from "./snapshots-overview";

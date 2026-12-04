@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { BeaconMark } from "@beacon/ui";
+import { BeaconMark } from "@thoughts-on-things/beacon-ui";
 import type { LaunchHandle } from "@beacon/launch";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";

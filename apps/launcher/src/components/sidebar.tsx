@@ -1,4 +1,4 @@
-import { BeaconMark } from "@beacon/ui";
+import { BeaconMark } from "@thoughts-on-things/beacon-ui";
 
 import { useAccount } from "../lib/auth";
 import { Icon } from "./icons";

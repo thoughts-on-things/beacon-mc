@@ -20,15 +20,15 @@ import {
   type OperationLogEntry,
 } from "@/lib/operations";
 import { PageHeader } from "@/components/app-chrome";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import { LifecycleStream } from "./lifecycle-stream";
 import type { StreamLog, StreamOperation } from "./lifecycle-stream";

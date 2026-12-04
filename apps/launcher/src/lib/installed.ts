@@ -8,7 +8,7 @@
  * when the server isn't publicly listed or the directory is offline. Pure so the
  * globe/Library merge logic is unit-tested.
  */
-import type { PublicGlobeBeacon } from "@beacon/protocol/directory";
+import type { PublicGlobeBeacon } from "@thoughts-on-things/beacon-protocol/directory";
 
 import { sameOrigin, type InstalledServer } from "./library";
 

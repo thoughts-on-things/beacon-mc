@@ -14,7 +14,7 @@ import {
 } from "@beacon/shared/client-pack";
 import { parseMinecraftReleaseVersion } from "@beacon/shared/minecraft-version";
 
-import type { PlayTarget } from "@beacon/protocol/play";
+import type { PlayTarget } from "@thoughts-on-things/beacon-protocol/play";
 
 import type { ResolvedArtifact, ResolvedInstance, VersionResolution } from "./types.js";
 
@@ -22,7 +22,7 @@ import type { ResolvedArtifact, ResolvedInstance, VersionResolution } from "./ty
 export type LoadoutManifest = LaunchManifest;
 
 /** The URL a play target's loadout manifest is fetched from. The target
- *  (`@beacon/protocol/play`) carries the beacon's own origin. Member-only access
+ *  (`@thoughts-on-things/beacon-protocol/play`) carries the beacon's own origin. Member-only access
  *  is authorized by the launcher's Beacon session on the request (an
  *  `Authorization: Bearer` header the host's `Fetcher` attaches), not by a query
  *  credential — so the URL itself carries nothing sensitive. */

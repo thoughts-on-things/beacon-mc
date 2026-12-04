@@ -14,7 +14,7 @@ import { launcherDownloadHref } from "@/lib/launcher-download";
 import { PageHeader } from "@/components/app-chrome";
 import { BrandMark } from "@/components/brand-mark";
 import { ClientPackView } from "@/components/client-pack-view";
-import { EmptyState } from "@beacon/ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

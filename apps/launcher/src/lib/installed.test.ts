@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { findInstalledMatch, isInstalledBeacon } from "./installed";
 import type { InstalledServer } from "./library";
-import type { PublicGlobeBeacon } from "@beacon/protocol/directory";
+import type { PublicGlobeBeacon } from "@thoughts-on-things/beacon-protocol/directory";
 
 function entry(over: Partial<InstalledServer> = {}): InstalledServer {
   return {

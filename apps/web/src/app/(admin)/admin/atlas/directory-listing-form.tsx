@@ -4,7 +4,7 @@ import { useActionState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, TriangleAlert } from "lucide-react";
 
-import type { ManagementView } from "@beacon/protocol/management";
+import type { ManagementView } from "@thoughts-on-things/beacon-protocol/management";
 import { atlasListedState } from "@/lib/atlas-settings-state";
 import { setAtlasEnabled } from "@/lib/actions/settings";
 import { INITIAL_SETTINGS_SAVE } from "@/lib/actions/settings-state";
@@ -20,7 +20,7 @@ import {
   Label,
   StatusDot,
   Switch,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 export function DirectoryListingForm({
   configured,

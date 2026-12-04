@@ -15,15 +15,15 @@ import {
 } from "lucide-react";
 
 import { skinSrc } from "@/lib/avatar";
-import { cn } from "@beacon/ui";
-import { PlayerFace } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
+import { PlayerFace } from "@thoughts-on-things/beacon-ui";
 import type {
   OnboardingActivityLine,
   OnboardingLive,
 } from "@/lib/onboarding-live";
-import { Badge } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
 import { BeaconMark } from "@/components/beacon-mark";
-import { StatusDot } from "@beacon/ui";
+import { StatusDot } from "@thoughts-on-things/beacon-ui";
 import {
   type Act,
   EASE_OUT,

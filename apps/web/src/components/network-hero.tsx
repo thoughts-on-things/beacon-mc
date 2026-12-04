@@ -8,14 +8,14 @@ import type {
   BeaconLookupResponse,
   PublicAtlasNode,
   PublicGlobeBeacon,
-} from "@beacon/protocol/directory";
+} from "@thoughts-on-things/beacon-protocol/directory";
 import {
   LiveEarth,
   type GlobeBeacon,
   type GlobeNode,
   type LiveEarthHandle,
-} from "@beacon/ui/globe";
-import { BeaconMark, Button, cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui/globe";
+import { BeaconMark, Button, cn } from "@thoughts-on-things/beacon-ui";
 
 interface NetworkAtlasCardProps {
   /** The Atlas's own record of this beacon: name, locations, slug. */

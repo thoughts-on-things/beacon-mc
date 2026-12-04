@@ -19,9 +19,9 @@ import {
   parseServerModsSelection,
   serverModKey,
 } from "@beacon/shared/server-mods-service";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import { formatRelativeTime } from "@/lib/activity-format";
 import { Markdown } from "@/components/markdown";

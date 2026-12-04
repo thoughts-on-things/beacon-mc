@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { PublicAtlasNode, PublicGlobeBeacon } from "@beacon/protocol/directory";
-import type { LiveEarthHandle } from "@beacon/ui/globe";
+import type { PublicAtlasNode, PublicGlobeBeacon } from "@thoughts-on-things/beacon-protocol/directory";
+import type { LiveEarthHandle } from "@thoughts-on-things/beacon-ui/globe";
 
 import { beaconProfileUrl } from "../lib/atlas";
 import {

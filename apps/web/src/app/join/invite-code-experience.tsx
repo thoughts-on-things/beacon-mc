@@ -27,7 +27,7 @@ import {
   INVITE_CODE_LENGTH,
   normalizeInviteCode,
 } from "@/lib/invite-code-format";
-import { Badge, Button, Input, StatusDot } from "@beacon/ui";
+import { Badge, Button, Input, StatusDot } from "@thoughts-on-things/beacon-ui";
 import { clamp, EASE_OUT, MOTION_KEY, MUTE_KEY } from "./join-shared";
 import {
   Perforation,

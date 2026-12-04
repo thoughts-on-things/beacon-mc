@@ -25,7 +25,7 @@ import { AppChrome } from "@/components/app-chrome";
 import { HomeMapWindow, type HomeVantage } from "@/components/home-map";
 import { HomeLiveBoard, HomeLiveBoardSkeleton, type HomeTodayStats } from "@/components/home-live";
 import { PlayCta } from "@/components/play-cta";
-import { Button, CopyButton, StatusDot, cn } from "@beacon/ui";
+import { Button, CopyButton, StatusDot, cn } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

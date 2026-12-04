@@ -19,7 +19,7 @@
 
 import * as React from "react";
 import { RefreshCw } from "lucide-react";
-import type { CommunityLocation, ServerLocation } from "@beacon/protocol";
+import type { CommunityLocation, ServerLocation } from "@thoughts-on-things/beacon-protocol";
 
 import { Badge } from "../badge";
 import { Mono } from "../mono";

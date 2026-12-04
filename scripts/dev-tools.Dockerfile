@@ -46,6 +46,6 @@ COPY packages/shared ./packages/shared
 COPY packages/ui ./packages/ui
 COPY apps/admin-rpc ./apps/admin-rpc
 COPY apps/web ./apps/web
-RUN pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build
+RUN pnpm --filter @thoughts-on-things/beacon-protocol build && pnpm --filter @thoughts-on-things/beacon-minecraft build && pnpm --filter @beacon/shared build
 
 # No CMD: every use is an explicit `docker compose run --rm dev-tools <cmd>`.

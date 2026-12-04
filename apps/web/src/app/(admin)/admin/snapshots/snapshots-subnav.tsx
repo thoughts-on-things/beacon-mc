@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Archive, CalendarClock, HardDrive } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 // Snapshots is a core feature with three distinct concerns, so it gets its own
 // section tab strip rather than a single wall of cards: the library you restore

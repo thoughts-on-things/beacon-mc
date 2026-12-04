@@ -5,7 +5,7 @@
  * time with "A 'use server' file can only export async functions".
  */
 
-import type { BeaconProfile } from "@beacon/protocol/management";
+import type { BeaconProfile } from "@thoughts-on-things/beacon-protocol/management";
 
 export interface SettingsSaveState {
   ok: boolean;

@@ -11,7 +11,7 @@
  * Beacon shows through only as the grass-green accent (--accent) and the
  * logo. Everything else defers to the platform.
  *
- * Divergence from the web design system (@beacon/ui / AGENTS.md) is
+ * Divergence from the web design system (@thoughts-on-things/beacon-ui / AGENTS.md) is
  * intentional here: the launcher follows native OS idioms (vibrancy/glass,
  * system fonts, rounded native chrome) rather than the "block & pixel" rules.
  *
@@ -30,7 +30,7 @@
 .set-select:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 
 /* ── Shared tokens ───────────────────────────────────────────────────────
- * Aligned to the Beacon "Overworld" design system (@beacon/ui/theme.css):
+ * Aligned to the Beacon "Overworld" design system (@thoughts-on-things/beacon-ui/theme.css):
  * grass-green accent, warm near-black surfaces, warm-tan hairlines, and the
  * Bricolage / Space Mono / Silkscreen type trio. The native OS idioms below
  * layer their own glass/vibrancy on top; only the palette + type are shared. */
@@ -609,7 +609,7 @@
 /* ===========================================================================
  * LIVE EARTH globe
  *
- * The real globe is the shared <LiveEarth> from @beacon/ui (canvas-rendered,
+ * The real globe is the shared <LiveEarth> from @thoughts-on-things/beacon-ui (canvas-rendered,
  * with its own DOM + satellites), so the prototype's `.globe__*` placeholder
  * styles are gone. The host only positions it via `.gh-globe` / `.cf-globe`.
  * The keyframes below are kept — `lw-pulse` drives the live eyebrow dots.

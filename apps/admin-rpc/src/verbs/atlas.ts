@@ -5,7 +5,7 @@ import {
   DEFAULT_ATLAS_LISTING,
   normalizeAtlasListing,
   type AtlasListingSettings,
-} from "@beacon/protocol/publish";
+} from "@thoughts-on-things/beacon-protocol/publish";
 import {
   BEACON_PUBLISH_JOB,
   resolveAtlasCredentials,

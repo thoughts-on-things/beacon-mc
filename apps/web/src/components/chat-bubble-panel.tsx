@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ExternalLink, X } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { ChatRoom, type ChatRoomViewer } from "@/components/chat-room";
 
 // The heavy half of the floating chat: the room itself (and, through it,

@@ -17,15 +17,15 @@ import {
 
 import { getLoaderByType } from "@beacon/shared/server-loader";
 
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import {
   ApplyLoadoutButton,

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 /** Inline error / success banner for forms with their own submit handling. */
 export function FormAlert({

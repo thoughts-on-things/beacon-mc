@@ -41,20 +41,20 @@ import {
 } from "@/lib/summary";
 import { AppChrome } from "@/components/app-chrome";
 import { ProfileLiveCard } from "@/components/profile-live";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
-import { MinecraftHead } from "@beacon/ui";
-import { Skeleton } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
+import { MinecraftHead } from "@thoughts-on-things/beacon-ui";
+import { Skeleton } from "@thoughts-on-things/beacon-ui";
 import { McIdentityPanel } from "@/components/mc-identity-panel";
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

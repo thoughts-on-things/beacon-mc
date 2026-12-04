@@ -11,8 +11,8 @@ import {
 
 import { saveSchedule } from "@/lib/actions/snapshot-schedule";
 import { DEFAULT_BACKUP_SCHEDULE } from "@beacon/shared/backup-policy-service";
-import { Button } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import { SnapshotNowButton } from "./snapshot-now-button";
 import { RemoteDialog } from "./remote-storage-card";

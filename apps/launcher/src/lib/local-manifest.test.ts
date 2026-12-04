@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { PublicGlobeBeacon } from "@beacon/protocol/directory";
+import type { PublicGlobeBeacon } from "@thoughts-on-things/beacon-protocol/directory";
 
 import {
   directoryVanillaLoadoutId,

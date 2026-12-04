@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { ActivePlayTarget } from "@beacon/protocol/play";
+import type { ActivePlayTarget } from "@thoughts-on-things/beacon-protocol/play";
 
 import { classifyActivePlayTarget, playTargetUrl } from "./play-target";
 

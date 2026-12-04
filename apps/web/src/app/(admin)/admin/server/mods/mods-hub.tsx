@@ -33,20 +33,20 @@ import {
   type LoadoutModConfig,
 } from "@beacon/shared/mod-config";
 
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
-import { StatusDot } from "@beacon/ui";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@beacon/ui";
-import { TooltipProvider } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
+import { StatusDot } from "@thoughts-on-things/beacon-ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@thoughts-on-things/beacon-ui";
+import { TooltipProvider } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import { saveLoadout } from "@/lib/actions/loadouts";
 import {

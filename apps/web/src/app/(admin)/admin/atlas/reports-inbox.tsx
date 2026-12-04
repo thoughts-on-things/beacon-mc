@@ -1,7 +1,7 @@
 import { Flag } from "lucide-react";
 
-import { Badge } from "@beacon/ui";
-import type { ManagementReport } from "@beacon/protocol/management";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import type { ManagementReport } from "@thoughts-on-things/beacon-protocol/management";
 
 const REPORT_TONE = {
   open: "warning",

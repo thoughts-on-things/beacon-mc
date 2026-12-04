@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowUpRight, MapPinned } from "lucide-react";
 
-import { BeaconMark, cn } from "@beacon/ui";
+import { BeaconMark, cn } from "@thoughts-on-things/beacon-ui";
 
 const Viewer = dynamic(() => import("./vantage-viewer-inner"), { ssr: false });
 

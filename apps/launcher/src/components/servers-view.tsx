@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 
-import type { PublicAtlasNode, PublicGlobeBeacon } from "@beacon/protocol/directory";
+import type { PublicAtlasNode, PublicGlobeBeacon } from "@thoughts-on-things/beacon-protocol/directory";
 
 import { REGION_LABELS } from "../lib/directory-filter";
 import { formatBytes } from "../lib/format";

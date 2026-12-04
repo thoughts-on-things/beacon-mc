@@ -5,7 +5,7 @@
 // will succeed.
 
 import { z } from "zod";
-import { MC_PLAYER_NAME_RE } from "@beacon/minecraft/mc-identity";
+import { MC_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import type { Role } from "../db/app-schema.js";
 import { OPERATION_KINDS, OPERATION_STATUSES } from "../db/app-schema.js";
 import {

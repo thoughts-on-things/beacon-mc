@@ -48,8 +48,8 @@ launcher-app:
     # src), and tauri's beforeBuildCommand only builds the launcher frontend — so
     # build those deps first, or the bundle ships a stale dist (e.g. a missing new
     # export surfaces as an opaque runtime TypeError, not a clean error).
-    @pnpm --filter @beacon/protocol build
-    @pnpm --filter @beacon/minecraft build
+    @pnpm --filter @thoughts-on-things/beacon-protocol build
+    @pnpm --filter @thoughts-on-things/beacon-minecraft build
     @pnpm --filter @beacon/shared build
     @pnpm --filter @beacon/launch build
     @VITE_ATLAS_URL={{atlas_url}} pnpm --filter @beacon/launcher tauri build --debug

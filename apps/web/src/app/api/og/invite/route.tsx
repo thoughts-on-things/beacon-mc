@@ -9,7 +9,7 @@ import {
   OgGlobe,
   OgMark,
   rgba,
-} from "@beacon/ui/og";
+} from "@thoughts-on-things/beacon-ui/og";
 import { getOnboardingSettings } from "@/lib/onboarding-settings";
 
 // Node.js runtime: needed for fs.readFileSync (font loading) and DB access.

@@ -33,7 +33,7 @@ import {
   StatusDot,
   Switch,
   cn,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import {
   DELAY_OPTIONS,

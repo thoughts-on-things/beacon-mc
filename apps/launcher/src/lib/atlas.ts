@@ -14,7 +14,7 @@
  */
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 
-import type { DirectoryResponse } from "@beacon/protocol/directory";
+import type { DirectoryResponse } from "@thoughts-on-things/beacon-protocol/directory";
 
 import { isTauri } from "./tauri";
 

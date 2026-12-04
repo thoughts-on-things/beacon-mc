@@ -9,7 +9,7 @@ import {
 import type { RedactedRemote } from "@beacon/shared/backup-remotes-service";
 import { frequencyLabel } from "@beacon/shared/backup-policy-service";
 import type { VerbOutput } from "@beacon/shared/rpc";
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import type { ScheduleState } from "@/lib/actions/snapshot-schedule";
 import { formatBytes, formatRelative, formatUtc } from "./format";
 

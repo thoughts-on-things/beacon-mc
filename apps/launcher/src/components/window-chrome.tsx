@@ -1,4 +1,4 @@
-import { BeaconMark } from "@beacon/ui";
+import { BeaconMark } from "@thoughts-on-things/beacon-ui";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import type { OsClass } from "../lib/os";

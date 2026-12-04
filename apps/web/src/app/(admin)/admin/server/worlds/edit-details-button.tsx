@@ -8,7 +8,7 @@ import {
   type SetWorldMetadataResult,
   type WorldMetadataView,
 } from "@/lib/actions/worlds";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import {
   MetadataFieldsEditor,

@@ -21,22 +21,22 @@ import {
   X,
 } from "lucide-react";
 
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@beacon/ui";
-import { Skeleton } from "@beacon/ui";
-import { Switch } from "@beacon/ui";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Skeleton } from "@thoughts-on-things/beacon-ui";
+import { Switch } from "@thoughts-on-things/beacon-ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import {
   DEFAULT_MOD_PROVIDER,

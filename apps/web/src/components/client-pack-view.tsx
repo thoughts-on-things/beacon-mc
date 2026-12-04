@@ -6,10 +6,10 @@ import {
   type ClientModEntry,
   type ClientPack,
 } from "@beacon/shared/client-pack";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
-import { SectionLabel } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { SectionLabel } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import { isBeaconLaunchable } from "@/lib/client-pack";
 import { PlayCta } from "./play-cta";

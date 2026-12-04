@@ -22,18 +22,18 @@ import {
 } from "@beacon/shared/backup-policy-service";
 import { saveSchedule, type ScheduleState } from "@/lib/actions/snapshot-schedule";
 import type { EngineConfig } from "@/lib/actions/snapshot-engine";
-import { Badge, cn } from "@beacon/ui";
+import { Badge, cn } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
-import { Switch } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
+import { Switch } from "@thoughts-on-things/beacon-ui";
 
 export type { ScheduleState };
 

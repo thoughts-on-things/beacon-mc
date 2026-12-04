@@ -20,7 +20,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { Button, cn } from "@beacon/ui";
+import { Button, cn } from "@thoughts-on-things/beacon-ui";
 import { usePoll } from "@/lib/use-poll";
 import {
   MapStatusBanner,

@@ -15,7 +15,7 @@ import type { OnboardingSettings } from "@/lib/onboarding-settings-policy";
 import { getServerInfo } from "@/lib/server-info";
 import { isAtlasAuthConfigured } from "@/lib/atlas-auth";
 import { getBeaconManagement } from "@/lib/atlas-management";
-import type { ManagementView } from "@beacon/protocol/management";
+import type { ManagementView } from "@thoughts-on-things/beacon-protocol/management";
 import { errorLabel as authErrorLabel } from "./join-shared";
 import { JoinExperience } from "./join-experience";
 import {

@@ -23,7 +23,7 @@ import {
   DialogTrigger,
   StatusDot,
   SubmitButton,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import { startSnapshot } from "@/lib/actions/snapshot";
 import { startRestart } from "@/lib/actions/lifecycle";
 

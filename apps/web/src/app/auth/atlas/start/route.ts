@@ -3,7 +3,7 @@ import {
   codeChallengeS256,
   generateCodeVerifier,
   randomToken,
-} from "@beacon/minecraft/beacon-auth";
+} from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import { isBedrockSignInAccepted } from "@beacon/shared/bedrock-crossplay-service";
 import { db } from "@/db/client";
 import { buildAtlasStartUrl, isAtlasAuthConfigured } from "@/lib/atlas-auth";

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 
 import type { ActivityEvent } from "@beacon/shared/activity-service";
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { buildMoments } from "@/lib/activity-moments";
 import { FeedMoment } from "@/components/feed-moment";
 

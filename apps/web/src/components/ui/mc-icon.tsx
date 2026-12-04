@@ -1,4 +1,4 @@
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 // Minecraft icon artwork, vendored as static PNGs under
 // `apps/web/public/mc-icons/` by the `mc-icons` skill. See that folder's

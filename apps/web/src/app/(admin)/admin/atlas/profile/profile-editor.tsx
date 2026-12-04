@@ -13,8 +13,8 @@ import {
   PRIVACY_SECTIONS,
   REGIONS,
   type PrivacySection,
-} from "@beacon/protocol";
-import type { BeaconProfile } from "@beacon/protocol/management";
+} from "@thoughts-on-things/beacon-protocol";
+import type { BeaconProfile } from "@thoughts-on-things/beacon-protocol/management";
 import {
   Badge,
   Button,
@@ -29,7 +29,7 @@ import {
   NativeSelect,
   Switch,
   Textarea,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import { updateAtlasProfile } from "@/lib/actions/settings";
 import { atlasProfileState } from "@/lib/atlas-settings-state";

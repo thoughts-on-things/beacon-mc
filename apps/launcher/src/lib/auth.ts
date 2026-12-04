@@ -16,7 +16,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { PlayerIdentity } from "@beacon/launch";
-import { getMinecraftSession, MinecraftAuthError } from "@beacon/minecraft/minecraft-auth";
+import { getMinecraftSession, MinecraftAuthError } from "@thoughts-on-things/beacon-minecraft/minecraft-auth";
 import { invoke } from "@tauri-apps/api/core";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 

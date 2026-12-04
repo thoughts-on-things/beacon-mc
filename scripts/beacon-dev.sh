@@ -356,8 +356,8 @@ migrate_and_seed_container() {
 # better-sqlite3 build for the host Node — see migrate_and_seed's note.
 migrate_and_seed_host() {
   echo "Building protocol + minecraft + shared (for the host-side migrate + seed)..."
-  pnpm --filter @beacon/protocol build >/dev/null
-  pnpm --filter @beacon/minecraft build >/dev/null
+  pnpm --filter @thoughts-on-things/beacon-protocol build >/dev/null
+  pnpm --filter @thoughts-on-things/beacon-minecraft build >/dev/null
   pnpm --filter @beacon/shared build >/dev/null
 
   echo "Migrating beacon-dev sqlite..."

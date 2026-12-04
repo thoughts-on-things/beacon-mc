@@ -186,7 +186,7 @@ export function lonLatToXY(
 
 /* ── Orthographic globe projection ──────────────────────────────────────────
  * Shared by the animated canvas globe (`live-earth`) and the static social
- * cards (`@beacon/ui/og`), so both frame the earth identically. Higher
+ * cards (`@thoughts-on-things/beacon-ui/og`), so both frame the earth identically. Higher
  * `GLOBE_PERSPECTIVE` = subtler foreshortening. */
 export const GLOBE_PERSPECTIVE = 2.6;
 

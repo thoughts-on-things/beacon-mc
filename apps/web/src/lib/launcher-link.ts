@@ -2,7 +2,7 @@ import "server-only";
 
 import { SignJWT, jwtVerify } from "jose";
 import { requireEnv } from "@beacon/shared/util";
-import { LOGIN_ATTEMPT_TTL_SECONDS } from "@beacon/minecraft/beacon-auth";
+import { LOGIN_ATTEMPT_TTL_SECONDS } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 
 // The launcher's link attempt, the headless analogue of the web login cookie
 // (./atlas-login-cookie.ts). The web flow stashes its `nonce` in a signed,

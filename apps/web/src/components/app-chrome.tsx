@@ -8,7 +8,7 @@ import type { CurrentUser } from "@/lib/session";
 import type { JoinInstructionsModel } from "@/lib/join-access-policy";
 import { db } from "@/db/client";
 import { signOut } from "@/lib/actions/session";
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { ServerStatusPill } from "@/components/server-status-pill";
 import { BrandMark } from "@/components/brand-mark";
 import { JoinOverlay } from "@/components/join-overlay";
@@ -171,4 +171,4 @@ export function AuthShell({
   );
 }
 
-export { PageHeader } from "@beacon/ui";
+export { PageHeader } from "@thoughts-on-things/beacon-ui";

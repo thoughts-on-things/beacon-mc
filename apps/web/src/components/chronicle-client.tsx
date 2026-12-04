@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Download, Image as ImageIcon, Share2 } from "lucide-react";
-import { Button, cn } from "@beacon/ui";
+import { Button, cn } from "@thoughts-on-things/beacon-ui";
 
 export function ChronicleMapImage({ className }: { className?: string }) {
   const [available, setAvailable] = React.useState(true);

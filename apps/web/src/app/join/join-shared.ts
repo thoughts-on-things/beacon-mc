@@ -24,8 +24,8 @@ export function clamp(n: number, min: number, max: number): number {
 }
 
 // Typed bezier tuple mirroring `--ease-emphasized`; re-exported from
-// @beacon/ui so every motion/react surface shares one definition.
-export { EASE_EMPHASIZED as EASE_OUT } from "@beacon/ui";
+// @thoughts-on-things/beacon-ui so every motion/react surface shares one definition.
+export { EASE_EMPHASIZED as EASE_OUT } from "@thoughts-on-things/beacon-ui";
 
 /** Maps a server-action error code to human copy for the join form. */
 export function errorLabel(error: string): string {

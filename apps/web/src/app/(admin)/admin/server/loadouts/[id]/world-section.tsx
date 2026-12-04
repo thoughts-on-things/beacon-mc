@@ -5,11 +5,11 @@ import { AlertTriangle, CircleDot, Globe2, Sparkles } from "lucide-react";
 
 import { STAGED_WORLD_NAME_PATTERN } from "@beacon/shared/worlds-service";
 
-import { Badge } from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import type { EditorWorld } from "./loadout-editor";
 

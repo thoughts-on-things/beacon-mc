@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { DirectoryResponse } from "@beacon/protocol/directory";
+import type { DirectoryResponse } from "@thoughts-on-things/beacon-protocol/directory";
 
 // The beacon's read-only client for the Atlas public directory API.
 //

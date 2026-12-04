@@ -2,7 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 
 import { BeaconMark } from "@/components/beacon-mark";
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 interface BrandMarkProps {
   badge?: string;

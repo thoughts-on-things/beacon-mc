@@ -10,7 +10,7 @@ import {
   type ChatAnnouncerConfig,
 } from "@beacon/shared/chat-announcer-service";
 import { saveChatAnnouncer } from "@/lib/actions/chat-announcer";
-import { Field, Input, Switch } from "@beacon/ui";
+import { Field, Input, Switch } from "@thoughts-on-things/beacon-ui";
 
 const SAVE_DEBOUNCE_MS = 600;
 

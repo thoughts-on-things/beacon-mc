@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { MessageSquare } from "lucide-react";
 
-import { Button, Skeleton, cn } from "@beacon/ui";
+import { Button, Skeleton, cn } from "@thoughts-on-things/beacon-ui";
 import type { ChatPage } from "@beacon/shared/chat";
 import { usePoll } from "@/lib/use-poll";
 import { readChatLastSeen, writeChatLastSeen } from "@/lib/chat-last-seen";

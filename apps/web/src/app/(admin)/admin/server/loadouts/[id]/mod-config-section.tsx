@@ -19,7 +19,7 @@ import {
   Field,
   Input,
   NativeSelect,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 // The loadout editor's per-mod config section. Beacon stores only the keys an
 // operator sets here and MERGES them into whatever the mod itself writes on

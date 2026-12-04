@@ -1,4 +1,4 @@
-import type { BeaconProfile } from "@beacon/protocol/management";
+import type { BeaconProfile } from "@thoughts-on-things/beacon-protocol/management";
 import type { SettingsSaveState } from "./actions/settings-state";
 
 export function atlasListedState(

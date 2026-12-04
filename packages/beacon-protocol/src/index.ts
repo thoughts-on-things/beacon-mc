@@ -1,4 +1,4 @@
-// @beacon/protocol: the wire contract between a self-hosted beacon and the
+// @thoughts-on-things/beacon-protocol: the wire contract between a self-hosted beacon and the
 // Beacon Atlas directory.
 //
 // A beacon that opts into public listing POSTs a *heartbeat* to the Atlas on a

@@ -10,10 +10,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { skinSrc } from "@/lib/avatar";
-import { Badge } from "@beacon/ui";
-import { PlayerFace } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { PlayerFace } from "@thoughts-on-things/beacon-ui";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +21,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 interface UserMenuProps {
   name: string;

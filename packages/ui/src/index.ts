@@ -1,5 +1,5 @@
-// Barrel for @beacon/ui: the shared "block & pixel" primitive library.
-// Token CSS ships separately at "@beacon/ui/theme.css".
+// Barrel for @thoughts-on-things/beacon-ui: the shared "block & pixel" primitive library.
+// Token CSS ships separately at "@thoughts-on-things/beacon-ui/theme.css".
 
 export * from "./avatar";
 export * from "./badge";

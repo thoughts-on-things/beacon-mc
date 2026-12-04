@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { ExternalLink, KeyRound, Loader2, Plus, Trash2, TriangleAlert } from "lucide-react";
 
-import { Button, CopyButton, Input, Mono } from "@beacon/ui";
+import { Button, CopyButton, Input, Mono } from "@thoughts-on-things/beacon-ui";
 import {
   createMapClientToken,
   createVantagePairingLink,

@@ -8,8 +8,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
 import { DEFAULT_LOADER_ID, resolveActiveLoader } from "@beacon/shared/server-loader";
 
 import { ActiveLoadoutCard } from "./active-loadout-card";

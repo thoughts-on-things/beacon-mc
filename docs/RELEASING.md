@@ -10,9 +10,11 @@ flowchart LR
     rp -- merge --> tag["vX.Y.Z tag +<br/>GitHub Release"]
     tag --> img["web, admin-rpc, cli images<br/>→ GHCR"]
     tag --> cli["CLI tarball<br/>→ Release + downloads"]
+    tag --> npm["npm packages<br/>@thoughts-on-things/beacon-*"]
     tag -.-> app["Launcher bundles<br/>(when enabled)"]
     img --> mirror["Mirror to<br/>registry.beacon-mc.io"]
-    mirror --> atlas["notify-atlas<br/>→ Atlas redeploys"]
+    mirror --> atlas["notify-atlas<br/>→ Atlas bumps and redeploys"]
+    npm --> atlas
     mirror --> host["beacon upgrade<br/>on each host"]
 ```
 
@@ -21,8 +23,8 @@ flowchart LR
 2. [`release-please`](https://github.com/googleapis/release-please) keeps an
    open **Release PR** that bumps the version and writes `CHANGELOG.md`.
 3. Merge the Release PR. A `vX.Y.Z` tag and GitHub Release are created, and
-   the `Release` workflow publishes the container images, the CLI and (when
-   enabled) the desktop launcher.
+   the `Release` workflow publishes the container images, the CLI, the npm
+   packages and (when enabled) the desktop launcher.
 4. On a host: `beacon upgrade <version>` pulls the new images and restarts
    the stack. Runbook: [DEPLOY.md](DEPLOY.md).
 
@@ -128,12 +130,31 @@ Atlas's object store under `launcher/<version>/` (`LAUNCHER_R2_ENABLED`).
 Windows store details: [LAUNCHER_WINDOWS_STORE.md](LAUNCHER_WINDOWS_STORE.md).
 Signing setup: [`apps/launcher/README.md`](../apps/launcher/README.md).
 
+### npm packages
+
+`publish-packages` publishes four packages to npm under the release version,
+with [provenance](https://docs.npmjs.com/generating-provenance-statements):
+
+| Package | Source | What it is |
+| ------- | ------ | ---------- |
+| `@thoughts-on-things/beacon-protocol` | [`packages/beacon-protocol`](../packages/beacon-protocol) | The beacon ↔ Atlas wire contract |
+| `@thoughts-on-things/beacon-minecraft` | [`packages/minecraft`](../packages/minecraft) | Minecraft identity and auth helpers |
+| `@thoughts-on-things/beacon-ui` | [`packages/ui`](../packages/ui) | The design system, compiled to JavaScript |
+| `@thoughts-on-things/beacon-site` | [`packages/site`](../packages/site) | Operator docs, `CHANGELOG.md` and the installer scripts |
+
+Inside this repository they are ordinary workspace packages: apps import the
+source directly and nothing needs publishing to develop. `pnpm pack` swaps in
+the published shape (`workspace:*` ranges become the release version, and
+`ui` exports `dist/` instead of `src/`). The other packages (`shared`,
+`launch`, `cli`) stay private.
+
 ### Beacon Atlas
 
-Beacon Atlas is deployed from its own repository and bakes the latest release
-into the installer it serves. Once the images are published (and mirrored,
-when the mirror is on), `notify-atlas` sends a `beacon-release`
-`repository_dispatch` event so it can redeploy.
+Beacon Atlas is built from its own repository against pinned versions of the
+npm packages above, including the docs, changelog and installers from
+`beacon-site`. Once the images are published (and mirrored, when the mirror is
+on) and the packages are on npm, `notify-atlas` sends a `beacon-release`
+`repository_dispatch` event, and Atlas bumps its pins and redeploys.
 
 ## Repository setup
 
@@ -149,6 +170,9 @@ below has its own gate, so each can be turned on independently.
   predate this repository. On each package's settings page, under
   **Manage Actions access**, add this repository with the **Write** role, or
   the publish jobs get `403` from GHCR.
+- On npmjs.com, add a **trusted publisher** to each of the four packages
+  (GitHub Actions, repository `thoughts-on-things/beacon-mc`, workflow
+  `release.yml`). No npm token is stored in the repository.
 
 **Variables**
 
@@ -161,7 +185,8 @@ below has its own gate, so each can be turned on independently.
 | `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE` | Windows code signing (activates when set) |
 | `LAUNCHER_R2_ENABLED`, `ATLAS_R2_ENDPOINT`, `ATLAS_R2_BUCKET` | Optional launcher upload to the Atlas object store |
 | `LAUNCHER_MSSTORE_ENABLED`, `LAUNCHER_MSIX_IDENTITY_NAME`, `LAUNCHER_MSIX_PUBLISHER`, `LAUNCHER_MSIX_PUBLISHER_DISPLAY_NAME` | Microsoft Store MSIX |
-| `ATLAS_DISPATCH_ENABLED`, `ATLAS_DISPATCH_REPO` | `notify-atlas` |
+| `NPM_PUBLISH_ENABLED` | `publish-packages` |
+| `ATLAS_DISPATCH_ENABLED`, `ATLAS_DISPATCH_REPO` | `notify-atlas` (also needs `NPM_PUBLISH_ENABLED`) |
 
 **Secrets**
 

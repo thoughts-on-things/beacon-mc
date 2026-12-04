@@ -20,7 +20,7 @@ import {
   LauncherPreview,
   Mono,
   SectionLabel,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import { db } from "@/db/client";
 import { requireApprovedUser } from "@/lib/auth-guards";
 import { getServerInfo } from "@/lib/server-info";

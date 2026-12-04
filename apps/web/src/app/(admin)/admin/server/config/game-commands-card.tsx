@@ -21,7 +21,7 @@ import {
   Separator,
   Switch,
   Textarea,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import {
   deleteGameCommand,

@@ -25,18 +25,18 @@ import {
   type LoadoutModConfig,
 } from "@beacon/shared/mod-config";
 
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { Textarea } from "@beacon/ui";
-import { TooltipProvider } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { Textarea } from "@thoughts-on-things/beacon-ui";
+import { TooltipProvider } from "@thoughts-on-things/beacon-ui";
 
 import { saveLoadout } from "@/lib/actions/loadouts";
 

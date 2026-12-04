@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Gamepad2 } from "lucide-react";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 
 export function MinecraftAuthButton({
   startUrl,
