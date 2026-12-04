@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Clock, ShieldCheck } from "lucide-react";
 
-import { Button, MinecraftHead } from "@beacon/ui";
+import { Button, MinecraftHead } from "@thoughts-on-things/beacon-ui";
 import { skinSrc } from "@/lib/avatar";
 import { setSfxMuted, sfx } from "@/lib/sfx";
 import { EASE_OUT, MOTION_KEY, MUTE_KEY } from "../join/join-shared";

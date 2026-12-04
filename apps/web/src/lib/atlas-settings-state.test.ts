@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { BeaconProfile } from "@beacon/protocol/management";
+import type { BeaconProfile } from "@thoughts-on-things/beacon-protocol/management";
 import {
   atlasListedState,
   atlasProfileState,

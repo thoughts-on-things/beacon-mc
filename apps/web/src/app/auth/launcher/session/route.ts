@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { IdentityAssertionError } from "@beacon/minecraft/beacon-auth";
+import { IdentityAssertionError } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import { userProfile, type Status } from "@beacon/shared/db";
 
 import { db } from "@/db/client";

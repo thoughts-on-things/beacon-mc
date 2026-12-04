@@ -22,8 +22,8 @@ import {
 
 import type { VerbOutput } from "@beacon/shared/rpc";
 import { pinSnapshot, deleteSnapshot } from "@/lib/actions/snapshot";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -32,14 +32,14 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import { KindBadge, RenameDialog, RestoreDialog, TriggerBadge } from "./restore-dialog";
 import { formatBytes, formatRelative, formatUtc } from "./format";

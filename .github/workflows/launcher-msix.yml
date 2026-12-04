@@ -57,7 +57,7 @@ jobs:
         run: pnpm install --frozen-lockfile --filter "@beacon/launcher..."
       - name: Build workspace packages
         shell: bash
-        run: pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build
+        run: pnpm --filter @thoughts-on-things/beacon-protocol build && pnpm --filter @thoughts-on-things/beacon-minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build
       - name: Build launcher (no bundle)
         shell: bash
         env:

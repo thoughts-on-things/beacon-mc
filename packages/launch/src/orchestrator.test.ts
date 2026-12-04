@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ClientModEntry, ClientPack } from "@beacon/shared/client-pack";
-import { buildPlayUri, parsePlayUri } from "@beacon/protocol/play";
+import { buildPlayUri, parsePlayUri } from "@thoughts-on-things/beacon-protocol/play";
 
 import { manifestUrl } from "./manifest.js";
 import {

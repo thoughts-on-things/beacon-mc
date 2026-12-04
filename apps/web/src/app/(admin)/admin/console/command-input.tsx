@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { completionTarget } from "@beacon/shared/console-tokens";
 import {
   getCompletions,

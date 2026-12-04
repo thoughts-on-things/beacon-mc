@@ -4,7 +4,7 @@
 // charset that is safe to splice into an RCON command as a single token.
 
 import { SAFE_VALUE_RE } from "@beacon/shared/game-command-service";
-import { MC_PLAYER_NAME_RE } from "@beacon/minecraft/mc-identity";
+import { MC_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 
 
 // Split a raw argument string into tokens on whitespace, honouring

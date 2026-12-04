@@ -1,12 +1,12 @@
 /* Launcher global stylesheet.
  *
  * Import order mirrors the Beacon web apps: Tailwind first, then the shared
- * @beacon/ui design tokens (so <LiveEarth> and any reused primitive resolve
+ * @thoughts-on-things/beacon-ui design tokens (so <LiveEarth> and any reused primitive resolve
  * their --color-* / font tokens), then the launcher's own native-idiom CSS
  * last so its `.os-*` tokens layer on top. */
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@beacon/ui/theme.css";
+@import "@thoughts-on-things/beacon-ui/theme.css";
 @import "./launcher.css";
 
 html,

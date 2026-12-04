@@ -45,7 +45,7 @@ import {
   THead,
   TR,
   cn,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import {
   banIp,

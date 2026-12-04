@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 import { getMapConfig } from "@beacon/shared/map-config-service";
-import { Button, CopyButton, Mono, SectionLabel } from "@beacon/ui";
+import { Button, CopyButton, Mono, SectionLabel } from "@thoughts-on-things/beacon-ui";
 
 import { AppChrome } from "@/components/app-chrome";
 import { db } from "@/db/client";

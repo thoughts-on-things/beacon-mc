@@ -6,14 +6,14 @@ import { requireApprovedUser } from "@/lib/auth-guards";
 import { getServerInfo } from "@/lib/server-info";
 import { buildJoinInstructionsModel } from "@/lib/join-access-policy";
 import { AppChrome, PageHeader } from "@/components/app-chrome";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import { McIdentityPanel } from "@/components/mc-identity-panel";
 
 export const dynamic = "force-dynamic";

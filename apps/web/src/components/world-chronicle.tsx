@@ -33,7 +33,7 @@ import {
   EmptyState,
   PlayerFace,
   cn,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 export function WorldChronicle({ data }: { data: ChroniclePageData }) {
   const { chronicle } = data;

@@ -16,7 +16,7 @@ import type { MinecraftServerStatus } from "@beacon/shared/server-status";
 import {
   MC_PLAYER_NAME_PATTERN,
   MC_PLAYER_NAME_RE,
-} from "@beacon/minecraft/mc-identity";
+} from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import type { LoaderKind, ServerLoader } from "@beacon/shared/server-loader";
 import type { DB } from "../db/client.js";
 import { queryMinecraftStatus } from "./minecraft-status.js";

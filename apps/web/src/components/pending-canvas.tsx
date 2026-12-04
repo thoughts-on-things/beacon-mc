@@ -13,8 +13,8 @@ import {
   PENDING_CARD_DISMISSED_COOKIE,
 } from "@/lib/pending-preferences";
 import { BrandMark } from "@/components/brand-mark";
-import { Button } from "@beacon/ui";
-import { StatusDot } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { StatusDot } from "@thoughts-on-things/beacon-ui";
 
 interface Props {
   greetingName: string;

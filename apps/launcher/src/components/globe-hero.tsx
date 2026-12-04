@@ -1,4 +1,4 @@
-import type { PublicAtlasNode, PublicGlobeBeacon } from "@beacon/protocol/directory";
+import type { PublicAtlasNode, PublicGlobeBeacon } from "@thoughts-on-things/beacon-protocol/directory";
 
 import { beaconProfileUrl } from "../lib/atlas";
 import { REGION_LABELS } from "../lib/directory-filter";

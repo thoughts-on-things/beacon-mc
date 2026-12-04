@@ -21,8 +21,8 @@ import {
   applyMapConfig,
   type MapConfigActionResult,
 } from "@/lib/actions/map";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -30,11 +30,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
-import { Switch } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
+import { Switch } from "@thoughts-on-things/beacon-ui";
 
 const THREAD_OPTIONS = [1, 2, 3, 4, 5, 6];
 // Interval choices within the 15s–3600s range the verb accepts.

@@ -79,7 +79,7 @@ export function isBedrockCrossplayEnabled(
   return (env?.[BEDROCK_CROSSPLAY_ENV_KEY] ?? "").trim().toUpperCase() === "TRUE";
 }
 
-// Bedrock identity (Floodgate) lives in @beacon/minecraft so Atlas can use it
+// Bedrock identity (Floodgate) lives in @thoughts-on-things/beacon-minecraft so Atlas can use it
 // without @beacon/shared; re-exported here for the beacon's crossplay code.
 export {
   MC_EDITIONS,
@@ -89,4 +89,4 @@ export {
   floodgateUuidFromXuid,
   isFloodgateUuid,
   floodgatePlayerName,
-} from "@beacon/minecraft/floodgate";
+} from "@thoughts-on-things/beacon-minecraft/floodgate";

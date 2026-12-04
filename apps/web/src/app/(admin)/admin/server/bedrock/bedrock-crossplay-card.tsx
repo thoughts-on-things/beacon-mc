@@ -4,7 +4,7 @@ import * as React from "react";
 import { AlertTriangle, Link2, Network, Users } from "lucide-react";
 
 import type { VerbOutput } from "@beacon/shared/rpc";
-import { Badge, CopyButton, StatusDot, Switch } from "@beacon/ui";
+import { Badge, CopyButton, StatusDot, Switch } from "@thoughts-on-things/beacon-ui";
 
 import { Fact, FeatureApplyDialog } from "@/components/server-feature-toggle";
 import {

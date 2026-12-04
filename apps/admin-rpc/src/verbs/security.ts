@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { desc } from "drizzle-orm";
 import { mcPlayerConnection } from "@beacon/shared/db";
 import { getManagedEnv } from "@beacon/shared/managed-env-service";
-import { RCON_SAFE_PLAYER_NAME_RE } from "@beacon/minecraft/mc-identity";
+import { RCON_SAFE_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 
 import { rconExecOrUnavailable } from "../lib/rcon.js";
 import { getReleaseStatus } from "../lib/releases.js";

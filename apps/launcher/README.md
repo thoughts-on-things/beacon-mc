@@ -25,9 +25,9 @@ generated launcher profile. The launch engine itself is the shared
   keychain (cleared by Sign out).
 - **[Vite](https://vite.dev) + React 19 + Tailwind v4** frontend — `src/`. A
   static SPA (not Next.js) so it drops cleanly into the Tauri webview.
-- Reuses **`@beacon/ui`** directly: the canvas `LiveEarth` globe and the
-  `BeaconMark`, plus the shared design tokens (`@beacon/ui/theme.css`).
-- Loadout/location mock data is shaped to the real `@beacon/protocol` types, so
+- Reuses **`@thoughts-on-things/beacon-ui`** directly: the canvas `LiveEarth` globe and the
+  `BeaconMark`, plus the shared design tokens (`@thoughts-on-things/beacon-ui/theme.css`).
+- Loadout/location mock data is shaped to the real `@thoughts-on-things/beacon-protocol` types, so
   the contracts already line up with production.
 
 ## Native idiom (intentional divergence)

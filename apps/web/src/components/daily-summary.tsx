@@ -17,17 +17,17 @@ import type {
 import { isRecipeAdvancementKey } from "@beacon/shared/activity-service";
 import { AdvancementChip } from "@/components/advancement-chip";
 import { skinSrc } from "@/lib/avatar";
-import { Badge } from "@beacon/ui";
-import { PlayerFace } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { PlayerFace } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 interface DailySummaryViewProps {
   bundle: DailySummaryBundle;

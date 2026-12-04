@@ -1,4 +1,4 @@
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 // Top-three ranks get a medal-tinted chip — gold, silver (stone), bronze
 // (dirt) from the MC palette. Lower ranks render a plain numeral. Shared by

@@ -1,5 +1,5 @@
-import type { PublicGlobeBeacon } from "@beacon/protocol/directory";
-import type { ActivePlayTarget } from "@beacon/protocol/play";
+import type { PublicGlobeBeacon } from "@thoughts-on-things/beacon-protocol/directory";
+import type { ActivePlayTarget } from "@thoughts-on-things/beacon-protocol/play";
 import {
   computeClientPackHash,
   formatServerAddress,

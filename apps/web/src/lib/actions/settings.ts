@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { PRIVACY_SECTIONS } from "@beacon/protocol";
+import { PRIVACY_SECTIONS } from "@thoughts-on-things/beacon-protocol";
 import {
   beaconProfilePatchSchema,
   type BeaconProfilePatch,
-} from "@beacon/protocol/management";
+} from "@thoughts-on-things/beacon-protocol/management";
 import { requireAdmin } from "../auth-guards";
 import { writeAudit } from "../audit";
 import { upsertOnboardingSettings } from "../onboarding-settings";

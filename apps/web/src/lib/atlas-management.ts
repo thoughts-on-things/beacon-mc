@@ -3,7 +3,7 @@ import "server-only";
 import type {
   BeaconProfilePatch,
   ManagementView,
-} from "@beacon/protocol/management";
+} from "@thoughts-on-things/beacon-protocol/management";
 import {
   authClientId,
   authClientSecret,

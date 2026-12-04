@@ -30,7 +30,7 @@ import type {
   MemoryBudget,
   ServerPerformance,
 } from "@beacon/shared/server-performance";
-import { Badge, cn, StatusDot } from "@beacon/ui";
+import { Badge, cn, StatusDot } from "@thoughts-on-things/beacon-ui";
 import {
   fmt,
   MiniSpark,

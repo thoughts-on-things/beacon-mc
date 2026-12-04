@@ -13,7 +13,7 @@ import { getServerPresence } from "@/lib/presence";
 import { getLeaderboards } from "@/lib/leaderboards";
 import { AppChrome, PageHeader } from "@/components/app-chrome";
 import { PlayerAvatar } from "@/components/ui/player-avatar";
-import { Badge, EmptyState, Skeleton, StatusDot, cn } from "@beacon/ui";
+import { Badge, EmptyState, Skeleton, StatusDot, cn } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

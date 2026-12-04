@@ -4,9 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Settings2, Trash2 } from "lucide-react";
 
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import { ModIcon } from "@/app/(admin)/admin/server/mods/mod-icon";
 

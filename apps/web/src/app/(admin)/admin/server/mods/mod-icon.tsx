@@ -2,7 +2,7 @@
 
 import { Box } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 // Modrinth icons are pixel-art for many plugins (block textures, item
 // sprites). Honour the design system rule: anything that reads as an

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, History, Search, Terminal } from "lucide-react";
 
-import { cn, Dialog, DialogContent, DialogTitle } from "@beacon/ui";
+import { cn, Dialog, DialogContent, DialogTitle } from "@thoughts-on-things/beacon-ui";
 import { CONSOLE_COMMAND_CATALOG } from "@beacon/shared/console-catalog";
 import { classifyConsoleCommand } from "@beacon/shared/console";
 

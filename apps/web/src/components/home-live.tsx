@@ -16,7 +16,7 @@ import {
   EmptyState,
   StatusDot,
   cn,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import { usePoll } from "@/lib/use-poll";
 import { formatRelativeTime } from "@/lib/activity-format";
 import { formatDimension } from "@/lib/vitals-format";

@@ -17,12 +17,12 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { Button } from "@beacon/ui";
-import { CopyButton } from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { CopyButton } from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
 
 const initialInviteActionState: InviteActionState = {
   ok: false,

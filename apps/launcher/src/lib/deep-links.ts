@@ -1,4 +1,4 @@
-import { parsePlayUri } from "@beacon/protocol/play";
+import { parsePlayUri } from "@thoughts-on-things/beacon-protocol/play";
 
 import { parseLoadoutUri } from "./nav";
 

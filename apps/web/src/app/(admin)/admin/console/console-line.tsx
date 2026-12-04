@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Check, ChevronRight, Copy } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import {
   hasFormatting,
   parseMinecraftFormatting,

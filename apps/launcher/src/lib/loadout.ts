@@ -2,7 +2,7 @@
  * Resolve a loadout's client pack from the beacon that owns it.
  *
  * A `beacon://play/<id>?host=<origin>` deep link carries the beacon's own web
- * app origin (see `@beacon/protocol/play`); the launcher fetches the loadout
+ * app origin (see `@thoughts-on-things/beacon-protocol/play`); the launcher fetches the loadout
  * manifest from there — NOT from Atlas, which is directory-only. The manifest
  * is the same `ClientPack` the beacon builds its `.mrpack` from — or a
  * `vanilla` manifest when the loadout has nothing to install client-side —

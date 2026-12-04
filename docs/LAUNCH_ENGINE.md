@@ -63,7 +63,7 @@ beacon://play  ─▶  resolve  ─▶  plan  ─▶  execute  ─▶  java  ─
   {origin,id}      Instance       Plan        verify+reconcile  JRE      if needed  process
 ```
 
-1. **Parse** — `parsePlayUri` (`@beacon/protocol/play`) → `PlayTarget { beaconOrigin, loadoutId }`.
+1. **Parse** — `parsePlayUri` (`@thoughts-on-things/beacon-protocol/play`) → `PlayTarget { beaconOrigin, loadoutId }`.
 2. **Resolve** — fetch the loadout manifest from the beacon, then resolve the
    full artifact set: the vanilla version JSON (Mojang) gives the client jar +
    libraries + assets index + natives + main class; Fabric/Quilt metadata adds
@@ -114,7 +114,7 @@ pipeline is exercised in unit tests.
 A loadout lives on its **own beacon's web app** (`/i/<loadoutId>`), not on Atlas.
 So the engine must reach that origin directly — and today the deep link carries
 **only** the loadout id, not the origin. The contract is fixed in
-`@beacon/protocol/play`:
+`@thoughts-on-things/beacon-protocol/play`:
 
 ```
 beacon://play/<loadoutId>?host=<url-encoded beacon origin>
@@ -185,7 +185,7 @@ Pure core, no `node:*` / Tauri imports:
 - `testing.ts` — in-memory ports (`@beacon/launch/testing`).
 
 The play-URI contract is **not** here — it's a bilateral wire contract in
-`@beacon/protocol/play`, so apps/web can build the link without depending on the
+`@thoughts-on-things/beacon-protocol/play`, so apps/web can build the link without depending on the
 launch engine.
 
 ## Auto-join (quick play)
@@ -244,7 +244,7 @@ gate lives next to the mechanism, not in the webview.
 1. **CLI Node ports** — `FileStore` / `JavaProvider` / `LoaderInstaller` /
    `ProcessSpawner` equivalents for a future `beacon play`.
 2. **`beacon play`** CLI command + the web Play button calling `buildPlayUri`.
-   The CLI reuses the shared Minecraft exchange (`@beacon/minecraft/minecraft-auth`)
+   The CLI reuses the shared Minecraft exchange (`@thoughts-on-things/beacon-minecraft/minecraft-auth`)
    but supplies its own Microsoft sign-in (the launcher's is in Rust).
 
 Related: [client mods are a per-loadout derived facet](../packages/shared/src/client-pack.ts);

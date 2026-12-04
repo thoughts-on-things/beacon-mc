@@ -5,10 +5,10 @@ import {
   type GlobeBeacon,
   type GlobeNode,
   type LiveEarthHandle,
-} from "@beacon/ui/globe";
+} from "@thoughts-on-things/beacon-ui/globe";
 
 // The bright Beacon green for the cinematic globe panels — mirrors
-// @beacon/ui's --accent-strong (the gradient's bright top; the dark surfaces
+// @thoughts-on-things/beacon-ui's --accent-strong (the gradient's bright top; the dark surfaces
 // here run brighter than the native chrome's muted --accent). A literal
 // because it feeds the WebGL renderer, where CSS vars can't reach.
 const GLOBE_ACCENT = "#5bd98c";

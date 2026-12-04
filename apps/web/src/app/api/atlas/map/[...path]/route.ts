@@ -1,4 +1,4 @@
-import { shouldPublishMap } from "@beacon/protocol/publish";
+import { shouldPublishMap } from "@thoughts-on-things/beacon-protocol/publish";
 import { requireEnv } from "@beacon/shared/util";
 
 import { getAtlasListing } from "@/lib/atlas-listing";

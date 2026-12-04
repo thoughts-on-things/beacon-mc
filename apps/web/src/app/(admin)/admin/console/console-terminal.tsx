@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import {
   Badge,
   Button,
@@ -34,7 +34,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
   StatusDot,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import { classifyConsoleCommand } from "@beacon/shared/console";
 import { runConsoleCommand } from "@/lib/actions/console";
 import type { ConsoleLine } from "@/lib/console";

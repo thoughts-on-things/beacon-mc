@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 // The standard card-corner action: a quiet pixel-caps link ("View all",
 // "Manage", …) that pairs with `CardAction`. One component so every card

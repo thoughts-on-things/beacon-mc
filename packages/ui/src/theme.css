@@ -1,10 +1,10 @@
 /* ---------------------------------------------------------------------------
- * @beacon/ui: shared "Overworld" design system (v2)
+ * @thoughts-on-things/beacon-ui: shared "Overworld" design system (v2)
  *
  * Tokens, keyframes, base layer, and utilities shared by every Beacon surface
  * (the per-beacon `web` app, the public `atlas` site, and the desktop
  * `launcher`). Import once, after `@import "tailwindcss"`, via
- * `@import "@beacon/ui/theme.css"`.
+ * `@import "@thoughts-on-things/beacon-ui/theme.css"`.
  *
  * The language is **warm, crafted, and legible**. Minecraft DNA lives in the
  * color, the pixel beacon mark, and a whisper of block bevel; everything around
@@ -22,10 +22,11 @@
  * each app's own globals.css: this file is design-system only.
  * --------------------------------------------------------------------------- */
 
-/* Tailwind scans this package's primitives for utility-class usage. The path
+/* Tailwind scans this package's primitives (TypeScript source in the workspace,
+ * compiled JavaScript in the published package) for utility-class usage. The path
  * is resolved relative to this file, so any app importing the theme picks up
  * the primitives without knowing where the package lives. */
-@source "./**/*.{ts,tsx}";
+@source "./**/*.{js,ts,tsx}";
 
 /* ---------------------------------------------------------------------------
  * Design tokens

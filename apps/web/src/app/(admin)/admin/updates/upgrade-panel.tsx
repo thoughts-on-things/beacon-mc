@@ -15,7 +15,7 @@ import {
   type UpgradePhase,
   type UpgradeStatus,
 } from "@beacon/shared/upgrade-status";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import { applyUpgradeAction } from "@/lib/actions/upgrade";
 import { usePoll } from "@/lib/use-poll";
 

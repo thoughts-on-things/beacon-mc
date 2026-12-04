@@ -25,15 +25,15 @@ import { reconcileAllowlist } from "@/lib/actions/people";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
 import { PeopleRowActions } from "./people-row-actions";
-import { Badge, type BadgeProps } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge, type BadgeProps } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import {
   Table,
   TableScroll,
@@ -42,8 +42,8 @@ import {
   TH,
   THead,
   TR,
-} from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

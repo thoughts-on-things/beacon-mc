@@ -11,7 +11,7 @@
  */
 
 import countries from "i18n-iso-countries";
-import type { CommunityLocation, Region } from "@beacon/protocol";
+import type { CommunityLocation, Region } from "@thoughts-on-things/beacon-protocol";
 
 import { countryRepresentativePoint, hashId } from "./earth-geometry";
 

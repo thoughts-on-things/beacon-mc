@@ -25,7 +25,7 @@ import { createHmac } from "node:crypto";
 import Database from "better-sqlite3";
 import type * as schema from "@beacon/shared/db";
 import { buildLoadout } from "@beacon/shared/loadouts";
-import { ATLAS_LISTING_KEY } from "@beacon/protocol/publish";
+import { ATLAS_LISTING_KEY } from "@thoughts-on-things/beacon-protocol/publish";
 import { DEBUG_INVITES, DEBUG_PERSONAS } from "../debug/personas";
 
 function requireEnv(name: string): string {

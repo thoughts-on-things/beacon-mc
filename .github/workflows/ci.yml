@@ -57,7 +57,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Build workspace packages
-        run: pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build
+        run: pnpm --filter @thoughts-on-things/beacon-protocol build && pnpm --filter @thoughts-on-things/beacon-minecraft build && pnpm --filter @beacon/shared build
       - name: ${{ matrix.task.name }}
         run: ${{ matrix.task.run }}
   docker:

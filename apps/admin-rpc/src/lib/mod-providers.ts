@@ -5,7 +5,7 @@
 //   direct  — straight at the provider's API. Modrinth needs nothing;
 //             CurseForge needs a local CF_API_KEY (the power-user
 //             override).
-//   relay   — through the Atlas's mod relay (@beacon/protocol/mod-relay)
+//   relay   — through the Atlas's mod relay (@thoughts-on-things/beacon-protocol/mod-relay)
 //             using the beacon's registration credentials. The Atlas
 //             holds the CurseForge key, caches responses across the
 //             whole fleet, and rate-limits per beacon — the default so
@@ -28,7 +28,7 @@ import {
   modRelayProviderBasePath,
   parseModRelayStatus,
   type ModRelayStatus,
-} from "@beacon/protocol/mod-relay";
+} from "@thoughts-on-things/beacon-protocol/mod-relay";
 import {
   DEFAULT_MOD_PROVIDER,
   MOD_PROVIDERS,

@@ -5,7 +5,7 @@
 // in-memory ports from `./testing` exercises the entire flow in a unit test,
 // and the same code drives a real launch once the native ports land.
 
-import type { PlayTarget } from "@beacon/protocol/play";
+import type { PlayTarget } from "@thoughts-on-things/beacon-protocol/play";
 import { clientModKey, type ClientModEntry } from "@beacon/shared/client-pack";
 
 import { buildLaunchSpec } from "./launch-spec.js";

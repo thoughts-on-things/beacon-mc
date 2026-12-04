@@ -3,7 +3,7 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 import { formatDistance, formatPlaytime } from "@beacon/shared/leaderboard-service";
 import { startOfUtcWeek } from "@beacon/shared/summary-service";
-import { OG, OG_SIZE, OgFrame, OgGlobe, OgMark, rgba } from "@beacon/ui/og";
+import { OG, OG_SIZE, OgFrame, OgGlobe, OgMark, rgba } from "@thoughts-on-things/beacon-ui/og";
 
 import { getChroniclePageData } from "@/lib/chronicle";
 import { chronicleWeekExists } from "@/lib/summary";

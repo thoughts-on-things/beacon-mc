@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LogIn, LogOut, Megaphone, Skull } from "lucide-react";
 
-import { cn, PlayerFace } from "@beacon/ui";
+import { cn, PlayerFace } from "@thoughts-on-things/beacon-ui";
 import { McIcon } from "@/components/ui/mc-icon";
 import { AdvancementChip } from "@/components/advancement-chip";
 import { skinSrc } from "@/lib/avatar";

@@ -52,9 +52,10 @@ before you change these areas:
   write access. New privileged work becomes a verb on `admin-rpc`.
 - **The design system.** Tokens only, no hardcoded colors, and reuse the
   primitives in `packages/ui` before adding new ones.
-- **Protocol packages.** `@beacon/protocol` and `@beacon/minecraft` are also
-  consumed by Beacon Atlas. Keep changes backward compatible, and keep
-  `@beacon/minecraft` free of `@beacon/shared` imports.
+- **Published packages.** `beacon-protocol`, `minecraft`, `ui` and `site` are
+  published to npm as `@thoughts-on-things/beacon-*` with every release, and
+  Beacon Atlas builds against them. Keep their changes backward compatible,
+  and keep them free of the private `@beacon/*` packages.
 
 ## Pull requests
 

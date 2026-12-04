@@ -21,17 +21,17 @@ import {
 } from "@/lib/operations";
 import { getMinecraftStatus } from "@/lib/server-status";
 import { PageHeader } from "@/components/app-chrome";
-import { Badge } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
-import { StatusDot } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
+import { StatusDot } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { rpc, RpcError } from "@/lib/rpc";
 
 import { LifecycleActionButton } from "./lifecycle-action-button";

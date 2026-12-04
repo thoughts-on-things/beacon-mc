@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Gamepad2, Shield } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 interface WorkspaceSwitchProps {
   /** Full-width 50/50 segments (sidebar / mobile sheet). Default: compact (header). */

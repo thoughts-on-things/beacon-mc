@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import type { OnboardingSettings } from "@/lib/onboarding-settings-policy";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import { type JoinExperienceMode } from "./join-shared";
 
 /* -------------------------------------------------------------------------- */

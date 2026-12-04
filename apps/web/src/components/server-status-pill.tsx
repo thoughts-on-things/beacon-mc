@@ -17,13 +17,13 @@ import {
 import { usePoll } from "@/lib/use-poll";
 import type { MinecraftServerStatus } from "@/lib/server-status";
 import type { ServerMaintenance } from "@/lib/operation-labels";
-import { cn } from "@beacon/ui";
-import { StatusDot, type StatusTone } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
+import { StatusDot, type StatusTone } from "@thoughts-on-things/beacon-ui";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 type PublicStatus = Omit<MinecraftServerStatus, "diagnostics" | "error"> & {
   diagnostics?: MinecraftServerStatus["diagnostics"];

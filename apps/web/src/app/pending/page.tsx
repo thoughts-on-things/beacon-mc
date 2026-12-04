@@ -9,7 +9,7 @@ import { PENDING_CARD_DISMISSED_COOKIE } from "@/lib/pending-preferences";
 import { PendingCanvas } from "@/components/pending-canvas";
 import { signOut } from "@/lib/actions/session";
 import { AuthShell } from "@/components/app-chrome";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

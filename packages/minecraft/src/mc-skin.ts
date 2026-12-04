@@ -1,6 +1,6 @@
 // Resolve a Minecraft skin texture for a username or UUID using only Mojang's
 // own public endpoints — no third-party head renderer (mc-heads et al.). The
-// actual head cropping happens client-side in @beacon/ui; this module just
+// actual head cropping happens client-side in @thoughts-on-things/beacon-ui; this module just
 // yields the raw 64×64 skin PNG URL so a route handler can proxy it over https.
 //
 // Two hops:

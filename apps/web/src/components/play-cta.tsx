@@ -10,7 +10,7 @@ import {
   Rocket,
 } from "lucide-react";
 
-import { buildPlayUri } from "@beacon/protocol/play";
+import { buildPlayUri } from "@thoughts-on-things/beacon-protocol/play";
 import {
   Button,
   DropdownMenu,
@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   cn,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 /**
  * The canonical "Play" affordance: a split button. The main segment fires the

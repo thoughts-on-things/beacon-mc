@@ -7,7 +7,7 @@ import { ArrowRight, Cable, Package, Sparkles } from "lucide-react";
 import { JoinInstructions } from "./join-instructions";
 import type { JoinInstructionsModel } from "@/lib/join-access-policy";
 import type { ClientPackSummary } from "@/lib/client-pack";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -16,8 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@beacon/ui";
-import { StatusDot } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { StatusDot } from "@thoughts-on-things/beacon-ui";
 
 // Bumped to v2 when the overlay started leading with the client-mods step,
 // so existing players re-see onboarding once with the mod path included.

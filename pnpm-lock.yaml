@@ -204,18 +204,18 @@ importers:
       '@aws-sdk/lib-storage':
         specifier: ^3.1179.0
         version: 3.1179.0(@aws-sdk/client-s3@3.1179.0)
-      '@beacon/minecraft':
-        specifier: workspace:*
-        version: link:../../packages/minecraft
-      '@beacon/protocol':
-        specifier: workspace:*
-        version: link:../../packages/beacon-protocol
       '@beacon/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@thoughts-on-things/beacon-minecraft':
+        specifier: workspace:*
+        version: link:../../packages/minecraft
+      '@thoughts-on-things/beacon-protocol':
+        specifier: workspace:*
+        version: link:../../packages/beacon-protocol
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
@@ -256,18 +256,9 @@ importers:
       '@beacon/launch':
         specifier: workspace:*
         version: link:../../packages/launch
-      '@beacon/minecraft':
-        specifier: workspace:*
-        version: link:../../packages/minecraft
-      '@beacon/protocol':
-        specifier: workspace:*
-        version: link:../../packages/beacon-protocol
       '@beacon/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@beacon/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       '@fontsource/bricolage-grotesque':
         specifier: ^5.3.0
         version: 5.3.0
@@ -289,6 +280,15 @@ importers:
       '@tauri-apps/plugin-updater':
         specifier: ^2.14.1
         version: 2.14.1
+      '@thoughts-on-things/beacon-minecraft':
+        specifier: workspace:*
+        version: link:../../packages/minecraft
+      '@thoughts-on-things/beacon-protocol':
+        specifier: workspace:*
+        version: link:../../packages/beacon-protocol
+      '@thoughts-on-things/beacon-ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       lucide-react:
         specifier: ^1.82.0
         version: 1.82.0(@types/react@19.3.3)(react@19.3.1)
@@ -350,16 +350,16 @@ importers:
 
   apps/web:
     dependencies:
-      '@beacon/minecraft':
-        specifier: workspace:*
-        version: link:../../packages/minecraft
-      '@beacon/protocol':
-        specifier: workspace:*
-        version: link:../../packages/beacon-protocol
       '@beacon/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@beacon/ui':
+      '@thoughts-on-things/beacon-minecraft':
+        specifier: workspace:*
+        version: link:../../packages/minecraft
+      '@thoughts-on-things/beacon-protocol':
+        specifier: workspace:*
+        version: link:../../packages/beacon-protocol
+      '@thoughts-on-things/beacon-ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@thoughts-on-things/vantage-mc':
@@ -506,12 +506,12 @@ importers:
 
   packages/launch:
     dependencies:
-      '@beacon/protocol':
-        specifier: workspace:*
-        version: link:../beacon-protocol
       '@beacon/shared':
         specifier: workspace:*
         version: link:../shared
+      '@thoughts-on-things/beacon-protocol':
+        specifier: workspace:*
+        version: link:../beacon-protocol
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -541,7 +541,7 @@ importers:
 
   packages/shared:
     dependencies:
-      '@beacon/minecraft':
+      '@thoughts-on-things/beacon-minecraft':
         specifier: workspace:*
         version: link:../minecraft
       drizzle-orm:
@@ -563,9 +563,6 @@ importers:
 
   packages/ui:
     dependencies:
-      '@beacon/protocol':
-        specifier: workspace:*
-        version: link:../beacon-protocol
       '@radix-ui/react-avatar':
         specifier: ^1.3.1
         version: 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -596,6 +593,9 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.4.1
         version: 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@thoughts-on-things/beacon-protocol':
+        specifier: workspace:*
+        version: link:../beacon-protocol
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

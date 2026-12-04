@@ -5,12 +5,12 @@ import { ArrowLeft, ArrowRight, Filter, ScrollText, Search } from "lucide-react"
 import { auditLog, user } from "@beacon/shared/db";
 import { db } from "@/db/client";
 import { PageHeader } from "@/components/app-chrome";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import {
   Table,
   TableScroll,
@@ -19,11 +19,11 @@ import {
   TH,
   THead,
   TR,
-} from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
 
 const PAGE_SIZE = 50;
 

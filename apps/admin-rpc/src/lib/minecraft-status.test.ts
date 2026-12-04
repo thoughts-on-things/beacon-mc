@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import type { ServerListPingResult } from "@beacon/minecraft/server-list-ping";
+import type { ServerListPingResult } from "@thoughts-on-things/beacon-minecraft/server-list-ping";
 import {
   computeLocalStatus,
   descriptionToText,

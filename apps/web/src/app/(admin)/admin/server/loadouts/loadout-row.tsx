@@ -25,8 +25,8 @@ import {
   Triangle,
 } from "lucide-react";
 
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -34,18 +34,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import {
   activateLoadout,

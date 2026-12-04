@@ -16,9 +16,9 @@ import {
   Users,
 } from "lucide-react";
 
-import { cn } from "@beacon/ui";
-import { Button } from "@beacon/ui";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@thoughts-on-things/beacon-ui";
 import { BeaconMark } from "@/components/beacon-mark";
 import { UserMenu } from "@/components/user-menu";
 import { WorkspaceSwitch } from "@/components/workspace-switch";

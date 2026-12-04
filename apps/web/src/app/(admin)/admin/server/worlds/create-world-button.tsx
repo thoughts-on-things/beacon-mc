@@ -9,7 +9,7 @@ import {
   WORLD_LEVEL_TYPE_LABELS,
   type WorldLevelType,
 } from "@beacon/shared/world-level-types";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -18,13 +18,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
-import { Switch } from "@beacon/ui";
-import { Textarea } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
+import { Switch } from "@thoughts-on-things/beacon-ui";
+import { Textarea } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 import {
   MetadataFieldsEditor,

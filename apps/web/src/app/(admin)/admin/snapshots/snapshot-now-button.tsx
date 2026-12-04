@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 import { Archive, Camera, Settings2 } from "lucide-react";
 
 import { startSnapshot, type SnapshotActionResult } from "@/lib/actions/snapshot";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -14,9 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
 
 // `kind` pre-selects the snapshot type when provided. `label` overrides
 // the trigger button text. Both are optional: when omitted, a generic

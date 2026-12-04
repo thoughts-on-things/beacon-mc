@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Globe, X } from "lucide-react";
 
-import { Button, cn } from "@beacon/ui";
+import { Button, cn } from "@thoughts-on-things/beacon-ui";
 
 /** Cookie that suppresses the invite on the admin overview once dismissed. */
 export const ATLAS_INVITE_COOKIE = "atlas_invite_dismissed";

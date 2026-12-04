@@ -4,7 +4,7 @@ import { AlertTriangle, Layers } from "lucide-react";
 import type { VerbOutput } from "@beacon/shared/rpc";
 import { computeLoadoutDrift } from "@beacon/shared/loadouts";
 
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 
 // Generic "active loadout has drifted on $aspect" banner. Used at the
 // top of /admin/server/mods, /admin/server/worlds, and /admin/server/

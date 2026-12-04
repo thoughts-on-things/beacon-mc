@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 import { AlertTriangle, Trash2 } from "lucide-react";
 
 import { deleteWorld, type WorldsActionResult } from "@/lib/actions/worlds";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Dialog,
   DialogContent,
@@ -13,9 +13,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
 
 export function DeleteWorldButton({
   name,

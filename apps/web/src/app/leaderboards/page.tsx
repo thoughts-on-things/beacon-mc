@@ -12,19 +12,19 @@ import {
   type LeaderboardMetric,
 } from "@/lib/leaderboards";
 import { AppChrome, PageHeader } from "@/components/app-chrome";
-import { Badge } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
 import { McIcon } from "@/components/ui/mc-icon";
 import { PlayerAvatar } from "@/components/ui/player-avatar";
 import { RankChip } from "@/components/ui/rank-chip";
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

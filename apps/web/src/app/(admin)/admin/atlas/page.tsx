@@ -31,7 +31,7 @@ import {
   CardHeader,
   CardTitle,
   StatusDot,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

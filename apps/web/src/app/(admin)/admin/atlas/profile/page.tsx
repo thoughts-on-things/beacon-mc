@@ -8,7 +8,7 @@ import {
   Button,
   Card,
   CardContent,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";

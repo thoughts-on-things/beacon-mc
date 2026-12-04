@@ -11,11 +11,11 @@ import {
   type ServerLoader,
 } from "@beacon/shared/server-loader";
 
-import { Badge } from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { NativeSelect } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { NativeSelect } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 const KIND_TONE: Record<
   ServerLoader["kind"],

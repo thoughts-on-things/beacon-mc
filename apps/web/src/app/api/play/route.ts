@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getActiveLoadoutId } from "@beacon/shared/loadouts-service";
-import type { ActivePlayTarget } from "@beacon/protocol/play";
+import type { ActivePlayTarget } from "@thoughts-on-things/beacon-protocol/play";
 import { db } from "@/db/client";
 import {
   beaconMcVersion,

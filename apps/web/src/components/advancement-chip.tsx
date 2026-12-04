@@ -1,4 +1,4 @@
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { McIcon } from "@/components/ui/mc-icon";
 import {
   advancementLabel,

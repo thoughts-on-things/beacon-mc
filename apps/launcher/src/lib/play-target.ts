@@ -14,7 +14,7 @@
  * `atlas.ts`/`loadout.ts`: the packaged webview has no Vite proxy and enforces
  * CORS, so a native build goes through the Tauri http plugin.
  */
-import { parseActivePlayTarget, type ActivePlayTarget } from "@beacon/protocol/play";
+import { parseActivePlayTarget, type ActivePlayTarget } from "@thoughts-on-things/beacon-protocol/play";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 
 import { isTauri } from "./tauri";

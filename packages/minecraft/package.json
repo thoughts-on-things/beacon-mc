@@ -1,8 +1,15 @@
 {
-  "name": "@beacon/minecraft",
+  "name": "@thoughts-on-things/beacon-minecraft",
   "version": "0.0.0",
-  "private": true,
+  "description": "Minecraft identity helpers for Beacon: Atlas-brokered login assertions, Microsoft/Xbox auth, skins, server-list ping and Floodgate UUIDs.",
   "license": "Apache-2.0",
+  "homepage": "https://beacon-mc.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thoughts-on-things/beacon-mc.git",
+    "directory": "packages/minecraft"
+  },
+  "bugs": "https://github.com/thoughts-on-things/beacon-mc/issues",
   "type": "module",
   "exports": {
     "./beacon-auth": {
@@ -43,5 +50,14 @@
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!**/*.test.*",
+    "!**/*.tsbuildinfo"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

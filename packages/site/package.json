@@ -1,0 +1,33 @@
+{
+  "name": "@thoughts-on-things/beacon-site",
+  "version": "0.0.0",
+  "description": "Release content for beacon-mc.io: the operator docs, the changelog and the CLI installer scripts, versioned with each Beacon release.",
+  "license": "Apache-2.0",
+  "homepage": "https://beacon-mc.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thoughts-on-things/beacon-mc.git",
+    "directory": "packages/site"
+  },
+  "bugs": "https://github.com/thoughts-on-things/beacon-mc/issues",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    "./CHANGELOG.md": "./CHANGELOG.md",
+    "./docs/*": "./docs/*",
+    "./installers/*": "./installers/*"
+  },
+  "files": [
+    "docs",
+    "installers",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node assemble.mjs",
+    "prepack": "node assemble.mjs",
+    "clean": "rm -rf docs installers CHANGELOG.md"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

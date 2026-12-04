@@ -1,6 +1,6 @@
 // @beacon/launch — the launch engine's pure core.
 //
-// Takes a `beacon://play` target (parsed via @beacon/protocol/play) to a
+// Takes a `beacon://play` target (parsed via @thoughts-on-things/beacon-protocol/play) to a
 // spawned modded Minecraft client, over injected ports. See
 // docs/LAUNCH_ENGINE.md for the design. In-memory ports for tests/demos live
 // in the `@beacon/launch/testing` subpath.
@@ -46,4 +46,4 @@ export {
 
 // Re-export the wire contract so consumers get the launch model + the play
 // link parser from one import.
-export { parsePlayUri, buildPlayUri, type PlayTarget } from "@beacon/protocol/play";
+export { parsePlayUri, buildPlayUri, type PlayTarget } from "@thoughts-on-things/beacon-protocol/play";

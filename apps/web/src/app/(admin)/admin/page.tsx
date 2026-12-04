@@ -27,7 +27,7 @@ import { getServerPresence } from "@/lib/presence";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
 import { CardLink } from "@/components/ui/card-link";
-import { Badge } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardAction,
@@ -35,10 +35,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { StatusDot } from "@beacon/ui";
-import { EmptyState } from "@beacon/ui";
-import { cn } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { StatusDot } from "@thoughts-on-things/beacon-ui";
+import { EmptyState } from "@thoughts-on-things/beacon-ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

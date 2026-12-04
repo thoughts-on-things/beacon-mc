@@ -53,7 +53,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Build workspace packages
-        run: pnpm --filter @beacon/protocol build && pnpm --filter @beacon/minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build
+        run: pnpm --filter @thoughts-on-things/beacon-protocol build && pnpm --filter @thoughts-on-things/beacon-minecraft build && pnpm --filter @beacon/shared build && pnpm --filter @beacon/launch build
       - name: Build launcher frontend
         run: pnpm --filter @beacon/launcher build
   rust:

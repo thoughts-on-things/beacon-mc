@@ -24,7 +24,7 @@
     "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@beacon/protocol": "workspace:*",
+    "@thoughts-on-things/beacon-protocol": "workspace:*",
     "@beacon/shared": "workspace:*"
   },
   "devDependencies": {

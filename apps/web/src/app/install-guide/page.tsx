@@ -15,7 +15,7 @@ import { launcherDownloadHref } from "@/lib/launcher-download";
 import { AppChrome, PageHeader } from "@/components/app-chrome";
 import { ClientPackView } from "@/components/client-pack-view";
 import { JoinInstructions } from "@/components/join-instructions";
-import { SectionLabel } from "@beacon/ui";
+import { SectionLabel } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

@@ -11,7 +11,7 @@
 // credentials, so enabling the feature needs no restart.
 //
 // The projection: including the field allowlist that keeps coordinates,
-// secrets, and the audit log off the wire: lives in `@beacon/protocol`'s
+// secrets, and the audit log off the wire: lives in `@thoughts-on-things/beacon-protocol`'s
 // `projectHeartbeat`. The same function backs the settings card's preview, so
 // what an operator previews is exactly what this job sends.
 
@@ -29,13 +29,13 @@ import type {
   ActivityEntry,
   ActivityKind,
   RosterEntry,
-} from "@beacon/protocol";
+} from "@thoughts-on-things/beacon-protocol";
 import {
   ATLAS_LISTING_KEY,
   normalizeAtlasListing,
   projectHeartbeat,
   shouldPublishMap,
-} from "@beacon/protocol/publish";
+} from "@thoughts-on-things/beacon-protocol/publish";
 import type { DB } from "../db/client.js";
 import { getDirectorySize } from "./disk-usage.js";
 import { queryMinecraftStatus } from "./minecraft-status.js";

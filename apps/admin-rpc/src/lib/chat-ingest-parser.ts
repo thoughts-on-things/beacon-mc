@@ -1,4 +1,4 @@
-import { MC_PLAYER_NAME_PATTERN } from "@beacon/minecraft/mc-identity";
+import { MC_PLAYER_NAME_PATTERN } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 
 // Pure parser for Paper's `logs/latest.log` lines. Returns a structured
 // event for the line shapes we care about and `null` for everything else

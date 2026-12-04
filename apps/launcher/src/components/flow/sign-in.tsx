@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { BeaconMark } from "@beacon/ui";
+import { BeaconMark } from "@thoughts-on-things/beacon-ui";
 
 import { atlasPageUrl } from "../../lib/atlas";
 import {

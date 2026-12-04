@@ -22,14 +22,14 @@ import {
   XCircle,
 } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import {
   cancelScheduledOperation,
   type CancelOperationActionResult,
 } from "@/lib/actions/lifecycle";
-import { Badge } from "@beacon/ui";
-import { Button } from "@beacon/ui";
-import { StatusDot } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { StatusDot } from "@thoughts-on-things/beacon-ui";
 
 export type StreamOperation = {
   id: string;

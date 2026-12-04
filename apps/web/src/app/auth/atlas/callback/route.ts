@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { IdentityAssertionError } from "@beacon/minecraft/beacon-auth";
+import { IdentityAssertionError } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import {
   AtlasExchangeError,
   exchangeCodeForAssertion,

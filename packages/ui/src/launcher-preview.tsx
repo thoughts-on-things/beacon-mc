@@ -21,7 +21,7 @@ import { BeaconMark } from "./beacon-mark";
  * inner two-column layout (whose breakpoints are viewport-keyed, not
  * container-keyed) never crams on a desktop viewport.
  *
- * Lives in `@beacon/ui` so the Atlas marketing pages and the per-beacon web
+ * Lives in `@thoughts-on-things/beacon-ui` so the Atlas marketing pages and the per-beacon web
  * app render the identical window; the float/install animation tokens it
  * consumes ship in `theme.css` alongside it.
  */

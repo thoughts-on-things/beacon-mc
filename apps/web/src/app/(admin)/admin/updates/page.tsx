@@ -18,13 +18,13 @@ import { pendingUpgradeStatus } from "@/lib/upgrade-status";
 import type { UpgradeStatus } from "@beacon/shared/upgrade-status";
 import { PageHeader } from "@/components/app-chrome";
 import { UpgradePanel } from "./upgrade-panel";
-import { Badge } from "@beacon/ui";
+import { Badge } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
 

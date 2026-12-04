@@ -299,7 +299,7 @@
     "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@beacon/minecraft": "workspace:*",
+    "@thoughts-on-things/beacon-minecraft": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.7"
   },

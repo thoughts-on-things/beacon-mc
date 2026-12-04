@@ -17,19 +17,19 @@ import type {
   ActivityPage,
 } from "@beacon/shared/activity-service";
 import type { ActivityKind } from "@beacon/shared/db";
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { MomentList } from "@/components/moment-list";
 import { usePoll } from "@/lib/use-poll";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
-import { EmptyState, Skeleton, StatusDot } from "@beacon/ui";
-import { Tabs, TabsList, TabsTrigger } from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
+import { EmptyState, Skeleton, StatusDot } from "@thoughts-on-things/beacon-ui";
+import { Tabs, TabsList, TabsTrigger } from "@thoughts-on-things/beacon-ui";
 
 type FilterDef = {
   value: string;

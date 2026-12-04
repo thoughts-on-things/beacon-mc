@@ -7,8 +7,8 @@
  * recency) are stripped from the public directory payload, so they can't be
  * offered here.
  */
-import type { Region } from "@beacon/protocol";
-import type { GlobeBeacon } from "@beacon/ui/globe";
+import type { Region } from "@thoughts-on-things/beacon-protocol";
+import type { GlobeBeacon } from "@thoughts-on-things/beacon-ui/globe";
 
 /** Capacity buckets — a view over the directory's `cap`. Boundaries match Atlas. */
 export type SizeFilter = "any" | "small" | "medium" | "big";

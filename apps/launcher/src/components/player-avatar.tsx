@@ -1,4 +1,4 @@
-import { PlayerFace } from "@beacon/ui";
+import { PlayerFace } from "@thoughts-on-things/beacon-ui";
 import { useEffect, useState, type CSSProperties } from "react";
 
 import { skinUrl } from "../lib/atlas";
@@ -6,7 +6,7 @@ import { serverTone } from "../lib/server-visual";
 
 /**
  * The signed-in player's Minecraft face — the same skin source the web/atlas
- * player faces use (Atlas's `/api/skin` proxy → `@beacon/ui` PlayerFace crop),
+ * player faces use (Atlas's `/api/skin` proxy → `@thoughts-on-things/beacon-ui` PlayerFace crop),
  * so the launcher's profile icon matches the web header.
  *
  * We probe the skin first and only render the face once a REAL skin loads (a

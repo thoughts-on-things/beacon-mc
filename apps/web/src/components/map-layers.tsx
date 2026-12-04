@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 
 // Map overlay toggles, grouped as their own toolbar pod so a layer like the
 // biome overlay is one prominent click rather than buried in settings. Renders

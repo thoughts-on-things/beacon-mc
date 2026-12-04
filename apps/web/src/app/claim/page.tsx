@@ -10,7 +10,7 @@ import { getOnboardingSettings } from "@/lib/onboarding-settings";
 import { getServerInfo } from "@/lib/server-info";
 import { isAtlasAuthConfigured } from "@/lib/atlas-auth";
 import { BrandMark } from "@/components/brand-mark";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import { JoinExperience } from "../join/join-experience";
 
 export const dynamic = "force-dynamic";

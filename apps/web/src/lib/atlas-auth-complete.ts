@@ -9,7 +9,7 @@ import {
   hashAdminClaimToken,
   timingSafeHashEqual,
 } from "@beacon/shared/admin-claim-service";
-import type { VerifiedBeaconIdentity } from "@beacon/minecraft/beacon-auth";
+import type { VerifiedBeaconIdentity } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import { inviteLinks, inviteUses, settings, user, userProfile } from "@beacon/shared/db";
 import { db } from "@/db/client";
 import { inviteCredentialHashes } from "@/lib/invite-tokens";

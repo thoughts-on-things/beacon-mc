@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, CheckCircle2, Clock3, Loader2, MapPinned, RotateCw } from "lucide-react";
 
-import { cn } from "@beacon/ui";
+import { cn } from "@thoughts-on-things/beacon-ui";
 import { usePoll } from "@/lib/use-poll";
 
 // Mirrors the map.status RPC output. Kept inline rather than

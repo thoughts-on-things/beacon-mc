@@ -31,7 +31,7 @@ import {
   DialogTitle,
   DialogTrigger,
   SubmitButton,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 type Role = "admin" | "player";
 type Status = "pending" | "approved" | "revoked";

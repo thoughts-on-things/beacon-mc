@@ -14,10 +14,10 @@
     "test": "tsx --test src/lib/*.test.ts"
   },
   "dependencies": {
-    "@beacon/minecraft": "workspace:*",
-    "@beacon/protocol": "workspace:*",
+    "@thoughts-on-things/beacon-minecraft": "workspace:*",
+    "@thoughts-on-things/beacon-protocol": "workspace:*",
     "@beacon/shared": "workspace:*",
-    "@beacon/ui": "workspace:*",
+    "@thoughts-on-things/beacon-ui": "workspace:*",
     "@thoughts-on-things/vantage-mc": "0.15.3",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",

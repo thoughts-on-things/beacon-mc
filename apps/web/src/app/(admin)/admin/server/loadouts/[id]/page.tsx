@@ -6,13 +6,13 @@ import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { getServerInfo } from "@/lib/server-info";
 import { PageHeader } from "@/components/app-chrome";
-import { Button } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 import { computeLoadoutDrift, computeOutOfBandEnvDrift } from "../types";
 import { LoadoutEditor } from "./loadout-editor";

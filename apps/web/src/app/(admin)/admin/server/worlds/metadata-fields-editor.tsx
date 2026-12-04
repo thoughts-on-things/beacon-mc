@@ -3,10 +3,10 @@
 import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 
-import { Button } from "@beacon/ui";
-import { Field } from "@beacon/ui";
-import { Input } from "@beacon/ui";
-import { Textarea } from "@beacon/ui";
+import { Button } from "@thoughts-on-things/beacon-ui";
+import { Field } from "@thoughts-on-things/beacon-ui";
+import { Input } from "@thoughts-on-things/beacon-ui";
+import { Textarea } from "@thoughts-on-things/beacon-ui";
 
 const MAX_FIELDS = 12;
 const MAX_LABEL = 40;

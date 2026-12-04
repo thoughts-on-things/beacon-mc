@@ -15,7 +15,7 @@ import {
   CardTitle,
   Label,
   Switch,
-} from "@beacon/ui";
+} from "@thoughts-on-things/beacon-ui";
 
 /** Explicit opt-in for the public, Beacon-hosted Vantage data plane. */
 export function MapPublishForm({

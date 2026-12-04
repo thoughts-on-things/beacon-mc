@@ -7,7 +7,7 @@ import {
   DEFAULT_ATLAS_LISTING,
   normalizeAtlasListing,
   type AtlasListingSettings,
-} from "@beacon/protocol/publish";
+} from "@thoughts-on-things/beacon-protocol/publish";
 import { db } from "@/db/client";
 
 // The beacon side of the Atlas listing. Atlas owns every operator-typed field

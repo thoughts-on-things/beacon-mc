@@ -28,7 +28,7 @@
 
 import { eq } from "drizzle-orm";
 import { scheduledJobs, userProfile } from "@beacon/shared/db";
-import { RCON_SAFE_PLAYER_NAME_RE } from "@beacon/minecraft/mc-identity";
+import { RCON_SAFE_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import type { DB } from "../db/client.js";
 import { RconUnavailableError, rconExecOrUnavailable } from "./rcon.js";
 import { isSmartSleepActive } from "./smart-sleep.js";

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, count, eq, gt, lt } from "drizzle-orm";
-import { hashToken, randomToken } from "@beacon/minecraft/beacon-auth";
+import { hashToken, randomToken } from "@thoughts-on-things/beacon-minecraft/beacon-auth";
 import {
   mapClientPairingCodes,
   mapClientTokens,

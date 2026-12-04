@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { buildPlayUri } from "@beacon/protocol/play";
+import { buildPlayUri } from "@thoughts-on-things/beacon-protocol/play";
 import type { LaunchManifest } from "@beacon/shared/client-pack";
 
 import { db } from "@/db/client";

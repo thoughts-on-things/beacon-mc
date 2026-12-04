@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
 
-import { BeaconMark } from "@beacon/ui";
+import { BeaconMark } from "@thoughts-on-things/beacon-ui";
 
 import { BrowseView } from "./components/browse-view";
 import { ConfirmScreen } from "./components/flow/confirm";

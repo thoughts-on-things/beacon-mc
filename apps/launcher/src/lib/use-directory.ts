@@ -6,7 +6,7 @@
  * rather than showing invented servers. Beacons keep their full
  * `PublicGlobeBeacon` shape (including `publicUrl`) so the launcher can resolve a
  * server's play target and geo-match an installed server back to its pin. The
- * shape is a structural superset of `@beacon/ui`'s `GlobeBeacon`, so it drops
+ * shape is a structural superset of `@thoughts-on-things/beacon-ui`'s `GlobeBeacon`, so it drops
  * straight into `<LiveEarth>`. Mounted once at the `App` level and threaded down,
  * so a single fetch serves both the Library hero and Browse and the globe canvas
  * is never remounted.
@@ -16,7 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   PublicAtlasNode,
   PublicGlobeBeacon,
-} from "@beacon/protocol/directory";
+} from "@thoughts-on-things/beacon-protocol/directory";
 
 import { fetchDirectory } from "./atlas";
 

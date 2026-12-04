@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-import { PlayerFace, cn } from "@beacon/ui";
+import { PlayerFace, cn } from "@thoughts-on-things/beacon-ui";
 import { skinSrc } from "@/lib/avatar";
 
 /** A stable per-name gradient so a skinless avatar still reads as an identity. */
