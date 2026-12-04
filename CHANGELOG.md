@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.85.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.84.0...v0.85.0) (2026-12-04)
+
+
+### Documentation
+
+* draw architecture, login and release diagrams with Mermaid ([#1](https://github.com/thoughts-on-things/beacon-mc/issues/1)) ([11af42a](https://github.com/thoughts-on-things/beacon-mc/commit/11af42aa90a36b0f2dfa6e3c879f056a4a2fcbe0))
+
+
+### Build System
+
+* publish the protocol, minecraft, ui and site packages to npm ([#2](https://github.com/thoughts-on-things/beacon-mc/issues/2)) ([a7b92ad](https://github.com/thoughts-on-things/beacon-mc/commit/a7b92add71c51720f3168b13c6577d483158f7d9))
+
+
+### Chores
+
+* release 0.85.0 ([#3](https://github.com/thoughts-on-things/beacon-mc/issues/3)) ([96759fa](https://github.com/thoughts-on-things/beacon-mc/commit/96759fa39162f85a035d186cad1673a16e560399))
+
 ## 0.84.0 (2026-11-29)
 
 
