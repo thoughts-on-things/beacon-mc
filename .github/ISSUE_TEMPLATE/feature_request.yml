@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an idea that would make Beacon better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For open-ended ideas or questions, a
+        [discussion](https://github.com/thoughts-on-things/beacon-mc/discussions)
+        is often a better first stop.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe what you or your players are trying to do today.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered

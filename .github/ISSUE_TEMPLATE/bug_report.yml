@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in Beacon doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please check
+        [troubleshooting](https://beacon-mc.io/docs/troubleshooting) and
+        [existing issues](https://github.com/thoughts-on-things/beacon-mc/issues)
+        first. Security problems go to
+        [private reporting](https://github.com/thoughts-on-things/beacon-mc/security/advisories/new) instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Dashboard (web)
+        - admin-rpc
+        - CLI (`beacon`)
+        - Beacon Launcher
+        - Live map
+        - Docs
+        - Other or not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Settings
+        2. Change the difficulty
+        3. See the error
+  - type: input
+    id: version
+    attributes:
+      label: Beacon version
+      description: Run `beacon --version` on the host.
+      placeholder: "0.85.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Host OS, how players reach the beacon (Tailscale or your own domain), and for the launcher, your desktop OS.
+      placeholder: Ubuntu 24.04, own domain via Caddy
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant output from `beacon logs` or the browser console. Remove anything private.
+      render: shell
