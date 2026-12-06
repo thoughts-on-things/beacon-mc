@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/thoughts-on-things/beacon-mc/discussions
+    about: Ask how to set up, run or customize a beacon.
+  - name: Operator docs
+    url: https://beacon-mc.io/docs
+    about: Guides for installing, deploying, networking and troubleshooting.
+  - name: Report a security vulnerability
+    url: https://github.com/thoughts-on-things/beacon-mc/security/advisories/new
+    about: Please report vulnerabilities privately, never in a public issue.
