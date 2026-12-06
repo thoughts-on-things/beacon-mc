@@ -9,7 +9,6 @@
 [![CI](https://github.com/thoughts-on-things/beacon-mc/actions/workflows/ci.yml/badge.svg)](https://github.com/thoughts-on-things/beacon-mc/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/thoughts-on-things/beacon-mc?sort=semver&label=release&color=4ade80)](https://github.com/thoughts-on-things/beacon-mc/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-64789c.svg)](./LICENSE)
-![Status: alpha](https://img.shields.io/badge/status-alpha-f59e0b)
 
 **[Website](https://beacon-mc.io)** ·
 **[Docs](https://beacon-mc.io/docs)** ·
@@ -31,8 +30,9 @@ Each self-hosted server is called a **beacon**. You can keep yours private, or
 list it on [Beacon Atlas](https://beacon-mc.io), the public directory, so
 players can find it.
 
-> [!WARNING]
-> Beacon is alpha software. Pin a release for servers you care about.
+<p align="center">
+  <img src=".github/assets/readme/demo.webp" width="100%" alt="A tour of a beacon's dashboard: the home page over a live 3D map of the world, zooming into the terrain, the leaderboards and the admin server status page." />
+</p>
 
 ## Choose your path
 
@@ -76,6 +76,35 @@ Everything else, from backups to voice chat, is in the
 | **Mods without the busywork** | Modrinth and CurseForge catalogs, custom server mods, and generated client packs players install in one click. |
 | **Safe by design** | The public web app can't reach Docker or RCON. Every privileged action goes through a private, audited RPC service. |
 | **Optional public listing** | Publish to Beacon Atlas with a small public heartbeat. The Atlas never reads your world, database or chat. |
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/assets/readme/map.webp" alt="The live 3D map of a world, streaming in the browser with biome, lighting and quality controls." />
+      <p align="center"><b>Live 3D map</b><br />Explore every world in the browser, rendered with Vantage.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/assets/readme/leaderboards.webp" alt="Leaderboards showing current champions for playtime, advancements, mob kills, deaths, distance and blocks mined." />
+      <p align="center"><b>Leaderboards</b><br />Playtime, advancements, mob kills and more, straight from Minecraft stats.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/assets/readme/today.webp" alt="The Chronicle's live feed of today's milestones, deaths, joins and server broadcasts." />
+      <p align="center"><b>Chronicle</b><br />A live story of the server, with a daily recap.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/assets/readme/console.webp" alt="The admin console streaming live server output, with quick commands and an audited command line." />
+      <p align="center"><b>Console</b><br />A live RCON console where every command is audited.</p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src=".github/assets/readme/mobile.webp" width="260" alt="The beacon home page on a phone, with the live map and a Play button." />
+  <br />
+  <sub>Works just as well on a phone.</sub>
+</p>
 
 ## How it works
 

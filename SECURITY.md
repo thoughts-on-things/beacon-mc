@@ -17,8 +17,8 @@ the release notes.
 
 ## Supported versions
 
-Beacon is alpha. Security fixes land in the latest release only, so keep your
-beacons current with `beacon upgrade`.
+Security fixes land in the latest release only, so keep your beacons current
+with `beacon upgrade`.
 
 ## Scope
 

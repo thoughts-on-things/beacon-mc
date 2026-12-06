@@ -1,9 +1,8 @@
 # Contributing to Beacon
 
 Thanks for helping. Bug reports, fixes, docs and features are all welcome.
-Beacon is alpha and moves quickly, so for anything larger than a small fix,
-open an issue or discussion first so we can agree on the shape before you
-build it.
+Beacon moves quickly, so for anything larger than a small fix, open an issue
+or discussion first so we can agree on the shape before you build it.
 
 ## Set up
 
