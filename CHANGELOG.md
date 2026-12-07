@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.85.1](https://github.com/thoughts-on-things/beacon-mc/compare/v0.85.0...v0.85.1) (2026-12-07)
+
+
+### Documentation
+
+* point download and company links at thoughtsonthings.io ([#9](https://github.com/thoughts-on-things/beacon-mc/issues/9)) ([a6922cc](https://github.com/thoughts-on-things/beacon-mc/commit/a6922cc40c4696685c9ca85678d1aac794d2ee46))
+* show Beacon in action in the README ([#7](https://github.com/thoughts-on-things/beacon-mc/issues/7)) ([f29b62e](https://github.com/thoughts-on-things/beacon-mc/commit/f29b62edb1d57fb9f5307ef1475e3223b4a407a0))
+
 ## [0.85.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.84.0...v0.85.0) (2026-12-04)
 
 
