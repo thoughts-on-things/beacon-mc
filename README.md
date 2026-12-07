@@ -21,7 +21,7 @@
 
 <br />
 
-**Beacon is self-hosted Minecraft for friends.** One command sets up a server
+**Beacon is free, open-source, self-hosted Minecraft for friends.** One command sets up a server
 with a private dashboard for invites, the allowlist, a live 3D map, chat,
 backups, mods and server settings. Players sign in with their Minecraft
 account, and nobody ever needs to touch RCON or `docker compose`.

@@ -18,7 +18,7 @@ import { pendingUpgradeStatus } from "@/lib/upgrade-status";
 import type { UpgradeStatus } from "@beacon/shared/upgrade-status";
 import { PageHeader } from "@/components/app-chrome";
 import { UpgradePanel } from "./upgrade-panel";
-import { Badge } from "@thoughts-on-things/beacon-ui";
+import { Badge, Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
   CardContent,
@@ -27,6 +27,9 @@ import {
 } from "@thoughts-on-things/beacon-ui";
 
 export const dynamic = "force-dynamic";
+
+/** Beacon's open-source repository: every release is built from it. */
+const SOURCE_URL = "https://github.com/thoughts-on-things/beacon-mc";
 
 export default async function UpdatesPage() {
   const me = await requireAdmin();
@@ -59,7 +62,14 @@ export default async function UpdatesPage() {
           </>
         }
         title="Updates"
-        description="Track Beacon releases and see what's new since the version you're running."
+        description="Track Beacon releases and see what's new since the version you're running. Beacon is open source, so every change is public on GitHub."
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <a href={SOURCE_URL} target="_blank" rel="noreferrer">
+              Source on GitHub <ArrowUpRight className="size-3.5" aria-hidden />
+            </a>
+          </Button>
+        }
       />
 
       {status === null ? (
