@@ -40,6 +40,16 @@ The public heartbeat does not provide:
   remains inside each independently operated beacon.
 </Callout>
 
+## Check it yourself
+
+Beacon is open source, so you don't have to take this page's word for it.
+Everything a heartbeat can carry is decided in one function,
+[`projectHeartbeat`](https://github.com/thoughts-on-things/beacon-mc/blob/main/packages/beacon-protocol/src/publish.ts),
+which reads only an explicit list of fields. The dashboard's "what the world
+sees" preview runs the same function, and the
+[publisher job](https://github.com/thoughts-on-things/beacon-mc/blob/main/apps/admin-rpc/src/lib/beacon-publisher.ts)
+is the beacon's only outbound path to the Atlas.
+
 ## Disable publishing
 
 Pausing from the beacon's Atlas dashboard stops subsequent heartbeats. The

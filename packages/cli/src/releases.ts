@@ -1,8 +1,9 @@
 import { compareVersions, isConcreteVersion, normalizeVersion } from "./version.js";
 
 // The release list comes from the public Atlas feed (built from the CHANGELOG),
-// not GitHub — so `beacon upgrade` needs no token even while the repo is
-// private. BEACON_ATLAS_URL overrides the feed origin for local development.
+// not the GitHub API, so `beacon upgrade` needs no token and never hits GitHub's
+// anonymous rate limit. BEACON_ATLAS_URL overrides the feed origin for local
+// development.
 const DEFAULT_ATLAS_URL = "https://beacon-mc.io";
 const FETCH_TIMEOUT_MS = 8_000;
 
