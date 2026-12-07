@@ -100,7 +100,7 @@ packs the tarball and attaches these to the GitHub Release:
 | `install.sh`, `install.ps1`, `bootstrap.sh` | Installer scripts (archival; the canonical copies are served at `beacon-mc.io/install.sh` and `/install.ps1`) |
 
 The versioned tarball and checksum are also uploaded to
-`https://downloads.thoughtsonthingsllc.com/beacon/cli/<version>/`. The primary
+`https://downloads.thoughtsonthings.io/beacon/cli/<version>/`. The primary
 install path is the `cli` image:
 
 ```sh

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Upload release files to the Thoughts on Things downloads site
-# (https://downloads.thoughtsonthingsllc.com, repo thoughts-on-things/downloads):
+# (https://downloads.thoughtsonthings.io, repo thoughts-on-things/downloads):
 # each FILE lands at <bucket>/<PREFIX>/<basename> and is public at
-# https://downloads.thoughtsonthingsllc.com/<PREFIX>/<basename>.
+# https://downloads.thoughtsonthings.io/<PREFIX>/<basename>.
 #
 #   scripts/upload-to-downloads.sh beacon/launcher/0.82.1 a.dmg a.dmg.sig ...
 #
