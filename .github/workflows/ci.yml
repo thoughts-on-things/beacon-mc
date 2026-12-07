@@ -9,6 +9,7 @@ concurrency:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 jobs:
   freelane:
     name: Choose runners
@@ -17,6 +18,7 @@ jobs:
     outputs:
       check: ${{ steps.route.outputs.check }}
       docker: ${{ steps.route.outputs.docker }}
+      images: ${{ steps.changes.outputs.images }}
     steps:
       - uses: actions/checkout@v7
       - id: route
@@ -28,6 +30,29 @@ jobs:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
           validate: true
+      # The image builds run only when a PR touches something the web or
+      # admin-rpc Dockerfile copies. Pushes to main always build both, so an
+      # input missing here still gets caught on main.
+      - id: changes
+        name: Detect image changes
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v4.0.3
+        with:
+          filters: |
+            images:
+              - .github/workflows/ci.yml
+              - .dockerignore
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - tsconfig.base.json
+              - scripts/**
+              - apps/web/**
+              - apps/admin-rpc/**
+              - packages/beacon-protocol/**
+              - packages/minecraft/**
+              - packages/shared/**
+              - packages/ui/**
   check:
     name: ${{ matrix.task.name }}
     needs: freelane
@@ -66,7 +91,11 @@ jobs:
     runs-on: ${{ needs.freelane.outputs.docker || 'ubuntu-24.04-arm' }}
     # Fork PRs skip runner routing (it needs repository access) and fall back
     # to GitHub-hosted runners.
-    if: ${{ !cancelled() && needs.freelane.result != 'failure' }}
+    # Fork PRs skip routing, so they also skip change detection and always
+    # build.
+    if: >-
+      ${{ !cancelled() && needs.freelane.result != 'failure' &&
+      (github.event_name != 'pull_request' || needs.freelane.result == 'skipped' || needs.freelane.outputs.images == 'true') }}
     strategy:
       fail-fast: false
       matrix:
@@ -83,3 +112,7 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           push: false
+          # main writes the layer cache and PRs read it, so a PR rebuilds only
+          # the layers it changed without filling the cache with PR entries.
+          cache-from: type=gha,scope=docker-${{ matrix.app }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,scope=docker-{0},mode=max,ignore-error=true', matrix.app) || '' }}
