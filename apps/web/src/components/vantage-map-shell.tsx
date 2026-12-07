@@ -149,7 +149,6 @@ export function VantageMapShell({
         <VantageViewerInner
           key={`${manifestUrl}:${viewerRevision}`}
           manifestUrl={manifestUrl}
-          live={live}
           livePlayers={livePlayers}
           view={defaultFlatView ? "top" : "orbit"}
           ambientLight={ambientLight}

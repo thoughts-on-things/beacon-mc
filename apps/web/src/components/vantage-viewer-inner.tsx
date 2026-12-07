@@ -17,14 +17,9 @@ import {
   Reticle,
   SettingsPanel,
   VantageViewer,
-  injectStyles,
   useVantage,
   type PlayerOptions,
 } from "@thoughts-on-things/vantage-mc/react";
-import {
-  worldFromHttp,
-  type WorldSource,
-} from "@thoughts-on-things/vantage-mc/core";
 
 type VantageTheme = React.CSSProperties & Record<`--vtg-${string}`, string>;
 
@@ -48,19 +43,6 @@ const vantageTheme: VantageTheme = {
 // skin derived from the player's uuid instead.
 const PLAYERS_ON: PlayerOptions = { enabled: true, names: true };
 const PLAYERS_OFF: PlayerOptions = { enabled: false };
-
-// The transport for a live world. Only the requests Vantage makes
-// conditional itself — the manifest poll, which carries its own
-// If-None-Match — have to skip the HTTP cache: Chromium treats a 304 as a
-// network error when the cache has no entry to revalidate against, which is
-// exactly the state a hand-rolled conditional fetch leaves it in. Tiles are
-// unconditional fetches of `private, no-cache` responses with a revision
-// ETag, so leaving them on the default cache mode is what turns a reload of
-// explored terrain into a page of 304s instead of megabytes of geometry.
-const liveFetch = (input: string, init?: RequestInit): Promise<Response> =>
-  new Headers(init?.headers).has("if-none-match")
-    ? fetch(input, { ...init, cache: "no-store" })
-    : fetch(input, init);
 
 export type VantageTelemetry = {
   status: "idle" | "loading" | "ready" | "error";
@@ -86,7 +68,6 @@ export type VantageTelemetry = {
 
 export default function VantageViewerInner({
   manifestUrl,
-  live = false,
   controls = true,
   livePlayers = false,
   urlState = controls,
@@ -98,13 +79,6 @@ export default function VantageViewerInner({
   onTelemetry,
 }: {
   manifestUrl: string;
-  // Live worlds poll a dynamic manifest with If-None-Match. Chromium can't
-  // route an externally-conditional fetch through its HTTP cache (a 304
-  // aborts when the cache lacks the entry), so those polls bypass it; every
-  // other live request — tiles, the atlas — keeps the browser cache. See
-  // liveFetch: tiles carry a revision ETag, and letting the cache revalidate
-  // them is what makes a reload cheap instead of a full re-download.
-  live?: boolean;
   // Mount the full control cluster (nav, dimension switcher, biome legend,
   // quality + lighting panels, reticle). Off for ambient surfaces like the
   // home hero, where the map is a backdrop rather than a tool.
@@ -124,40 +98,6 @@ export default function VantageViewerInner({
   onError?: (error: Error) => void;
   onTelemetry?: (telemetry: VantageTelemetry) => void;
 }) {
-  // The package's overlay styles are injected once per document; calling in
-  // an effect keeps it out of the RSC/server path entirely.
-  React.useEffect(() => {
-    injectStyles();
-  }, []);
-
-  // Only read when `live` is set; a stale source from a prior live mount is
-  // simply ignored once the component renders a batch world. `onError` rides
-  // in a ref so a new callback identity never restarts the world stream.
-  const [liveWorld, setLiveWorld] = React.useState<WorldSource | null>(null);
-  const onErrorRef = React.useRef(onError);
-  React.useEffect(() => {
-    onErrorRef.current = onError;
-  });
-  React.useEffect(() => {
-    if (!live) return;
-    let cancelled = false;
-    worldFromHttp(manifestUrl, { fetch: liveFetch }).then(
-      (source) => {
-        if (!cancelled) setLiveWorld(source);
-      },
-      (error: unknown) => {
-        if (!cancelled) {
-          onErrorRef.current?.(
-            error instanceof Error ? error : new Error(String(error)),
-          );
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [live, manifestUrl]);
-
   // A phone has both top corners spoken for, so the rail's panels open
   // collapsed there: the roster reads as one tappable "players · 3 on" chip
   // instead of covering the terrain it is describing. Measured once at
@@ -169,11 +109,12 @@ export default function VantageViewerInner({
       window.matchMedia("(max-width: 639px)").matches,
   );
 
-  if (live && liveWorld === null) return null;
-
   return (
     <VantageViewer
-      world={live ? (liveWorld ?? undefined) : manifestUrl}
+      // Live and batch worlds open the same way: Vantage polls a continuous
+      // manifest with If-None-Match (past the browser cache) and leaves tiles
+      // on it, so a reload of explored terrain is a page of 304s.
+      world={manifestUrl}
       urlState={urlState}
       view={view}
       // Only an operator who actually raised the floor overrides Vantage's
@@ -192,10 +133,7 @@ export default function VantageViewerInner({
       loading={null}
       errorFallback={() => null}
     >
-      <ViewerTelemetryBridge
-        onTelemetry={onTelemetry}
-        syncSliceUrl={urlState}
-      />
+      <ViewerTelemetryBridge onTelemetry={onTelemetry} />
       {controls ? (
         <>
           <Reticle />
@@ -248,10 +186,8 @@ const RAIL_PANEL: React.CSSProperties = {
 
 function ViewerTelemetryBridge({
   onTelemetry,
-  syncSliceUrl,
 }: {
   onTelemetry?: (telemetry: VantageTelemetry) => void;
-  syncSliceUrl: boolean;
 }) {
   const { viewer, status, biomes, dimension, dimensions } = useVantage();
   const statsRef = React.useRef<VantageTelemetry["stats"]>(null);
@@ -324,25 +260,6 @@ function ViewerTelemetryBridge({
       for (const off of offs) off();
     };
   }, [describeDimension, onTelemetry, viewer]);
-
-  // Vantage 0.4 queues its own slice hash write, but a slice-only interaction
-  // can be lost until the camera moves. Mirror the public view hash after the
-  // slice settles so cave depths are immediately shareable. Ambient viewers
-  // opt out through urlState and never touch the page URL.
-  React.useEffect(() => {
-    if (!viewer || !syncSliceUrl) return;
-    let timer: number | null = null;
-    const unsubscribe = viewer.on("slice", () => {
-      if (timer !== null) window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        window.history.replaceState(null, "", viewer.getViewHash());
-      }, 300);
-    });
-    return () => {
-      unsubscribe();
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [syncSliceUrl, viewer]);
 
   return null;
 }

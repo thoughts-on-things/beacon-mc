@@ -74,7 +74,6 @@ export function HomeMapWindow({
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <Viewer
             manifestUrl={vantage.manifestUrl}
-            live={vantage.live}
             controls={false}
             view="orbit"
             ambientLight={0}
