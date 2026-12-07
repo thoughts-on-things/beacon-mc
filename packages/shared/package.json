@@ -223,18 +223,6 @@
       "types": "./dist/voice-chat.d.ts",
       "default": "./dist/voice-chat.js"
     },
-    "./waypoint-markers": {
-      "types": "./dist/waypoint-markers.d.ts",
-      "default": "./dist/waypoint-markers.js"
-    },
-    "./biome-style": {
-      "types": "./dist/biome-style.d.ts",
-      "default": "./dist/biome-style.js"
-    },
-    "./biome-grid": {
-      "types": "./dist/biome-grid.d.ts",
-      "default": "./dist/biome-grid.js"
-    },
     "./waypoint-service": {
       "types": "./dist/waypoint-service.d.ts",
       "default": "./dist/waypoint-service.js"
