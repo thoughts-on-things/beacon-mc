@@ -363,8 +363,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@thoughts-on-things/vantage-mc':
-        specifier: 0.15.3
-        version: 0.15.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+        specifier: 0.17.0
+        version: 0.17.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
@@ -2280,8 +2280,8 @@ packages:
   '@tauri-apps/plugin-updater@2.14.1':
     resolution: {integrity: sha512-Hr7nlBm1wT6xbwzjZ/S36YULazu8MNlj5vvOwMl47fXI7HTa5Bjl1PbDEwVHaZTAKzE1VZsUy35UqnbrQxmYQw==}
 
-  '@thoughts-on-things/vantage-mc@0.15.3':
-    resolution: {integrity: sha512-/PSZgGDgbtgR2Niws3gEAHZ8B7B6aBJRHMb4QCOUDTd6M5e3YAnsrrY6xVe5tAYEwsV3VTPky/SKW6BDkNC38Q==}
+  '@thoughts-on-things/vantage-mc@0.17.0':
+    resolution: {integrity: sha512-ePn4H5PkJlj7ifDMHTQbFZsTb+rdi5osfrJi70I9D7PoYcSpiBsiXuGhtaR67c7B8vujxUgkiVzJJkB+VpO+iA==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -6314,7 +6314,7 @@ snapshots:
     dependencies:
       '@tauri-apps/api': 2.12.5
 
-  '@thoughts-on-things/vantage-mc@0.15.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
+  '@thoughts-on-things/vantage-mc@0.17.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
     dependencies:
       three: 0.187.0
     optionalDependencies:

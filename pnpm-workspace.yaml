@@ -16,6 +16,11 @@ allowBuilds:
   better-sqlite3: false
 # Security pins recorded in pnpm-lock.yaml — declared here so
 # `pnpm install --frozen-lockfile` sees a matching config.
+# Vantage is our own package: the map viewer and the pinned binary move
+# together, so a new viewer release can be pinned as soon as it ships. Every
+# third-party package still waits out the release-age delay.
+minimumReleaseAgeExclude:
+  - "@thoughts-on-things/vantage-mc"
 overrides:
   esbuild@<=0.24.2: '>=0.25.0'
   postcss@<8.5.10: '>=8.5.10'

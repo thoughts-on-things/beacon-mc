@@ -221,7 +221,7 @@ Admin → Server → Map (see `map-supervisor.ts`):
   polls — and repeat tile fetches, which carry a revision ETag from Vantage
   0.10.0 — cost a bodyless 304. Beacon currently disables live LOD wherever the
   binary can be told to (`--lod off`, 0.13.0+) because Vantage (still as of
-  0.15.4) advertises its `.vlr` tiles but rejects them from the authenticated
+  0.17.0) advertises its `.vlr` tiles but rejects them from the authenticated
   server data plane;
   scheduled mode still bakes its whole-world low-resolution pyramid up front. Pre-0.7.0 binaries fall back to scheduled
   automatically.
@@ -498,7 +498,7 @@ unless `PAPER_CHANNEL=experimental` is set, so a version that is still
 experimental fails to boot — and that Vantage has shipped explicit support
 for. That is currently `26.3`: Paper has shipped stable 26.3 builds since
 late October 2026, and Vantage 0.15.2 decodes 26.3's block-state palettes
-(0.15.1 cannot); Beacon pins 0.15.4, which also renders 26.3's compact
+(0.15.1 cannot); Beacon pins 0.17.0, which (like 0.15.4+) also renders 26.3's compact
 default-state palette entries with their real block states. 26.4 is still in
 snapshots. Check the
 [Vantage releases page](https://github.com/thoughts-on-things/vantage-mc/releases)
