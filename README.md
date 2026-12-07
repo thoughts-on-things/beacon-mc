@@ -182,4 +182,4 @@ Please report vulnerabilities privately. See [SECURITY.md](./SECURITY.md).
 
 Beacon is open source under the [Apache License 2.0](./LICENSE).
 "Beacon" and the Beacon logo are trademarks of
-[ThoughtsOnThings LLC](https://thoughtsonthingsllc.com).
+[ThoughtsOnThings LLC](https://thoughtsonthings.io).

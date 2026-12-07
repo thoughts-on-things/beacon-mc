@@ -891,7 +891,7 @@ jobs:
           done
 
       # Publish the same bundles to the downloads site
-      # (https://downloads.thoughtsonthingsllc.com, repo
+      # (https://downloads.thoughtsonthings.io, repo
       # thoughts-on-things/downloads): its `downloads` R2 bucket under
       # beacon/launcher/<version>/<file>, the layout launcher-downloads.ts
       # redirects to. With BEACON_LAUNCHER_ORIGIN=downloads the Atlas sends
