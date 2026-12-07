@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.85.2](https://github.com/thoughts-on-things/beacon-mc/compare/v0.85.1...v0.85.2) (2026-12-07)
+
+
+### Refactoring
+
+* **map:** lean on Vantage for the map and drop the pre-Vantage biome pipeline ([#12](https://github.com/thoughts-on-things/beacon-mc/issues/12)) ([68fd20f](https://github.com/thoughts-on-things/beacon-mc/commit/68fd20fd856e4b0cd6d107942cdaae073667940a))
+
+
+### Documentation
+
+* say clearly that Beacon is open source ([#13](https://github.com/thoughts-on-things/beacon-mc/issues/13)) ([14d9477](https://github.com/thoughts-on-things/beacon-mc/commit/14d9477e10e617115bd8b4fa7af25ef5fcdd893c))
+
 ## [0.85.1](https://github.com/thoughts-on-things/beacon-mc/compare/v0.85.0...v0.85.1) (2026-12-07)
 
 
