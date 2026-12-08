@@ -1,0 +1,97 @@
+---
+title: Bedrock Crossplay
+description: Let Minecraft Bedrock players on phones and Windows join your Java server. One toggle adds Geyser and Floodgate; Bedrock players sign in with Xbox.
+---
+
+Bedrock Edition (Minecraft on phones, tablets and Windows) can't join a Java
+server on its own. Beacon's crossplay toggle runs
+[Geyser](https://geysermc.org), which translates Bedrock's protocol, and
+Floodgate, which lets Bedrock players in without a Java account. Bedrock and
+Java players share the same world, allowlist and invites.
+
+<Callout type="info" title="Two things have to be true">
+  The server runs **Paper or Purpur** on **Minecraft 26.3 or newer**, and the
+  Bedrock **UDP port** is open. Beacon owns the plugins; you open the port
+  once with `beacon firewall`.
+</Callout>
+
+## Requirements
+
+- **Paper or Purpur.** Geyser and Floodgate run as plugins there. Fabric,
+  NeoForge, Folia and vanilla aren't supported by the toggle.
+- **Minecraft 26.3 or newer.** Geyser supports only current Java releases,
+  and Beacon doesn't manage the extra plugins needed to reach older versions.
+- Inbound **UDP** for the Bedrock port: `19132/udp` by default, set by
+  `MC_BEDROCK_HOST_PORT`.
+
+If the server doesn't meet them, **Server → Bedrock** says why and keeps the
+toggle off.
+
+## Open the Bedrock port
+
+Bedrock connects over UDP, separate from the TCP game port, so opening the game
+port is not enough:
+
+```sh
+beacon firewall                # show the plan
+beacon firewall --apply --yes  # opens the game, voice and Bedrock ports via ufw
+```
+
+On a cloud provider, add the same `19132/udp` inbound rule to its security
+group or firewall console too. On a home connection, forward `19132/udp` on the
+router to the host. See [Ports & Access](/docs/networking).
+
+## Turn it on
+
+Open the dashboard with `beacon admin` and go to **Server → Bedrock**.
+
+<Steps>
+<Step>
+### Flip the toggle
+
+Turn on **Crossplay** and confirm. You can warn online players and set a
+countdown, the same safety options as any server change.
+</Step>
+<Step>
+### Beacon applies it
+
+Beacon adds the latest Geyser and Floodgate builds to the server's plugins,
+turns off signed-chat enforcement (`ENFORCE_SECURE_PROFILE=FALSE`, because
+Bedrock clients can't sign Java chat), backs up the world and recreates the
+container so the plugins load. Online players are disconnected while it
+restarts.
+</Step>
+<Step>
+### It stays current
+
+Beacon downloads the newest Geyser and Floodgate builds on every apply, so
+crossplay keeps up with new Minecraft and Bedrock releases without you
+tracking plugin versions.
+</Step>
+</Steps>
+
+## How Bedrock players join
+
+Your server stays invite-only. A friend without Minecraft Java opens your usual
+invite or sign-in link and signs in with their **Xbox** account. Once approved,
+Beacon adds them to the allowlist under their Floodgate name: a dot followed by
+their gamertag, like `.Gamertag`.
+
+To connect, they open Minecraft on a phone or Windows, go to **Play → Servers
+→ Add Server**, and enter your server's address with port `19132` (the
+crossplay panel shows both). Xbox, PlayStation and Switch can't add custom
+servers without a workaround.
+
+Players who own Java sign in as their Java player as before. To use that
+identity from Bedrock too, they can link the two accounts at
+[link.geysermc.org](https://link.geysermc.org/).
+
+If your beacon is listed on the Atlas with an **Open** join policy, verified
+Bedrock players are admitted too while crossplay is on.
+
+## Turn it off
+
+Flip the toggle back. Beacon removes Geyser and Floodgate, backs up the world
+and recreates the container; signed-chat enforcement returns to your setting.
+If a later loader or version change leaves crossplay on but unsupported, the
+server boots without it and you can turn the toggle off at any time.

@@ -552,6 +552,28 @@ Audit logging is not optional. See `ARCHITECTURE.md` for the full rationale.
 
 ---
 
+## PR titles, PR bodies and docs feed beacon-mc.io
+
+What ships here becomes public writing on beacon-mc.io, so write it for the
+people who run servers:
+
+- **The PR title is the changelog line** (release-please, squash merge). Say
+  what a server owner gets, in their words: `feat(mods): install custom server
+  mods from GitHub releases`, not `feat(admin-rpc): add custom provider`.
+- **The PR body is the source for the release post.** For every
+  user-visible `feat` or `fix`, the "What and why" says what changes for
+  operators or players, where it lives (dashboard path such as
+  **Server → Bedrock**, or the CLI command), and any requirements or limits.
+  When a release ships features, Atlas drafts its blog post from the
+  changelog and these PR bodies, and only writes what they and the docs say.
+- **A user-visible feature ships with its docs page** in `site/docs`, in the
+  same PR. The pages are served at beacon-mc.io/docs and indexed by search
+  engines: `title` names the feature as people search for it, and
+  `description` (70–160 characters) is the search snippet. Add the page to the
+  folder's `meta.json`, and link it from related pages.
+- Never invent claims in docs or PR bodies: no numbers you didn't measure, no
+  roadmap promises.
+
 # Frontend design system
 
 The design language is the warm **"Overworld" v2**: warm near-black surfaces,

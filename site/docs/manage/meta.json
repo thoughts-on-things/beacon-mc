@@ -1,4 +1,4 @@
 {
   "title": "Manage Your Server",
-  "pages": ["dashboard", "voice-chat", "backups", "cli"]
+  "pages": ["dashboard", "mods", "crossplay", "voice-chat", "backups", "cli"]
 }
