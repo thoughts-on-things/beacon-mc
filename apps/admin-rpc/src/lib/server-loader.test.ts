@@ -6,8 +6,11 @@ import {
   getLoaderById,
   getLoaderByType,
   isKnownLoaderType,
+  javaExtensionBlocker,
   LOADER_VERSION_ENV_KEYS,
   loaderForVersionEnvKey,
+  loaderRuntime,
+  loaderSupports,
   loaderSwitchEnv,
   loaderSwitchNeedsWorldMigration,
   resolveActiveLoader,
@@ -15,7 +18,7 @@ import {
   worldStorageFamily,
 } from "@beacon/shared/server-loader";
 
-test("registry exposes the eight supported loaders", () => {
+test("registry exposes the supported loaders", () => {
   assert.deepEqual(
     SERVER_LOADERS.map((l) => l.id).sort(),
     [
@@ -24,6 +27,7 @@ test("registry exposes the eight supported loaders", () => {
       "forge",
       "neoforge",
       "paper",
+      "pumpkin",
       "purpur",
       "quilt",
       "vanilla",
@@ -41,6 +45,10 @@ test("registry invariants hold per loader kind", () => {
       assert.equal(loader.installDir, "plugins", `${loader.id} installDir`);
       assert.equal(loader.versionEnvKey, null, `${loader.id} version key`);
       assert.ok(loader.facets.length > 0, `${loader.id} facets`);
+    } else if (loader.kind === "native") {
+      assert.notEqual(loader.runtime, "itzg", `${loader.id} runtime`);
+      assert.equal(loader.versionEnvKey, null, `${loader.id} version key`);
+      assert.deepEqual(loader.facets, [], `${loader.id} facets`);
     } else {
       assert.equal(loader.installDir, null, `${loader.id} installDir`);
       assert.equal(loader.versionEnvKey, null, `${loader.id} version key`);
@@ -152,4 +160,46 @@ test("loaderSwitchNeedsWorldMigration flags only the Bukkit → vanilla directio
   assert.equal(loaderSwitchNeedsWorldMigration(fabric, paper), false);
   assert.equal(loaderSwitchNeedsWorldMigration(vanilla, paper), false);
   assert.equal(loaderSwitchNeedsWorldMigration(neoforge, folia), false);
+});
+
+test("worldStorageFamily puts Pumpkin's Anvil worlds in the vanilla family", () => {
+  const pumpkin = getLoaderById("pumpkin")!;
+  assert.equal(worldStorageFamily(pumpkin), "vanilla");
+  assert.equal(loaderSwitchNeedsWorldMigration(getLoaderById("paper")!, pumpkin), true);
+  assert.equal(loaderSwitchNeedsWorldMigration(pumpkin, getLoaderById("fabric")!), false);
+});
+
+test("loaderSupports grants runtime capabilities to every loader on the runtime", () => {
+  const paper = getLoaderById("paper")!;
+  const pumpkin = getLoaderById("pumpkin")!;
+  assert.equal(loaderSupports(paper, "commandReplies"), true);
+  assert.equal(loaderSupports(getLoaderById("vanilla")!, "catalogMods"), true);
+  assert.equal(loaderSupports(pumpkin, "commandReplies"), false);
+  assert.equal(loaderSupports(pumpkin, "catalogMods"), false);
+  assert.equal(loaderSupports(pumpkin, "smartSleep"), false);
+  // Per-loader and per-runtime grants combine.
+  assert.equal(loaderSupports(paper, "tickMetrics"), true);
+  assert.equal(loaderSupports(pumpkin, "rosterUuids"), true);
+});
+
+test("loaderSwitchEnv pins VERSION on a runtime that serves one version", () => {
+  const pumpkin = getLoaderById("pumpkin")!;
+  const fixed = loaderRuntime(pumpkin).fixedMinecraftVersion;
+  assert.ok(fixed);
+  assert.equal(loaderSwitchEnv(pumpkin).VERSION, fixed);
+  assert.equal(loaderSwitchEnv(pumpkin).TYPE, "PUMPKIN");
+  assert.equal("VERSION" in loaderSwitchEnv(getLoaderById("paper")!), false);
+});
+
+test("javaExtensionBlocker explains why spark or voice can't run", () => {
+  assert.equal(javaExtensionBlocker(getLoaderById("paper")!, "run spark"), null);
+  assert.equal(javaExtensionBlocker(getLoaderById("fabric")!, "run spark"), null);
+  assert.match(
+    javaExtensionBlocker(getLoaderById("vanilla")!, "run spark") ?? "",
+    /^Vanilla has no plugin or mod surface\. Switch to Paper or a mod loader to run spark\.$/,
+  );
+  assert.match(
+    javaExtensionBlocker(getLoaderById("pumpkin")!, "run spark") ?? "",
+    /isn't a Java server/,
+  );
 });

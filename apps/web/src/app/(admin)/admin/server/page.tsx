@@ -35,7 +35,7 @@ import { cn } from "@thoughts-on-things/beacon-ui";
 import { rpc, RpcError } from "@/lib/rpc";
 
 import { LifecycleActionButton } from "./lifecycle-action-button";
-import { VersionCard, type VersionCardModel } from "./version-card";
+import { fixedMinecraftVersion, VersionCard, type VersionCardModel } from "./version-card";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +57,10 @@ export default async function ServerActivityPage() {
     containerAvailable: managedEnv.containerAvailable,
     reportedVersion: status.status === "online" ? status.version.name : null,
     operationInFlight: running !== null,
+    fixedVersion: fixedMinecraftVersion({
+      ...managedEnv.containerEnv,
+      ...managedEnv.overrides,
+    }),
   };
 
   const actorIds = Array.from(

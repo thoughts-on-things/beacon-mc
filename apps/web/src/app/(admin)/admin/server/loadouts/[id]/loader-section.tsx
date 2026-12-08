@@ -7,6 +7,7 @@ import {
   LOADER_VERSION_ENV_KEYS,
   SERVER_LOADERS,
   getLoaderByType,
+  loaderRuntime,
   loaderVersionCompatibilityError,
   type ServerLoader,
 } from "@beacon/shared/server-loader";
@@ -24,12 +25,14 @@ const KIND_TONE: Record<
   plugin: "primary",
   mod: "diamond",
   vanilla: "muted",
+  native: "warning",
 };
 
 const KIND_LABEL: Record<ServerLoader["kind"], string> = {
   plugin: "Plugin loader",
   mod: "Mod loader",
   vanilla: "Vanilla",
+  native: "Native server",
 };
 
 const FALLBACK_LOADER = SERVER_LOADERS[1]!; // paper
@@ -52,7 +55,9 @@ export function LoaderSection({
     (env.TYPE ? getLoaderByType(env.TYPE) : undefined) ??
     SERVER_LOADERS.find((l) => l.id === liveLoaderId) ??
     FALLBACK_LOADER;
-  const mcVersion = env.VERSION ?? liveMcVersion;
+  // A runtime that serves one Minecraft version (Pumpkin) pins it.
+  const fixedMcVersion = loaderRuntime(loader).fixedMinecraftVersion;
+  const mcVersion = fixedMcVersion ?? env.VERSION ?? liveMcVersion;
   const loaderVersion = loader.versionEnvKey
     ? env[loader.versionEnvKey] ?? ""
     : "";
@@ -67,6 +72,8 @@ export function LoaderSection({
   function setLoader(typeValue: string) {
     const next = getLoaderByType(typeValue) ?? FALLBACK_LOADER;
     const merged: Record<string, string> = { ...env, TYPE: next.type };
+    const fixed = loaderRuntime(next).fixedMinecraftVersion;
+    if (fixed) merged.VERSION = fixed;
     // Clear any other loader's version key — leaving a stale
     // FORGE_VERSION on a Fabric loadout would fail validateEnvOverrides.
     for (const key of LOADER_VERSION_ENV_KEYS) {
@@ -109,11 +116,16 @@ export function LoaderSection({
         <Field
           label="Minecraft version"
           htmlFor="loadout-mc-version"
-          hint="e.g. 1.21.4"
+          hint={
+            fixedMcVersion
+              ? `${loader.label} runs ${fixedMcVersion} only.`
+              : "e.g. 1.21.4"
+          }
         >
           <Input
             id="loadout-mc-version"
             value={mcVersion}
+            disabled={fixedMcVersion !== null}
             maxLength={16}
             onChange={(e) => setMcVersion(e.target.value)}
             placeholder={liveMcVersion}

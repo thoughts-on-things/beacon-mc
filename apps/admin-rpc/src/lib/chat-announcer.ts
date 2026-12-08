@@ -13,6 +13,7 @@ import {
   type ServerConnection,
   type TextComponentObject,
 } from "./server/index.js";
+import { liveLoaderSupports } from "./live-container-env.js";
 import { readTps } from "./server/tick-metrics.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
 
@@ -86,6 +87,7 @@ export function startChatAnnouncer(
         commandHint: resolveCommandHint(config),
         lastSentAt,
         nowMs: now(),
+        tickMetrics: () => liveLoaderSupports("tickMetrics"),
       });
       if (result.sent) lastSentAt = now();
       return result;
@@ -134,6 +136,8 @@ export async function runChatAnnouncementTick(opts: {
   commandHint?: string | null;
   lastSentAt?: number;
   nowMs?: number;
+  // Whether `tps` (a Paper command) is worth asking. Defaults to true.
+  tickMetrics?: () => Promise<boolean>;
 }): Promise<ChatAnnouncementResult> {
   const config = opts.config ?? DEFAULT_CHAT_ANNOUNCER_CONFIG;
   if (!config.enabled) return { sent: false, reason: "disabled" };
@@ -158,7 +162,10 @@ export async function runChatAnnouncementTick(opts: {
 
   const [version, tps] = await Promise.all([
     safely(opts.fetchVersion),
-    safely(async () => (await readTps(console.run))?.m1 ?? null),
+    // `tps` is a Paper command: only asked where the loader has it.
+    safely(async () =>
+      (await (opts.tickMetrics?.() ?? true)) ? ((await readTps(console.run))?.m1 ?? null) : null,
+    ),
   ]);
   const announcement = buildAnnouncement({
     publicUrl: urlResult.url,

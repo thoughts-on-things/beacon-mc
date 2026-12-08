@@ -83,10 +83,14 @@ async function computeWorldPulse(
 ): Promise<WorldPulse> {
   const checkedAt = new Date().toISOString();
   const tpsSupported = loaderSupports(loader, "tickMetrics");
+  // The clock is read off `time query` replies; a console that doesn't answer
+  // (Pumpkin) has no clock to report, and typing the queries would only
+  // spam its log.
+  const clockSupported = loaderSupports(loader, "commandReplies");
   try {
     const tps = tpsSupported ? await readTps(run) : null;
-    const dayTimeRaw = await run("time query daytime");
-    const gameTimeRaw = await run("time query gametime");
+    const dayTimeRaw = clockSupported ? await run("time query daytime") : "";
+    const gameTimeRaw = clockSupported ? await run("time query gametime") : "";
     return {
       checkedAt,
       available: true,

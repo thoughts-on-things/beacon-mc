@@ -552,9 +552,11 @@ Audit logging is not optional. See `ARCHITECTURE.md` for the full rationale.
 
 Inside `admin-rpc`, talk to the Minecraft server only through `gameServer()`
 (`src/lib/server/`): `control` for typed management (allowlist, ops, bans,
-players, messages, saves), `console` for raw commands. Never import the RCON
-transport directly, and gate optional features on `loaderSupports(loader,
-capability)` rather than loader ids. See "Server runtimes, capabilities and
+players, messages, saves), `console` for raw commands. Never import a
+transport (RCON, MSMP, stdin) directly, and gate optional features on
+`loaderSupports(loader, capability)` rather than loader ids. Not every server
+answers console commands: anything that reads a reply gates on
+`commandReplies` (Pumpkin's console only writes to the log). See "Server runtimes, capabilities and
 control" in `ARCHITECTURE.md`. Tests stub the server with
 `fakeServer(run)` from `src/test-support/fake-server.ts`.
 

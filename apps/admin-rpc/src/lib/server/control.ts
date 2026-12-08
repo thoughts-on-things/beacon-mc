@@ -51,6 +51,17 @@ export type ChangeOutcome = {
   message: string;
 };
 
+/** The text a component renders, without formatting: for channels that can
+ *  only carry plain text (the Management Protocol's system messages). */
+export function plainText(component: TextComponent): string {
+  if (typeof component === "string") return component;
+  if (Array.isArray(component)) {
+    return (component as readonly TextComponent[]).map(plainText).join("");
+  }
+  const object = component as TextComponentObject;
+  return object.text + (object.extra ? plainText(object.extra) : "");
+}
+
 /** True when the server ended up the way the caller asked, either way. */
 export function converged(outcome: ChangeOutcome): boolean {
   return outcome.status !== "rejected";

@@ -108,6 +108,13 @@ export async function resolveCustomModsContainerEnv(
       "Custom mods are staged but the loader is Vanilla; remove them or switch loaders.",
     );
   }
+  // itzg installs these from its MODS/PLUGINS lists. Pumpkin's plugins are
+  // WebAssembly modules, which the custom sources don't serve yet.
+  if (loader.runtime !== "itzg") {
+    throw new Error(
+      `Custom mods are staged but ${loader.label} can't load Java jars; remove them or switch loaders.`,
+    );
+  }
 
   const sources = new Map(getCustomModSources(db).map((s) => [s.id, s] as const));
   const paths: string[] = [];

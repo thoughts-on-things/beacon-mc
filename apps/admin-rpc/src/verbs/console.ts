@@ -3,13 +3,14 @@ import { desc, eq } from "drizzle-orm";
 import { mcPlayerPresence, user } from "@beacon/shared/db";
 import { appendConsoleLog } from "@beacon/shared/console-log-service";
 import { getManagedEnv } from "@beacon/shared/managed-env-service";
-import { resolveActiveLoader } from "@beacon/shared/server-loader";
+import { loaderSupports, resolveActiveLoader } from "@beacon/shared/server-loader";
 import { gameServer, ServerUnavailableError } from "../lib/server/index.js";
 import {
   collectRconOutput,
   readLogWindow,
 } from "../lib/console-rcon-output.js";
 import { harvestServerCommands } from "../lib/console-catalog-source.js";
+import { liveLoaderSupports } from "../lib/live-container-env.js";
 import { defineVerb } from "./registry.js";
 import type { DB } from "../db/client.js";
 
@@ -103,6 +104,10 @@ async function drainLogTail(maxMs: number): Promise<void> {
 // exclusively so no other command's output can land in the window; the
 // synchronous reply is kept only as a fallback for when
 // `broadcast-rcon-to-ops` is off.
+//
+// A server whose console doesn't answer (Pumpkin reads commands from stdin)
+// logs the output untagged, where the live feed already shows it, so the
+// reply row just confirms delivery.
 export const execute = defineVerb("console.execute", async ({ command }, ctx) => {
   const trimmed = command.trim();
   const actorName = resolveActorName(ctx.db, ctx.caller.userId);
@@ -116,7 +121,12 @@ export const execute = defineVerb("console.execute", async ({ command }, ctx) =>
 
   const executedAt = Date.now();
   try {
+    const answers = await liveLoaderSupports("commandReplies");
     const display = await gameServer().console.exclusive(async (run) => {
+      if (!answers) {
+        await run(trimmed);
+        return "Sent. The output appears in the live log.";
+      }
       await sleep(SETTLE_MS);
       const startOffset = await logSize();
       const reply = await run(trimmed);
@@ -165,11 +175,15 @@ export const catalog = defineVerb("console.catalog", async (_args, ctx) => {
   // whose `[Rcon]` output would otherwise pollute a concurrent command's
   // recovery window. On a fresh query, hold it until that burst has flushed to
   // the log so it can't bleed into the next command either.
-  const harvest = await gameServer().console.exclusive(async (run) => {
-    const result = await harvestServerCommands(run);
-    if (result.queried) await drainLogTail(HARVEST_DRAIN_MAX_MS);
-    return result;
-  });
+  // A console that doesn't answer has nothing to harvest, and `/help` pages
+  // typed into it would only spam the log.
+  const harvest = loaderSupports(loader, "commandReplies")
+    ? await gameServer().console.exclusive(async (run) => {
+        const result = await harvestServerCommands(run);
+        if (result.queried) await drainLogTail(HARVEST_DRAIN_MAX_MS);
+        return result;
+      })
+    : { commands: [], available: false, at: null };
   return {
     version: managed.VERSION ?? null,
     loaderId: loader.id,

@@ -37,6 +37,7 @@ import {
 import { getManagedEnv } from "@beacon/shared/managed-env-service";
 import { parseMinecraftReleaseVersion } from "@beacon/shared/minecraft-version";
 import {
+  javaExtensionBlocker,
   resolveActiveLoader,
   type ServerLoader,
 } from "@beacon/shared/server-loader";
@@ -107,7 +108,7 @@ export const get = defineVerb("voice.get", async (_args, ctx) => {
   const appliedMods = applied
     ? applied.modsEnv
     : live.MODRINTH_PROJECTS || process.env.MC_MODRINTH_PROJECTS || "";
-  const compatible = loader.kind !== "vanilla";
+  const blocker = javaExtensionBlocker(loader, "use proximity voice");
   const settings = readVoiceChatSettings(active?.modConfig);
   const appliedSettings = readVoiceChatSettings(applied?.modConfig);
   return {
@@ -120,10 +121,8 @@ export const get = defineVerb("voice.get", async (_args, ctx) => {
       settings.settings,
       appliedSettings.settings,
     ),
-    compatible,
-    reason: compatible
-      ? null
-      : "Proximity voice needs Paper or a mod loader; Vanilla has no plugin or mod surface.",
+    compatible: blocker === null,
+    reason: blocker,
     loaderId: loader.id,
     loaderLabel: loader.label,
     loaderKind: loader.kind,
@@ -141,11 +140,8 @@ export const get = defineVerb("voice.get", async (_args, ctx) => {
 
 export const configure = defineVerb("voice.configure", async (args, ctx) => {
   const cx = await resolveVoiceContext(ctx);
-  if (cx.loader.kind === "vanilla") {
-    throw new Error(
-      "Proximity voice needs Paper or a mod loader; Vanilla has no plugin or mod surface.",
-    );
-  }
+  const blocker = javaExtensionBlocker(cx.loader, "use proximity voice");
+  if (blocker) throw new Error(blocker);
 
   const target =
     cx.active ??
@@ -248,11 +244,8 @@ export const configure = defineVerb("voice.configure", async (args, ctx) => {
 
 export const apply = defineVerb("voice.apply", async (args, ctx) => {
   const cx = await resolveVoiceContext(ctx);
-  if (cx.loader.kind === "vanilla") {
-    throw new Error(
-      "Proximity voice needs Paper or a mod loader; Vanilla has no plugin or mod surface.",
-    );
-  }
+  const blocker = javaExtensionBlocker(cx.loader, "use proximity voice");
+  if (blocker) throw new Error(blocker);
   const mcVersion = requireExplicitMcVersion(cx.mcVersion);
 
   // Resolve the desired-state target: the active loadout, materialising one

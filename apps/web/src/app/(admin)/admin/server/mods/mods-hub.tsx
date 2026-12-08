@@ -18,6 +18,7 @@ import {
 import {
   SERVER_LOADERS,
   getLoaderByType,
+  loaderSupports,
   type ServerLoader,
 } from "@beacon/shared/server-loader";
 import { isClientPackLoader, serializeClientMods } from "@beacon/shared/client-pack";
@@ -382,68 +383,74 @@ function LoadoutMods({
         </TabsList>
 
         <TabsContent value="server" className="mt-5 space-y-5">
-          {updates.length > 0 || isActive ? (
-            <ModUpdatesPanel
-              updates={updates}
-              stagedEnv={modsEnv}
-              noun={noun}
-              onUpdate={stageVersion}
-              onUpdateAll={(batch) =>
-                setModsEnv((prev) =>
-                  batch.reduce(
-                    (env, u) =>
-                      setEntryVersion(env, u.provider, u.slug, u.toVersionId),
-                    prev,
-                  ),
-                )
-              }
-            />
-          ) : null}
+          {!loaderSupports(loaderForTarget(target), "catalogMods") ? (
+            <NoCatalogCard loaderLabel={target.loaderLabel} />
+          ) : (
+            <>
+              {updates.length > 0 || isActive ? (
+                <ModUpdatesPanel
+                  updates={updates}
+                  stagedEnv={modsEnv}
+                  noun={noun}
+                  onUpdate={stageVersion}
+                  onUpdateAll={(batch) =>
+                    setModsEnv((prev) =>
+                      batch.reduce(
+                        (env, u) =>
+                          setEntryVersion(env, u.provider, u.slug, u.toVersionId),
+                        prev,
+                      ),
+                    )
+                  }
+                />
+              ) : null}
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="inline-flex items-center gap-2">
-                <Boxes className="size-4 text-text-faint" aria-hidden />
-                Server {noun.many} · {target.loaderLabel} {target.mcVersion}
-              </CardTitle>
-              <CardDescription>
-                Search the catalog and stage pinned versions. Required
-                dependencies are reconciled and pinned for you; compatibility
-                is checked as you go.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ServerModSelector
-                caller={caller}
-                target={target}
-                value={modsEnv}
-                onChange={setModsEnv}
-                initialStaged={catalogToStaged(catalog)}
-                onResolved={setSelector}
-              />
-            </CardContent>
-          </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="inline-flex items-center gap-2">
+                    <Boxes className="size-4 text-text-faint" aria-hidden />
+                    Server {noun.many} · {target.loaderLabel} {target.mcVersion}
+                  </CardTitle>
+                  <CardDescription>
+                    Search the catalog and stage pinned versions. Required
+                    dependencies are reconciled and pinned for you; compatibility
+                    is checked as you go.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ServerModSelector
+                    caller={caller}
+                    target={target}
+                    value={modsEnv}
+                    onChange={setModsEnv}
+                    initialStaged={catalogToStaged(catalog)}
+                    onResolved={setSelector}
+                  />
+                </CardContent>
+              </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="inline-flex items-center gap-2">
-                <FileCog className="size-4 text-text-faint" aria-hidden />
-                Mod config
-              </CardTitle>
-              <CardDescription>
-                Override individual settings for the {noun.many} you&apos;ve
-                staged. Beacon merges your keys into each {noun.one}&apos;s own
-                config on apply.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ModConfigSection
-                modsEnv={modsEnv}
-                value={modConfig}
-                onChange={setModConfig}
-              />
-            </CardContent>
-          </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="inline-flex items-center gap-2">
+                    <FileCog className="size-4 text-text-faint" aria-hidden />
+                    Mod config
+                  </CardTitle>
+                  <CardDescription>
+                    Override individual settings for the {noun.many} you&apos;ve
+                    staged. Beacon merges your keys into each {noun.one}&apos;s own
+                    config on apply.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ModConfigSection
+                    modsEnv={modsEnv}
+                    value={modConfig}
+                    onChange={setModConfig}
+                  />
+                </CardContent>
+              </Card>
+            </>
+          )}
         </TabsContent>
 
         <TabsContent value="client" className="mt-5">
@@ -468,6 +475,26 @@ function LoadoutMods({
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+// Shown in place of the catalog on a server that can't load Modrinth or
+// CurseForge jars (Pumpkin runs its own WebAssembly plugins).
+function NoCatalogCard({ loaderLabel }: { loaderLabel: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="inline-flex items-center gap-2">
+          <Boxes className="size-4 text-text-faint" aria-hidden />
+          Server plugins · {loaderLabel}
+        </CardTitle>
+        <CardDescription>
+          {loaderLabel} doesn&apos;t load Java plugins or mods, so the catalog
+          is off. It runs its own WebAssembly plugins: put <code>.wasm</code>{" "}
+          files in the server&apos;s <code>plugins/</code> folder and restart.
+        </CardDescription>
+      </CardHeader>
+    </Card>
   );
 }
 

@@ -14,6 +14,9 @@
 //   - "mod"    : modded servers (Fabric / Quilt / Forge / NeoForge).
 //                 Mods live in /data/mods.
 //   - "vanilla": the stock server. No plugin/mod surface.
+//   - "native" : a server that is not the Java server at all (Pumpkin, in
+//                 Rust). It writes vanilla-format worlds and has its own
+//                 plugin system.
 //
 // `runtime` is how Beacon runs and reaches the server process (see
 // SERVER_RUNTIMES below).
@@ -25,34 +28,88 @@
 
 import { parseMinecraftReleaseVersion } from "./minecraft-version.js";
 
-export type LoaderKind = "plugin" | "mod" | "vanilla";
+export type LoaderKind = "plugin" | "mod" | "vanilla" | "native";
 
 // ---- runtimes ----------------------------------------------------------------
 //
 // A runtime is the container image family a server runs in and the channel
-// admin-rpc manages it through. Today every loader runs on the
-// itzg/minecraft-server image, which is configured by environment variables
-// and managed over RCON; a server that isn't a Java jar (or isn't managed over
-// RCON) is a new runtime, not a new special case.
+// admin-rpc manages it through:
+//   - "itzg"    : the itzg/minecraft-server image every Java loader runs on,
+//                 configured by environment variables and managed over RCON.
+//   - "pumpkin" : the Pumpkin server (Rust), configured by `pumpkin.toml` and
+//                 managed over the vanilla Management Protocol (MSMP). Its
+//                 console only takes commands on stdin; replies go to the log.
+// A server that isn't a Java jar (or isn't managed over RCON) is a new
+// runtime, not a new special case.
 
-export type ServerRuntimeId = "itzg";
+export type ServerRuntimeId = "itzg" | "pumpkin";
 
-// How admin-rpc reaches a running server's console and management surface.
-export type ServerControlProtocol = "rcon";
+// How admin-rpc reaches a running server's management surface.
+export type ServerControlProtocol = "rcon" | "msmp";
 
 export type ServerRuntime = {
   id: ServerRuntimeId;
   label: string;
   control: ServerControlProtocol;
+  /** Capabilities every loader on this runtime has (see LoaderCapability). */
+  capabilities: readonly LoaderCapability[];
+  /** The one Minecraft version the runtime serves, for runtimes that can't
+   *  pick (a Pumpkin release targets exactly one). Null when selectable. */
+  fixedMinecraftVersion: string | null;
+  /** What an operator should know before switching a server onto this
+   *  runtime, shown with the loader-change confirmation. */
+  caveat: string | null;
 };
 
+// Pumpkin release Beacon runs. Each release serves exactly one Minecraft
+// version, so bump both together, from https://github.com/Pumpkin-MC/Pumpkin
+// tags (`<version>+<java>-<bedrock>`) and the matching ghcr.io image tag.
+export const PUMPKIN_RELEASE = {
+  version: "0.2.2",
+  minecraftVersion: "26.3",
+  image: "ghcr.io/pumpkin-mc/pumpkin:0.2.2",
+} as const;
+
 export const SERVER_RUNTIMES: Readonly<Record<ServerRuntimeId, ServerRuntime>> = {
-  itzg: { id: "itzg", label: "itzg/minecraft-server", control: "rcon" },
+  itzg: {
+    id: "itzg",
+    label: "itzg/minecraft-server",
+    control: "rcon",
+    capabilities: [
+      "commandReplies",
+      "smartSleep",
+      "catalogMods",
+    ],
+    fixedMinecraftVersion: null,
+    caveat: null,
+  },
+  pumpkin: {
+    id: "pumpkin",
+    label: `Pumpkin ${PUMPKIN_RELEASE.version}`,
+    control: "msmp",
+    // The Management Protocol's player list carries UUIDs.
+    capabilities: ["rosterUuids"],
+    fixedMinecraftVersion: PUMPKIN_RELEASE.minecraftVersion,
+    caveat:
+      `Pumpkin is an early, experimental server (${PUMPKIN_RELEASE.version}). ` +
+      "Parts of vanilla gameplay are still missing, and the live map's player " +
+      "markers, player vitals and tick health aren't available on it. Take a " +
+      "snapshot first so you can go back if the world doesn't survive the trip.",
+  },
 };
 
 // ---- capabilities ------------------------------------------------------------
 //
-// What a loader offers beyond the vanilla server, for feature gates:
+// What a server can do, for feature gates. Granted per runtime (every loader
+// on it) or per loader:
+//   - "commandReplies"  : a console command returns its output to the caller
+//                         (RCON), so Beacon can read state with commands like
+//                         `data get`, `time query` and `/help`.
+//   - "smartSleep"      : idle pause, through the itzg autopause wrapper or
+//                         Mojang's native pause that Beacon infers there.
+//   - "catalogMods"     : plugins/mods from the Modrinth and CurseForge
+//                         catalogs (custom sources work on every loader with
+//                         an install directory).
 //   - "tickMetrics"     : the `tps` / `mspt` commands (Paper's Bukkit-API
 //                         extensions) behind the tick-health panels.
 //   - "rosterUuids"     : `list uuids` reports each online player's UUID, which
@@ -62,6 +119,9 @@ export const SERVER_RUNTIMES: Readonly<Record<ServerRuntimeId, ServerRuntime>> =
 //   - "geyserCrossplay" : Geyser + Floodgate's Spigot builds run here, so the
 //                         Bedrock crossplay toggle can be offered.
 export type LoaderCapability =
+  | "commandReplies"
+  | "smartSleep"
+  | "catalogMods"
   | "tickMetrics"
   | "rosterUuids"
   | "bundledSpark"
@@ -75,7 +135,8 @@ export type LoaderId =
   | "fabric"
   | "quilt"
   | "forge"
-  | "neoforge";
+  | "neoforge"
+  | "pumpkin";
 
 // itzg env keys that pin a loader's *own* version (distinct from the
 // Minecraft `VERSION`). Only mod loaders have one.
@@ -101,8 +162,8 @@ export type ServerLoader = {
   // itzg env key pinning the loader's own version. Null when the loader
   // has no version distinct from the Minecraft `VERSION`.
   versionEnvKey: LoaderVersionEnvKey | null;
-  // Directory under /data where this loader installs plugins/mods.
-  // Null for vanilla.
+  // Directory under the server's data dir where this loader installs
+  // plugins/mods. Null for vanilla.
   installDir: "plugins" | "mods" | null;
   runtime: ServerRuntimeId;
   capabilities: readonly LoaderCapability[];
@@ -113,7 +174,7 @@ export type ServerLoader = {
 export const DEFAULT_LOADER_ID: LoaderId = "paper";
 
 // Ordered for the settings UI: vanilla, then the plugin family, then the
-// mod loaders.
+// mod loaders, then servers on other runtimes.
 export const SERVER_LOADERS: readonly ServerLoader[] = [
   {
     id: "vanilla",
@@ -206,13 +267,31 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     runtime: "itzg",
     capabilities: [],
   },
+  {
+    // Experimental. Not the Java server: no RCON, no Java mods or Bukkit
+    // plugins, one Minecraft version per release (PUMPKIN_RELEASE). Plugins
+    // are WebAssembly modules from custom sources.
+    id: "pumpkin",
+    label: "Pumpkin (experimental)",
+    type: "PUMPKIN",
+    kind: "native",
+    // No Modrinth/CurseForge facet: Pumpkin plugins are WebAssembly.
+    facets: [],
+    versionEnvKey: null,
+    installDir: "plugins",
+    runtime: "pumpkin",
+    capabilities: [],
+  },
 ] as const;
 
 export function loaderSupports(
   loader: ServerLoader,
   capability: LoaderCapability,
 ): boolean {
-  return loader.capabilities.includes(capability);
+  return (
+    loader.capabilities.includes(capability) ||
+    SERVER_RUNTIMES[loader.runtime].capabilities.includes(capability)
+  );
 }
 
 export function loaderRuntime(loader: ServerLoader): ServerRuntime {
@@ -255,7 +334,7 @@ export function loaderForVersionEnvKey(key: string): ServerLoader | undefined {
 // `TYPE` from ever reaching a container, so an unrecognised value here
 // only happens for env set outside Beacon.
 export function resolveActiveLoader(
-  env: Record<string, string>,
+  env: Readonly<Record<string, string | undefined>>,
 ): ServerLoader {
   const type = env.TYPE;
   if (type) {
@@ -296,7 +375,27 @@ export function loaderSwitchEnv(target: ServerLoader): Record<string, string> {
     BEACON_CUSTOM_MODS: "",
   };
   for (const key of LOADER_VERSION_ENV_KEYS) env[key] = "";
+  // A runtime that serves one Minecraft version pins it, so the declared
+  // VERSION never disagrees with what the server actually runs.
+  const fixed = SERVER_RUNTIMES[target.runtime].fixedMinecraftVersion;
+  if (fixed) env.VERSION = fixed;
   return env;
+}
+
+// Why `loader` can't run a Java plugin or mod such as spark or Simple Voice
+// Chat, or null when it can. Only the plugin and mod families load Java
+// extensions; `goal` completes "Switch to Paper or a mod loader to …".
+export function javaExtensionBlocker(loader: ServerLoader, goal: string): string | null {
+  const fix = `Switch to Paper or a mod loader to ${goal}.`;
+  switch (loader.kind) {
+    case "plugin":
+    case "mod":
+      return null;
+    case "vanilla":
+      return `${loader.label} has no plugin or mod surface. ${fix}`;
+    case "native":
+      return `${loader.label} isn't a Java server, so it can't load Java plugins or mods. ${fix}`;
+  }
 }
 
 // On-disk world-format families. The load-bearing distinction for a loader

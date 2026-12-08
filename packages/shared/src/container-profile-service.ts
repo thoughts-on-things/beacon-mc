@@ -11,6 +11,8 @@
 //
 //   image        the currently-running image (re-resolved against the
 //                loadout's version/loader at materialize time)
+//   javaImage    the last itzg (Java) image, kept while the server runs
+//                another runtime so a switch back returns to it
 //   baseEnv      env entries OUTSIDE Beacon's managed namespace — the
 //                compose-provided control plane (EULA, RCON_*) and any
 //                operator extras. Everything else is derived from declared
@@ -36,6 +38,7 @@ const PROFILE_KEY = "mc.containerProfile";
 
 const profileSchema = z.object({
   image: z.string().min(1),
+  javaImage: z.string().min(1).optional(),
   baseEnv: z.array(z.string()),
   labels: z.record(z.string(), z.string()),
   hostConfig: z.record(z.string(), z.unknown()),

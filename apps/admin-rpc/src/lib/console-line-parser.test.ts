@@ -126,3 +126,16 @@ test("parseConnectionLine ignores hidden IPs and non-connection lines", () => {
     null,
   );
 });
+
+test("reads Pumpkin's bare level prefix", () => {
+  assert.deepEqual(parseConsoleLine("[WARN] Chunk took too long"), {
+    level: "warn",
+    message: "Chunk took too long",
+  });
+  assert.deepEqual(parseConsoleLine("[INFO] <chat> Steve: hi"), {
+    level: "info",
+    message: "<chat> Steve: hi",
+  });
+  // Only a bracketed level counts as a prefix.
+  assert.deepEqual(parseConsoleLine("INFO] stray"), { level: "info", message: "INFO] stray" });
+});

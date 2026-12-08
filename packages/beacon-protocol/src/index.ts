@@ -230,6 +230,7 @@ export const loaderSchema = z.enum([
   "quilt",
   "forge",
   "neoforge",
+  "pumpkin",
 ]);
 export type Loader = z.infer<typeof loaderSchema>;
 

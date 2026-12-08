@@ -1,4 +1,5 @@
 import { compareMinecraftReleaseVersions } from "./minecraft-version.js";
+import { loaderSupports, resolveActiveLoader } from "./server-loader.js";
 
 export const SMART_SLEEP_ENV_KEY = "PAUSE_WHEN_EMPTY_SECONDS";
 export const SMART_SLEEP_DEFAULT_SECONDS = 60;
@@ -42,6 +43,18 @@ export function smartSleepMode(
 }
 
 /**
+ * The mode a server with this env sleeps in. Only the itzg runtime has the
+ * autopause wrapper, and Beacon only infers Mojang's native pause there, so
+ * any other runtime (Pumpkin) is "disabled" whatever the setting says.
+ */
+export function smartSleepModeOf(
+  env: Readonly<Record<string, string | undefined>>,
+): SmartSleepMode {
+  if (!loaderSupports(resolveActiveLoader(env), "smartSleep")) return "disabled";
+  return smartSleepMode(env.VERSION, smartSleepSeconds(env));
+}
+
+/**
  * Stamp the itzg runtime knobs that implement Beacon's legacy fallback.
  * This runs at the recreate chokepoint so a loadout/version switch cannot
  * inherit stale autopause timing. Native and disabled releases do not start
@@ -60,8 +73,7 @@ export function applySmartSleepRuntimeEnv(
 
   const record = Object.fromEntries(map.entries());
   const seconds = smartSleepSeconds(record);
-  const version = record.VERSION?.trim() || null;
-  const mode = smartSleepMode(version, seconds);
+  const mode = smartSleepModeOf(record);
 
   // Materialise the common default so Minecraft and the fallback always agree.
   map.set(SMART_SLEEP_ENV_KEY, String(seconds));

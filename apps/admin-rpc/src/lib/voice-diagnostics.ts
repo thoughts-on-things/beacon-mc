@@ -8,6 +8,8 @@
 // — versus the one it cannot (the external firewall / cloud SG / home router),
 // which is surfaced honestly as a manual step rather than a fake green check.
 
+import type { LoaderKind } from "@beacon/shared/server-loader";
+
 export type VoiceCheckStatus = "pass" | "warn" | "fail" | "unknown";
 
 export type VoiceCheck = {
@@ -51,7 +53,7 @@ export type VoiceDiagnosticsInput = {
   // loadout's desired set (the two diverge while an apply is staged).
   pluginApplied: boolean;
   pluginDesired: boolean;
-  loaderKind: "plugin" | "mod" | "vanilla";
+  loaderKind: LoaderKind;
   // The port SVC binds inside the container (always SIMPLE_VOICE_CHAT_PORT).
   internalPort: number;
   // The host-side port from the container's `<n>/udp` binding, or null when the

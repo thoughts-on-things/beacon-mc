@@ -1,6 +1,8 @@
 import { envArrayToMap } from "@beacon/shared/managed-env-service";
 import {
+  loaderSupports,
   resolveActiveLoader,
+  type LoaderCapability,
   type ServerLoader,
 } from "@beacon/shared/server-loader";
 import { createDockerClient } from "./docker.js";
@@ -35,14 +37,25 @@ export async function getLiveContainerEnv(
   // Injectable for tests; production always uses the real socket inspect.
   inspect: () => Promise<Record<string, string>> = inspectContainerEnv,
 ): Promise<Record<string, string>> {
+  return (await readLiveEnv(inspect)) ?? {};
+}
+
+// The last env a successful inspect returned. Outlives the TTL cache (and its
+// invalidation) on purpose: see `getLiveLoader`.
+let lastKnown: Record<string, string> | null = null;
+
+async function readLiveEnv(
+  inspect: () => Promise<Record<string, string>>,
+): Promise<Record<string, string> | null> {
   const now = Date.now();
   if (cache && now - cache.at < CACHE_TTL_MS) return cache.env;
   try {
     const env = await inspect();
     cache = { env, at: now };
+    lastKnown = env;
     return env;
   } catch {
-    return {};
+    return null;
   }
 }
 
@@ -57,6 +70,19 @@ export function invalidateLiveContainerEnvCache(): void {
 // The loader the live container runs. RCON talks to the running
 // container, so a pending managed `TYPE` override is intentionally
 // ignored: telemetry must branch on what is actually up.
-export async function getLiveLoader(): Promise<ServerLoader> {
-  return resolveActiveLoader(await getLiveContainerEnv());
+//
+// A failed inspect falls back to the last env Beacon saw rather than to the
+// default loader: a Docker hiccup on a Pumpkin server must not route calls to
+// RCON and report an RCON failure that points at the wrong thing.
+export async function getLiveLoader(
+  inspect: () => Promise<Record<string, string>> = inspectContainerEnv,
+): Promise<ServerLoader> {
+  return resolveActiveLoader((await readLiveEnv(inspect)) ?? lastKnown ?? {});
+}
+
+// Whether the live server can do `capability`. Background cadences ask on
+// every tick rather than once at start, so a loader switch under a long-lived
+// admin-rpc turns them on or off without a restart.
+export async function liveLoaderSupports(capability: LoaderCapability): Promise<boolean> {
+  return loaderSupports(await getLiveLoader(), capability);
 }
