@@ -4,9 +4,8 @@ import { join } from "node:path";
 import { desc } from "drizzle-orm";
 import { mcPlayerConnection } from "@beacon/shared/db";
 import { getManagedEnv } from "@beacon/shared/managed-env-service";
-import { RCON_SAFE_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 
-import { rconExecOrUnavailable } from "../lib/rcon.js";
+import { converged, gameServer } from "../lib/server/index.js";
 import { getReleaseStatus } from "../lib/releases.js";
 import { loaderUsesPaperGlobalConfig } from "../lib/paper-hardening.js";
 import {
@@ -16,41 +15,6 @@ import {
 } from "../lib/security-config.js";
 import { getExecutor } from "../lib/operations-executor-singleton.js";
 import { defineVerb } from "./registry.js";
-
-// Tests inject a stub; in prod this always points at the real RCON connection.
-type RconExec = (command: string) => Promise<string>;
-let rconExec: RconExec = rconExecOrUnavailable;
-export function _setRconExecForTests(impl: RconExec): void {
-  rconExec = impl;
-}
-export function _resetRconExecForTests(): void {
-  rconExec = rconExecOrUnavailable;
-}
-
-// Re-assert the injection boundary even though the RPC schema already enforces
-// these (defense in depth, same as allowlist.ts): a name/IP is interpolated
-// into an RCON command, so it must never carry whitespace or separators.
-const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
-
-function assertMcUsername(name: string): void {
-  if (!RCON_SAFE_PLAYER_NAME_RE.test(name)) {
-    throw new Error(`invalid minecraft username: ${JSON.stringify(name)}`);
-  }
-}
-
-function assertIp(ip: string): void {
-  const ok =
-    IPV4.test(ip) ||
-    (ip.includes(":") && /^[0-9A-Fa-f:]+$/.test(ip) && ip.length <= 45);
-  if (!ok) throw new Error(`invalid IP address: ${JSON.stringify(ip)}`);
-}
-
-// A ban reason becomes the remainder of a single-line Minecraft command, so
-// collapse control characters (newlines, tabs) to keep it one line. (Minecraft
-// commands have no shell-style separator, so this is hygiene, not injection.)
-function sanitizeReason(reason: string | undefined): string {
-  return (reason ?? "").replace(/[\x00-\x1f]+/g, " ").trim();
-}
 
 function envFlag(value: string | undefined, fallback: boolean): boolean {
   if (value == null || value.trim() === "") return fallback;
@@ -122,7 +86,7 @@ export const posture = defineVerb("security.posture", async (_args, ctx) => {
       title: stealth ? "Stealth mode on" : "Discoverable",
       status: stealth ? "pass" : "info",
       detail: stealth
-        ? "The server doesn't answer status pings, so scanners and server-list crawlers can't fingerprint it. Beacon still tracks online status and player counts over RCON, so your dashboard and Atlas listing stay accurate."
+        ? "The server doesn't answer status pings, so scanners and server-list crawlers can't fingerprint it. Beacon still tracks online status and player counts through its own connection to the server, so your dashboard and Atlas listing stay accurate."
         : "The server replies to status pings, so it appears in server lists and to internet scanners. Friends can still join either way.",
       hint: stealth ? null : "Turn on Stealth mode to drop off scanner radar.",
     },
@@ -258,30 +222,26 @@ async function readBanField(
   }
 }
 
+// Ban / pardon go straight to the server, which owns the ban lists. "Already
+// banned" still counts as banned; a pardon reports whether it lifted a ban.
 export const ban = defineVerb("security.ban", async ({ mcUsername, reason }) => {
-  assertMcUsername(mcUsername);
-  const r = sanitizeReason(reason);
-  const reply = await rconExec(`ban ${mcUsername}${r ? ` ${r}` : ""}`);
-  return { banned: /banned/i.test(reply), rconReply: reply };
+  const outcome = await gameServer().control.bans.ban(mcUsername, reason);
+  return { banned: converged(outcome), message: outcome.message };
 });
 
 export const pardon = defineVerb("security.pardon", async ({ mcUsername }) => {
-  assertMcUsername(mcUsername);
-  const reply = await rconExec(`pardon ${mcUsername}`);
-  return { pardoned: /unbanned|pardoned/i.test(reply), rconReply: reply };
+  const outcome = await gameServer().control.bans.pardon(mcUsername);
+  return { pardoned: outcome.status === "changed", message: outcome.message };
 });
 
 export const banIp = defineVerb("security.banIp", async ({ ip, reason }) => {
-  assertIp(ip);
-  const r = sanitizeReason(reason);
-  const reply = await rconExec(`ban-ip ${ip}${r ? ` ${r}` : ""}`);
-  return { banned: /banned/i.test(reply), rconReply: reply };
+  const outcome = await gameServer().control.bans.banIp(ip, reason);
+  return { banned: converged(outcome), message: outcome.message };
 });
 
 export const pardonIp = defineVerb("security.pardonIp", async ({ ip }) => {
-  assertIp(ip);
-  const reply = await rconExec(`pardon-ip ${ip}`);
-  return { pardoned: /unbanned|pardoned/i.test(reply), rconReply: reply };
+  const outcome = await gameServer().control.bans.pardonIp(ip);
+  return { pardoned: outcome.status === "changed", message: outcome.message };
 });
 
 export const setNetworkHardening = defineVerb(

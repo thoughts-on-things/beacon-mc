@@ -47,7 +47,7 @@ const COPY: Record<
   restart: {
     title: "Restart Minecraft",
     description:
-      "Players online will be disconnected. The server typically returns in 30–90 seconds; the operation page will stream live progress from stop → healthcheck → RCON ping.",
+      "Players online will be disconnected. The server typically returns in 30–90 seconds; the operation page will stream live progress from stop → healthcheck → server ping.",
     confirmLabel: "Confirm restart",
     submitVariant: "destructive",
     icon: <RotateCw />,
@@ -63,7 +63,7 @@ const COPY: Record<
   start: {
     title: "Start Minecraft",
     description:
-      "Boots the container from a stopped state. The operation page streams every phase; completion waits for RCON to confirm the server is accepting commands.",
+      "Boots the container from a stopped state. The operation page streams every phase; completion waits for the server to confirm it is accepting commands.",
     confirmLabel: "Start server",
     submitVariant: "primary",
     icon: <Power />,
@@ -83,7 +83,7 @@ export function LifecycleActionButton({
   const [customDelaySeconds, setCustomDelaySeconds] = React.useState<string>("120");
   const [warningMessage, setWarningMessage] = React.useState<string>("");
   const copy = COPY[action];
-  // Start has no warning surface: RCON is offline before it runs, so
+  // Start has no warning surface: the server is offline before it runs, so
   // there's nothing to broadcast to. Stop/Restart get the full delay UX.
   const supportsWarning = action !== "start";
   const formAction = async (formData: FormData) => {

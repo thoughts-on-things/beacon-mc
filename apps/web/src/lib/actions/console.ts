@@ -15,7 +15,7 @@ export type ConsoleCatalog = {
   version: string | null;
   loaderId: string;
   loaderKind: string;
-  rconAvailable: boolean;
+  consoleAvailable: boolean;
 };
 
 // Read-only autocomplete metadata for the console (live command vocabulary +
@@ -36,7 +36,7 @@ export async function fetchConsoleCatalog(): Promise<ConsoleCatalog | null> {
       version: res.version,
       loaderId: res.loaderId,
       loaderKind: res.loaderKind,
-      rconAvailable: res.rconAvailable,
+      consoleAvailable: res.consoleAvailable,
     };
   } catch {
     return null;

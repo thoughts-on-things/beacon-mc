@@ -7,13 +7,12 @@ import { tailConsoleLog } from "@beacon/shared/console-log-service";
 import { user } from "@beacon/shared/db";
 import { createDb, type DB } from "../db/client.js";
 import { runMigrations } from "../db/migrate.js";
-import { _resetRconLockForTests } from "../lib/rcon-lock.js";
+import { _setServerForTests, ServerUnavailableError } from "../lib/server/index.js";
+import { fakeServer } from "../test-support/fake-server.js";
 import type { VerbContext } from "./registry.js";
 import {
   _resetConsoleOutputCollectorForTests,
-  _resetConsoleRconExecForTests,
   _setConsoleOutputCollectorForTests,
-  _setConsoleRconExecForTests,
   execute,
 } from "./console.js";
 
@@ -44,17 +43,15 @@ function ctx(db: DB): VerbContext {
 }
 
 function reset(): void {
-  _resetConsoleRconExecForTests();
+  _setServerForTests(null);
   _resetConsoleOutputCollectorForTests();
-  _resetRconLockForTests();
 }
 
 test("uses the log-recovered output as the reply (the async-plugin case)", async () => {
   const { db, cleanup } = withDb();
-  _resetRconLockForTests();
   // LuckPerms: the RCON reply comes back empty, but the real output lands in the
   // log a beat later and the collector recovers it.
-  _setConsoleRconExecForTests(async () => "");
+  _setServerForTests(fakeServer(async () => ""));
   _setConsoleOutputCollectorForTests(
     async () => "Set luckperms.* to true for beepluis in context global.",
   );
@@ -85,9 +82,8 @@ test("uses the log-recovered output as the reply (the async-plugin case)", async
 
 test("falls back to the synchronous reply when the log yields nothing", async () => {
   const { db, cleanup } = withDb();
-  _resetRconLockForTests();
   // broadcast-rcon-to-ops off: collector returns null, reply carries the output.
-  _setConsoleRconExecForTests(async () => "There are 1 of a max of 20 players online: beepluis");
+  _setServerForTests(fakeServer(async () => "There are 1 of a max of 20 players online: beepluis"));
   _setConsoleOutputCollectorForTests(async () => null);
   try {
     const res = await execute.handler({ command: "list" }, ctx(db));
@@ -103,8 +99,7 @@ test("falls back to the synchronous reply when the log yields nothing", async ()
 
 test("shows (no output) when neither the log nor the reply has anything", async () => {
   const { db, cleanup } = withDb();
-  _resetRconLockForTests();
-  _setConsoleRconExecForTests(async () => "");
+  _setServerForTests(fakeServer(async () => ""));
   _setConsoleOutputCollectorForTests(async () => null);
   try {
     const res = await execute.handler({ command: "gamerule keepInventory true" }, ctx(db));
@@ -117,9 +112,8 @@ test("shows (no output) when neither the log nor the reply has anything", async 
 
 test("prefers recovered output even when the reply is non-empty (avoids leaked replies)", async () => {
   const { db, cleanup } = withDb();
-  _resetRconLockForTests();
   // The reply carries a stale/leaked line; the log is the source of truth.
-  _setConsoleRconExecForTests(async () => "stale leaked output from a prior command");
+  _setServerForTests(fakeServer(async () => "stale leaked output from a prior command"));
   _setConsoleOutputCollectorForTests(async () => "Running LuckPerms v5.5.53.");
   try {
     const res = await execute.handler({ command: "lp version" }, ctx(db));
@@ -132,11 +126,9 @@ test("prefers recovered output even when the reply is non-empty (avoids leaked r
 
 test("surfaces an unavailable server cleanly without recovering output", async () => {
   const { db, cleanup } = withDb();
-  _resetRconLockForTests();
-  const { RconUnavailableError } = await import("../lib/rcon.js");
-  _setConsoleRconExecForTests(async () => {
-    throw new RconUnavailableError("Minecraft server unreachable: ECONNREFUSED");
-  });
+  _setServerForTests(fakeServer(async () => {
+    throw new ServerUnavailableError("Minecraft server unreachable: ECONNREFUSED");
+  }));
   let collectorCalled = false;
   _setConsoleOutputCollectorForTests(async () => {
     collectorCalled = true;

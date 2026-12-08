@@ -4,6 +4,7 @@ import type { ChildProcess } from "node:child_process";
 import { test } from "node:test";
 
 import { startRenderScheduler } from "./render-scheduler.js";
+import { fakeServer } from "../test-support/fake-server.js";
 import type { RenderPassResult } from "./render-process.js";
 
 // The scheduler runs a real setTimeout loop; we drive it with a short
@@ -32,7 +33,7 @@ function baseOpts(over: Partial<Parameters<typeof startRenderScheduler>[0]>) {
     flushBeforeRender: false,
     lastModified: async () => 1_000,
     runPass: async () => ok,
-    exec: async () => "",
+    control: fakeServer(async () => "").control,
     updateBiomes: async () => {},
     ...over,
   };
@@ -155,17 +156,17 @@ test("passes never overlap even when a pass outlasts the interval", async () => 
   }
 });
 
-test("flushBeforeRender issues a gentle save-all and swallows RCON errors", async () => {
+test("flushBeforeRender issues a gentle save-all and swallows server errors", async () => {
   const execCalls: string[] = [];
   let passes = 0;
   const handle = startRenderScheduler(
     baseOpts({
       flushBeforeRender: true,
       lastModified: async () => 500, // constant: only the first tick renders
-      exec: async (cmd) => {
+      control: fakeServer(async (cmd) => {
         execCalls.push(cmd);
-        throw new Error("rcon down");
-      },
+        throw new Error("server down");
+      }).control,
       runPass: async () => {
         passes++;
         return ok;
@@ -177,7 +178,7 @@ test("flushBeforeRender issues a gentle save-all and swallows RCON errors", asyn
     // Gentle `save-all`, never the synchronous `save-all flush`.
     assert.ok(execCalls.length >= 1);
     assert.ok(execCalls.every((cmd) => cmd === "save-all"));
-    // The thrown RCON error did not abort the render.
+    // The thrown server error did not abort the render.
     assert.equal(passes, 1);
   } finally {
     await handle.stop();
@@ -192,12 +193,12 @@ test("flushBeforeRender flushes before the change gate, even on skipped ticks", 
       flushBeforeRender: true,
       // Constant mtime → renders once, then the gate skips. The flush must
       // still run each tick (it's what would surface live terrain on a real
-      // server), so exec keeps being called while passes stays at 1.
+      // server), so save keeps being called while passes stays at 1.
       lastModified: async () => 1_000,
-      exec: async (cmd) => {
+      control: fakeServer(async (cmd) => {
         execCalls.push(cmd);
         return "";
-      },
+      }).control,
       runPass: async () => {
         passes++;
         return ok;
@@ -251,12 +252,13 @@ test("stop() during the pre-render flush prevents a new render pass", async () =
       // Block inside the flush so stop() lands while no render child is in
       // flight — the window that used to let the resumed tick spawn a pass
       // after the supervisor had already moved on.
-      exec: async () => {
-        flushInFlight = true;
-        await new Promise<void>((resolve) => {
-          releaseFlush = resolve;
-        });
-        return "";
+      control: {
+        save: async () => {
+          flushInFlight = true;
+          await new Promise<void>((resolve) => {
+            releaseFlush = resolve;
+          });
+        },
       },
       runPass: async () => {
         passes++;

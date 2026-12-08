@@ -784,7 +784,7 @@ export function CpuPanel({
 }
 
 /* ── Spark CPU profiler (optional, loader-aware) ────────────────────────────
- * The "what's eating CPU" answer: run a short profile over RCON and link the
+ * The "what's eating CPU" answer: run a short profile on the server and link the
  * flame-graph report. How spark is sourced depends on the loader (see
  * `spark.get`): on a MOD loader it's a pinned Modrinth mod Beacon adds/removes
  * through the loadout; on the PLUGIN family (Paper/Purpur/Folia) it's bundled
@@ -1045,7 +1045,7 @@ function SparkResult({ result }: { result: SparkProfileResult }) {
       ? result.detail ||
         "spark isn't responding on the running server. Add it (mod loader) or install/enable the plugin (Paper/Purpur)."
       : result.status === "unavailable"
-        ? "The Minecraft server was unreachable over RCON."
+        ? "The Minecraft server was unreachable."
         : result.detail || "The profile didn't produce a report. Try the in-game command.";
   return (
     <p className="rounded-block border border-border-strong bg-muted/20 px-3 py-2 text-2xs text-text-muted">
@@ -1233,7 +1233,7 @@ export function MemoryPanel({
   );
 }
 
-/* ── World load (players + entities real over RCON; chunks need spark) ──── */
+/* ── World load (players + entities read from the server; chunks need spark) ──── */
 const DIM_META: Record<string, { label: string; color: string }> = {
   "minecraft:overworld": { label: "Overworld", color: C.accent },
   "minecraft:the_nether": { label: "Nether", color: C.nether },
@@ -1296,7 +1296,7 @@ export function LoadPanel({
           label="Entities"
           value={entitiesNow != null ? fmt.int(entitiesNow) : "—"}
           color={C.gold}
-          hint={entitiesNow == null ? "counting over RCON…" : "ticking, all dims"}
+          hint={entitiesNow == null ? "counting…" : "ticking, all dims"}
         />
       </div>
 

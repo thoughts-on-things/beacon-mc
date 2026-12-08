@@ -3,7 +3,7 @@
 // The security boundary lives here. The template is operator-authored (trusted:
 // operators already have unrestricted `console.execute`). Player input only
 // ever reaches the template through `bindParams` → the typed value parsers,
-// each of which rejects anything outside an RCON-safe charset. `substitute`
+// each of which rejects anything outside a command-safe charset. `substitute`
 // therefore can only ever splice already-validated tokens, so a player cannot
 // inject a second command, a selector, or an argument the operator didn't
 // declare.
@@ -86,7 +86,7 @@ export function buildCustomCommand(def: CustomCommand): GameCommand {
     parseArgs: (rawArgs) => bindParams(def.params, tokenizeArgs(rawArgs)),
     run: async (ctx, values) => {
       const command = substitute(def.template, values, ctx.player.mcUsername);
-      await ctx.exec(command);
+      await ctx.runCommand(command);
       const message = def.response
         ? substitute(def.response, values, ctx.player.mcUsername)
         : `Ran ${ctx.prefix}${def.name}.`;

@@ -65,6 +65,7 @@ import {
   getContainerHostProfile,
   setContainerHostProfile,
 } from "@beacon/shared/container-profile-service";
+import type { TextComponent } from "./server/index.js";
 
 // Two downgrade-guard tests below read the current Minecraft version from the
 // on-disk world/loadout layout, which resolves differently on Windows. admin-rpc
@@ -212,7 +213,14 @@ function makeRawInspect(
   };
 }
 
-const fakeRcon = {
+// The broadcast's plain text, whatever shape of text component it was sent as.
+function textOf(message: TextComponent): string {
+  if (typeof message === "string") return message;
+  if (Array.isArray(message)) return message.map(textOf).join("");
+  return (message as { text: string }).text;
+}
+
+const idleServer = {
   async ping() {},
   async broadcast() {},
 };
@@ -230,7 +238,7 @@ test("executor runs lifecycle.restart end-to-end and stamps succeeded", async ()
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
     const r = exec.enqueue("lifecycle.restart", { reason: "config edit" }, {
@@ -251,7 +259,7 @@ test("executor runs lifecycle.restart end-to-end and stamps succeeded", async ()
     // (default "minecraft").
     assert.deepEqual(restartCalls, ["minecraft"]);
 
-    // Log captures every phase transition + a "RCON ping ok" entry.
+    // Log captures every phase transition + a "server ping ok" entry.
     const log = listOperationLog(db, r.id);
     const phases = log
       .filter((e) => e.message.startsWith("→ "))
@@ -259,7 +267,7 @@ test("executor runs lifecycle.restart end-to-end and stamps succeeded", async ()
     assert.deepEqual(phases, [
       "→ stopping",
       "→ waiting-healthcheck",
-      "→ verifying-rcon",
+      "→ verifying-server",
     ]);
   } finally {
     cleanup();
@@ -280,7 +288,7 @@ test("executor rejects second restart while one is already running", async () =>
     };
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.restart": longHandler },
     });
     const first = exec.enqueue("lifecycle.restart", null, {
@@ -319,7 +327,7 @@ test("executor marks failed when handler throws and captures the message", async
     };
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.restart": boom },
     });
     const r = exec.enqueue("lifecycle.restart", null, {
@@ -369,7 +377,7 @@ test("lifecycleRestartHandler captures last 50 lines + exit code when container 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
     const r = exec.enqueue("lifecycle.restart", null, {
@@ -417,7 +425,7 @@ test("lifecycleRestartHandler treats unhealthy as failure and tails logs", async
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
     const r = exec.enqueue("lifecycle.restart", null, {
@@ -435,14 +443,14 @@ test("lifecycleRestartHandler treats unhealthy as failure and tails logs", async
   }
 });
 
-test("lifecycleRestartHandler fails when RCON ping rejects even if health is good", async () => {
+test("lifecycleRestartHandler fails when the server ping rejects even if health is good", async () => {
   const { db, cleanup } = withDb();
   try {
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: {
+      server: {
         async ping() {
-          throw new Error("RCON connect ECONNREFUSED");
+          throw new Error("connect ECONNREFUSED");
         },
         async broadcast() {},
       },
@@ -458,7 +466,7 @@ test("lifecycleRestartHandler fails when RCON ping rejects even if health is goo
     const op = getOperation(db, r.id);
     assert.equal(op?.status, "failed");
     assert.match(op?.errorMessage ?? "", /ECONNREFUSED/);
-    assert.equal(op?.phase, "verifying-rcon");
+    assert.equal(op?.phase, "verifying-server");
   } finally {
     cleanup();
   }
@@ -478,7 +486,7 @@ test("recoverInterrupted fails orphaned running rows on boot before any new work
 
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
     const n = exec.recoverInterrupted();
@@ -506,15 +514,15 @@ test("runWarningPhase broadcasts a countdown and sleeps until the deadline", asy
   try {
     const broadcasts: string[] = [];
     const sleeps: number[] = [];
-    const rcon = {
+    const server = {
       async ping() {},
-      async broadcast(message: string) {
-        broadcasts.push(message);
+      async broadcast(message: TextComponent) {
+        broadcasts.push(textOf(message));
       },
     };
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon,
+      server,
       sleep: async (ms) => {
         sleeps.push(ms);
       },
@@ -559,15 +567,15 @@ test("runWarningPhase is skipped entirely when delaySeconds is missing or 0", as
   const { db, cleanup } = withDb();
   try {
     const broadcasts: string[] = [];
-    const rcon = {
+    const server = {
       async ping() {},
-      async broadcast(message: string) {
-        broadcasts.push(message);
+      async broadcast(message: TextComponent) {
+        broadcasts.push(textOf(message));
       },
     };
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon,
+      server,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
     const r = exec.enqueue(
@@ -593,16 +601,16 @@ test("runWarningPhase tolerates broadcast failures without aborting the op", asy
   const { db, cleanup } = withDb();
   try {
     let broadcastAttempts = 0;
-    const rcon = {
+    const server = {
       async ping() {},
       async broadcast() {
         broadcastAttempts += 1;
-        throw new Error("RCON unavailable");
+        throw new Error("server unavailable");
       },
     };
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon,
+      server,
       sleep: async () => {},
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
@@ -615,7 +623,7 @@ test("runWarningPhase tolerates broadcast failures without aborting the op", asy
     await exec.waitForIdle();
 
     const op = getOperation(db, r.id);
-    // Operation succeeded despite RCON broadcast failures: warnings are
+    // Operation succeeded despite broadcast failures: warnings are
     // best-effort, the restart itself still ran.
     assert.equal(op?.status, "succeeded");
     assert.ok(broadcastAttempts > 0);
@@ -642,7 +650,7 @@ test("executor cancel aborts a warning-phase operation before docker restart", a
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       sleep: async () => {
         sleepEntered();
         return new Promise<void>(() => {});
@@ -697,7 +705,7 @@ test("lifecycleStopHandler stops a running container and records exit code", asy
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.stop": lifecycleStopHandler },
     });
     const r = exec.enqueue("lifecycle.stop", { reason: "maintenance" }, {
@@ -752,7 +760,7 @@ test("lifecycleStopHandler is idempotent when the container is already stopped",
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.stop": lifecycleStopHandler },
     });
     const r = exec.enqueue("lifecycle.stop", null, {
@@ -797,7 +805,7 @@ test("lifecycleStopHandler fails when the container is still running after grace
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.stop": lifecycleStopHandler },
     });
     const r = exec.enqueue("lifecycle.stop", null, {
@@ -818,7 +826,7 @@ test("lifecycleStopHandler fails when the container is still running after grace
   }
 });
 
-test("lifecycleStartHandler boots a stopped container and verifies RCON", async () => {
+test("lifecycleStartHandler boots a stopped container and verifies the server answers", async () => {
   const { db, cleanup } = withDb();
   try {
     const startCalls: string[] = [];
@@ -829,7 +837,7 @@ test("lifecycleStartHandler boots a stopped container and verifies RCON", async 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.start": lifecycleStartHandler },
     });
     const r = exec.enqueue("lifecycle.start", null, {
@@ -850,7 +858,7 @@ test("lifecycleStartHandler boots a stopped container and verifies RCON", async 
     assert.deepEqual(phases, [
       "→ starting",
       "→ waiting-healthcheck",
-      "→ verifying-rcon",
+      "→ verifying-server",
     ]);
   } finally {
     cleanup();
@@ -881,7 +889,7 @@ test("lifecycleStartHandler fails when container exits during boot", async () =>
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.start": lifecycleStartHandler },
     });
     const r = exec.enqueue("lifecycle.start", null, {
@@ -927,7 +935,7 @@ test("lifecycleRecreateHandler stops, renames, creates, starts, and persists man
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1004,7 +1012,7 @@ test("lifecycleRecreateHandler runs managed-env hook after persisting LEVEL", as
     } = {};
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
       onManagedEnvApplied: async (ctx, event) => {
         hookSeen.value = {
@@ -1064,7 +1072,7 @@ test("lifecycleRecreateHandler swaps the JRE image for a modded loader and pulls
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     // Switching to NeoForge (same version) needs Java 21, not java25.
@@ -1111,7 +1119,7 @@ test("lifecycleRecreateHandler applies a Java override, persists it, but strips 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1159,7 +1167,7 @@ test("lifecycleRecreateHandler rejects a malformed Java override", async () => {
   try {
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1184,7 +1192,7 @@ test("lifecycleRecreateHandler rejects protected env keys", async () => {
   try {
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1235,7 +1243,7 @@ test("lifecycleRecreateHandler blocks known Minecraft version downgrades before 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1292,7 +1300,7 @@ test("lifecycleRecreateHandler allows a downgrade when LEVEL targets a fresh wor
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1357,7 +1365,7 @@ test("lifecycleRecreateHandler still blocks downgrades when target LEVEL exists 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1411,7 +1419,7 @@ test("lifecycleRecreateHandler rolls back when create fails: old container is pr
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1479,7 +1487,7 @@ test("lifecycleRecreateHandler rolls back when the new container boots unhealthy
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1510,7 +1518,7 @@ test("lifecycleRecreateHandler rolls back when the new container boots unhealthy
   }
 });
 
-test("lifecycleRecreateHandler allows an explicit downgrade bypass and rolls back when RCON never comes up", async () => {
+test("lifecycleRecreateHandler allows an explicit downgrade bypass and rolls back when the server never answers", async () => {
   const { db, cleanup } = withDb();
   try {
     const calls: string[] = [];
@@ -1559,10 +1567,10 @@ test("lifecycleRecreateHandler allows an explicit downgrade bypass and rolls bac
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: {
-        ...fakeRcon,
+      server: {
+        ...idleServer,
         async ping() {
-          throw new Error("RCON unavailable");
+          throw new Error("server unavailable");
         },
       },
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
@@ -1580,7 +1588,7 @@ test("lifecycleRecreateHandler allows an explicit downgrade bypass and rolls bac
 
     const op = getOperation(db, r.id);
     assert.equal(op?.status, "failed");
-    assert.match(op?.errorMessage ?? "", /RCON/);
+    assert.match(op?.errorMessage ?? "", /never answered/);
     assert.match(op?.errorMessage ?? "", /rolled back/);
 
     assert.ok(calls.includes("remove:minecraft"));
@@ -1662,7 +1670,7 @@ test("lifecycleRecreateHandler self-heals a too-old JRE: bumps the image and boo
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1726,7 +1734,7 @@ test("lifecycleRecreateHandler moves a 26.x switch onto java25 before stopping t
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1811,7 +1819,7 @@ test("lifecycleRecreateHandler self-heals once, then rolls back when the bumped 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1896,7 +1904,7 @@ test("lifecycleRecreateHandler does NOT self-heal when an explicit Java override
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -1966,7 +1974,7 @@ test("lifecycleRecreateHandler writes a server-config edit through to the active
     });
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2032,7 +2040,7 @@ test("lifecycleRecreateHandler reconcileToAppliedEnv re-applies the cache, re-st
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2127,7 +2135,7 @@ test("lifecycleRecreateHandler reconcileToAppliedEnv re-stamps a lost label even
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2164,7 +2172,7 @@ test("lifecycleRecreateHandler invalidates the live-container-env cache so a fre
 
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2252,7 +2260,7 @@ test("lifecycleRecreateHandler skips the recreate when the desired env already m
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2322,7 +2330,7 @@ test("lifecycleRecreateHandler recreates when only the Minecraft memory cap is s
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2366,7 +2374,7 @@ test("lifecycleRecreateHandler activateLoadoutId derives from the target and mov
     );
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2425,7 +2433,7 @@ test("lifecycleRecreateHandler does NOT move the pointer when an activate boots 
           return unhealthy;
         },
       }),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2459,7 +2467,7 @@ test("lifecycleRecreateHandler does NOT write the edit through when the recreate
           throw new Error("disk full");
         },
       }),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2489,7 +2497,7 @@ test("lifecycleRecreateHandler bypassLoadout applies the env authoritatively wit
     );
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2542,7 +2550,7 @@ test("lifecycleRecreateHandler clearing a setting removes the env var from the n
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2612,7 +2620,7 @@ test("lifecycleRecreateHandler loadout switch removes keys the new loadout doesn
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2672,7 +2680,7 @@ test("lifecycleRecreateHandler drops stale world-generation env on a world switc
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2725,7 +2733,7 @@ test("lifecycleRecreateHandler captures the container host profile on every recr
           ]);
         },
       }),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2799,7 +2807,7 @@ test("lifecycleRecreateHandler materializes a missing container from the profile
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2840,7 +2848,7 @@ test("lifecycleRecreateHandler fails clearly when the container is missing and n
           throw notFoundError();
         },
       }),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2869,7 +2877,7 @@ test("lifecycleRecreateHandler snapshots the applied loadout for player surfaces
     );
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -2942,7 +2950,7 @@ test("lifecycleRecreateHandler resets abandoned server.properties keys to vanill
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     // Clear VIEW_DISTANCE: its env key leaves the declared set, so the file
@@ -3001,7 +3009,7 @@ test("lifecycleRecreateHandler self-heals missing TYPE/VERSION pins from live st
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -3041,7 +3049,7 @@ test("lifecycleRecreateHandler downgrade guard reads the active loadout's VERSIO
     );
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -3163,7 +3171,7 @@ test("lifecycleRecreateHandler blocks a cross-format loader switch onto an exist
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -3220,7 +3228,7 @@ test("lifecycleRecreateHandler allows a cross-format loader switch with the bypa
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -3277,7 +3285,7 @@ test("lifecycleRecreateHandler allows a same-family loader switch on an existing
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     // Paper → Purpur stays inside the Bukkit family: the world is reused.
@@ -3333,7 +3341,7 @@ test("lifecycleRecreateHandler allows the supported vanilla→Bukkit conversion 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     // Fabric → Paper: a supported conversion, allowed WITHOUT the bypass flag
@@ -3540,7 +3548,7 @@ test("executor reports `alreadyRunning` includes the running op so UI can naviga
     };
     const exec = new OperationsExecutor(db, {
       docker: makeFakeDocker(),
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.restart": slow },
     });
     const first = exec.enqueue("lifecycle.restart", null, {
@@ -3686,7 +3694,7 @@ test("lifecycleRecreateHandler allows a downgrade onto a world recorded at the r
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -3730,7 +3738,7 @@ test("lifecycleRecreateHandler records the booted world's version after a health
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -3878,7 +3886,7 @@ test("lifecycleRecreateHandler refuses an un-bypassable downgrade even WITH the 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(
@@ -3940,7 +3948,7 @@ test("lifecycleRecreateHandler boots a version change when the world on disk is 
     });
     const exec = new OperationsExecutor(db, {
       docker,
-      rcon: fakeRcon,
+      server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
     const r = exec.enqueue(

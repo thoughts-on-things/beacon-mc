@@ -63,7 +63,7 @@ import {
 } from "@beacon/shared/snapshot-manifest";
 import { getOperation } from "@beacon/shared/operations-service";
 import { formatBytes } from "@beacon/shared/util";
-import { rconExecOrUnavailable } from "./rcon.js";
+import { gameServer, type ServerControl } from "./server/index.js";
 import { readWorldVersionForLevel } from "./level-dat.js";
 import type { OperationContext, OperationHandler } from "./operations-executor.js";
 
@@ -136,8 +136,9 @@ export type BackupHandlerOptions = {
   worldCapturer?: WorldCapturer;
   // Injected for tests so the tar capturer can run without a real `tar`.
   archiver?: BackupArchiver;
-  // Injected for tests. Defaults to the real RCON client.
-  rconCommand?: (command: string) => Promise<string>;
+  // The server's save + broadcast controls. Injected for tests; defaults to
+  // the live server connection.
+  control?: Pick<ServerControl, "broadcast" | "save" | "setAutosave">;
   // Returns the configured backup remotes. Injected so the handler
   // reads sqlite-backed config without holding a db handle itself.
   // Omitted ⇒ no remotes, so the upload phase is skipped entirely.
@@ -496,7 +497,7 @@ export function makeBackupCreateHandler(
 ): OperationHandler {
   const archiver = opts.archiver ?? defaultBackupArchiver;
   const worldCapturer = opts.worldCapturer ?? makeTarCapturer(archiver);
-  const rconCommand = opts.rconCommand ?? rconExecOrUnavailable;
+  const control = opts.control ?? gameServer().control;
   const listRemotes = opts.listRemotes ?? (() => []);
   const uploadRemote = opts.uploadRemote;
   const getExcludes = opts.getExcludes ?? (() => []);
@@ -515,16 +516,15 @@ export function makeBackupCreateHandler(
   const captureServerConfig = opts.captureServerConfig;
   const now = opts.now ?? (() => new Date());
 
-  // Posts a message to every player via `tellraw`. Best-effort: a
-  // failure (RCON down, server offline) is swallowed: an announcement
-  // must never fail a snapshot.
+  // Posts a message to every player. Best-effort: a failure (server
+  // offline or unreachable) is swallowed: an announcement must never fail a
+  // snapshot.
   const announce = async (message: string): Promise<void> => {
     if (!message) return;
     try {
-      const payload = JSON.stringify({ text: message, color: "aqua" });
-      await rconCommand(`tellraw @a ${payload}`);
+      await control.broadcast({ text: message, color: "aqua" });
     } catch {
-      // Server offline / RCON unreachable: nothing to announce to.
+      // Server offline / unreachable: nothing to announce to.
     }
   };
 
@@ -594,14 +594,14 @@ export function makeBackupCreateHandler(
         }
       }
 
-      // Pause autosave + flush. If RCON is unreachable the server is
+      // Pause autosave + flush. If the server is unreachable it is
       // offline: nothing is writing the world, so archiving directly
       // is safe and we just skip the save dance.
       let pausedAutosave = false;
       ctx.phase("flushing", 0.2);
       try {
-        await rconCommand("save-off");
-        await rconCommand("save-all flush");
+        await control.setAutosave(false);
+        await control.save({ flush: true });
         pausedAutosave = true;
         ctx.log("info", "autosave paused and world flushed to disk");
       } catch (err) {
@@ -650,7 +650,7 @@ export function makeBackupCreateHandler(
       ctx.phase("finalizing", 0.85);
       if (pausedAutosave) {
         try {
-          await rconCommand("save-on");
+          await control.setAutosave(true);
           ctx.log("info", "autosave re-enabled");
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);

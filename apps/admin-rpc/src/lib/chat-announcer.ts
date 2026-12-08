@@ -1,5 +1,5 @@
 // Periodic in-game Beacon nudge. Runs inside admin-rpc because it is the
-// service that owns RCON; web never gets server-command capability.
+// service that talks to the game server; web never gets that capability.
 
 import {
   DEFAULT_CHAT_ANNOUNCER_CONFIG,
@@ -8,12 +8,16 @@ import {
   type ChatAnnouncerDb,
 } from "@beacon/shared/chat-announcer-service";
 import { getGameCommandConfig } from "@beacon/shared/game-command-service";
+import {
+  gameServer,
+  type ServerConnection,
+  type TextComponentObject,
+} from "./server/index.js";
+import { readTps } from "./server/tick-metrics.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
 
 const TICK_MS = 60 * 1000;
 const BOOT_TICK_MS = 60 * 1000;
-
-type RconExec = (command: string) => Promise<string>;
 
 export type ChatAnnouncer = {
   runOnce: () => Promise<ChatAnnouncementResult>;
@@ -30,7 +34,8 @@ export type ChatAnnouncementResult =
         | "missing-url"
         | "invalid-url"
         | "offline"
-        | "rcon-unavailable";
+        | "busy"
+        | "server-unavailable";
     };
 
 export type StartChatAnnouncerOptions = {
@@ -38,7 +43,8 @@ export type StartChatAnnouncerOptions = {
   publicUrl?: string | null;
   tickMs?: number;
   initialDelayMs?: number;
-  exec?: RconExec;
+  /** Defaults to the live server connection. */
+  server?: ServerConnection;
   fetchVersion?: () => Promise<string | null>;
   getConfig?: () => ChatAnnouncerConfig;
   now?: () => number;
@@ -57,7 +63,6 @@ export function startChatAnnouncer(
   const initialDelayMs = opts.initialDelayMs ?? BOOT_TICK_MS;
   const now = opts.now ?? (() => Date.now());
   const onError = opts.onError ?? defaultOnError;
-  const exec = opts.exec ?? defaultRconExec;
   const fetchVersion = opts.fetchVersion ?? fetchMinecraftVersion;
   const getConfig = opts.getConfig ?? (() =>
     opts.db ? getChatAnnouncerConfig(opts.db) : DEFAULT_CHAT_ANNOUNCER_CONFIG);
@@ -68,14 +73,14 @@ export function startChatAnnouncer(
 
   const runOnce = async (): Promise<ChatAnnouncementResult> => {
     if (running) {
-      return { sent: false as const, reason: "rcon-unavailable" as const };
+      return { sent: false as const, reason: "busy" as const };
     }
     running = true;
     try {
       const config = getConfig();
       const result = await runChatAnnouncementTick({
         publicUrl: opts.publicUrl ?? process.env.PUBLIC_APP_URL ?? null,
-        exec,
+        server: opts.server ?? gameServer(),
         fetchVersion,
         config,
         commandHint: resolveCommandHint(config),
@@ -120,7 +125,7 @@ export function startChatAnnouncer(
 
 export async function runChatAnnouncementTick(opts: {
   publicUrl: string | null;
-  exec: RconExec;
+  server: ServerConnection;
   fetchVersion?: () => Promise<string | null>;
   config?: ChatAnnouncerConfig;
   // Already-resolved help invocation (e.g. "!help") to append as a command
@@ -141,19 +146,21 @@ export async function runChatAnnouncementTick(opts: {
   const urlResult = normalizePublicUrl(opts.publicUrl);
   if (urlResult.status !== "ok") return { sent: false, reason: urlResult.status };
 
+  const { control, console } = opts.server;
   let counts: PlayerCounts;
   try {
-    counts = parsePlayerCounts(await opts.exec("list"));
+    const players = await control.players();
+    counts = { online: players.online ?? 0, max: players.max };
   } catch {
-    return { sent: false, reason: "rcon-unavailable" };
+    return { sent: false, reason: "server-unavailable" };
   }
   if (counts.online <= 0) return { sent: false, reason: "offline" };
 
   const [version, tps] = await Promise.all([
-    safeVersion(opts.fetchVersion),
-    safeTps(opts.exec),
+    safely(opts.fetchVersion),
+    safely(async () => (await readTps(console.run))?.m1 ?? null),
   ]);
-  const payload = buildAnnouncementTellraw({
+  const announcement = buildAnnouncement({
     publicUrl: urlResult.url,
     message: config.message,
     counts,
@@ -161,18 +168,18 @@ export async function runChatAnnouncementTick(opts: {
     tps1m: tps,
     commandHint: opts.commandHint ?? null,
   });
-  await opts.exec(`tellraw @a ${payload}`);
+  await control.broadcast(announcement);
   return { sent: true, online: counts.online, max: counts.max };
 }
 
-export function buildAnnouncementTellraw(args: {
+export function buildAnnouncement(args: {
   publicUrl: string;
   message?: string;
   counts: PlayerCounts;
   version: string | null;
   tps1m: number | null;
   commandHint?: string | null;
-}): string {
+}): TextComponentObject[] {
   const message = renderAnnouncementMessage({
     template: args.message ?? DEFAULT_CHAT_ANNOUNCER_CONFIG.message,
     publicUrl: args.publicUrl,
@@ -181,7 +188,7 @@ export function buildAnnouncementTellraw(args: {
     tps1m: args.tps1m,
   });
 
-  const parts: object[] = [
+  const parts: TextComponentObject[] = [
     { text: "[Beacon] ", color: "green", bold: true },
     ...linkifyUrl(message, args.publicUrl),
   ];
@@ -192,14 +199,7 @@ export function buildAnnouncementTellraw(args: {
       { text: " for commands", color: "gray" },
     );
   }
-  return JSON.stringify(parts);
-}
-
-export function parsePlayerCounts(reply: string): PlayerCounts {
-  const clean = stripFormatting(reply);
-  const match = clean.match(/There are\s+(\d+)\s+of a max of\s+(\d+)/i);
-  if (!match) return { online: 0, max: null };
-  return { online: Number(match[1]), max: Number(match[2]) };
+  return parts;
 }
 
 export function renderAnnouncementMessage(args: {
@@ -222,9 +222,9 @@ export function renderAnnouncementMessage(args: {
   );
 }
 
-function linkifyUrl(message: string, publicUrl: string) {
+function linkifyUrl(message: string, publicUrl: string): TextComponentObject[] {
   const chunks = message.split(publicUrl);
-  const components: object[] = [];
+  const components: TextComponentObject[] = [];
   chunks.forEach((chunk, index) => {
     if (chunk) components.push({ text: chunk, color: "white" });
     if (index < chunks.length - 1) {
@@ -259,20 +259,14 @@ function normalizePublicUrl(
   }
 }
 
-async function safeTps(exec: RconExec): Promise<number | null> {
+// Optional announcement stats: a failed read leaves the stat as "unknown"
+// rather than skipping the announcement.
+async function safely<T>(
+  read: (() => Promise<T | null>) | undefined,
+): Promise<T | null> {
+  if (!read) return null;
   try {
-    return parseTpsReply(await exec("tps"))?.m1 ?? null;
-  } catch {
-    return null;
-  }
-}
-
-async function safeVersion(
-  fetchVersion: (() => Promise<string | null>) | undefined,
-): Promise<string | null> {
-  if (!fetchVersion) return null;
-  try {
-    return await fetchVersion();
+    return await read();
   } catch {
     return null;
   }
@@ -282,29 +276,6 @@ async function fetchMinecraftVersion(): Promise<string | null> {
   const { queryMinecraftStatus } = await import("./minecraft-status.js");
   const status = await queryMinecraftStatus();
   return status.status === "online" ? status.version.name : null;
-}
-
-function stripFormatting(raw: string): string {
-  return raw.replace(/§./g, "");
-}
-
-function parseTpsReply(raw: string): { m1: number; m5: number; m15: number } | null {
-  const clean = stripFormatting(raw);
-  const colon = clean.lastIndexOf(":");
-  const tail = colon === -1 ? clean : clean.slice(colon + 1);
-  const nums = (tail.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-  if (nums.length === 4) {
-    return { m1: nums[1]!, m5: nums[2]!, m15: nums[3]! };
-  }
-  if (nums.length === 3) {
-    return { m1: nums[0]!, m5: nums[1]!, m15: nums[2]! };
-  }
-  return null;
-}
-
-async function defaultRconExec(command: string): Promise<string> {
-  const { rconExecOrUnavailable } = await import("./rcon.js");
-  return rconExecOrUnavailable(command);
 }
 
 function defaultOnError(err: unknown): void {

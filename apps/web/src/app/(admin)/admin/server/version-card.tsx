@@ -41,7 +41,7 @@ export interface VersionCardModel {
   // Whether the admin-rpc inspect succeeded. False means we can't trust
   // `containerVersion` and shouldn't offer the bump action.
   containerAvailable: boolean;
-  // Live-running server's reported version from RCON/status, or null
+  // Live-running server's reported version from the server status ping, or null
   // when the server is offline.
   reportedVersion: string | null;
   // Whether any lifecycle operation is already in flight: recreate
@@ -321,7 +321,7 @@ export function VersionCard({ model }: { model: VersionCardModel }) {
                 <span className="text-text-faint">Offline</span>
               )
             }
-            hint="Reported by RCON status"
+            hint="Reported by the server"
           />
           <FieldTile
             label="Container"

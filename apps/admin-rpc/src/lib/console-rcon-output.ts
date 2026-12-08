@@ -12,8 +12,8 @@
 // RCON command's output is echoed to the server log tagged `[Rcon]`, in order,
 // whenever it is produced — sync or async. So after sending a command we read
 // the slice of `latest.log` written since, pull the `[Rcon]` lines out of it,
-// and use those as the output. The caller holds the RCON lock across the whole
-// send-then-read window (see rcon-lock.ts) so no other RCON command's `[Rcon]`
+// and use those as the output. The caller holds the console exclusively across the whole
+// send-then-read window (see server/console.ts) so no other RCON command's `[Rcon]`
 // output can land in the slice.
 
 import { promises as fs } from "node:fs";

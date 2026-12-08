@@ -1,12 +1,12 @@
-// Background performance sampler. Once a tick (~5s) it reads tick health over
-// RCON, container resources over the Docker socket, and player/ping over a
+// Background performance sampler. Once a tick (~5s) it reads tick health from
+// the server console, container resources over the Docker socket, and player/ping over a
 // server-list ping, derives network throughput from the delta against the
 // previous read, and persists one raw point (plus a refreshed 5-minute
 // rollup) so /admin/server/performance has real history that survives a
 // restart. Always running, like the backup/summary schedulers: history only
 // accrues if we sample even when nobody is watching.
 //
-// Every source is wrapped independently: a sample taken while RCON is down
+// Every source is wrapped independently: a sample taken while the server is down
 // still records Docker stats, and one taken while Docker is unreachable still
 // records tick health. The tick never throws — a bad read becomes nulls.
 
@@ -17,9 +17,9 @@ import {
   METRIC_SAMPLE_INTERVAL_MS,
 } from "@beacon/shared/server-metrics";
 import type { ContainerResources } from "@beacon/shared/server-performance";
-import { rconExecOrUnavailable } from "./rcon.js";
-import { parseTps } from "./world-pulse.js";
-import { parseMspt } from "./server-performance.js";
+import { loaderSupports } from "@beacon/shared/server-loader";
+import { gameServer, type CommandRunner } from "./server/index.js";
+import { readMspt, readTps } from "./server/tick-metrics.js";
 import { createDockerClient } from "./docker.js";
 import { queryMinecraftStatus } from "./minecraft-status.js";
 import { getLiveLoader } from "./live-container-env.js";
@@ -33,8 +33,6 @@ import {
 import type { DB } from "../db/client.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
 
-type RconExec = (command: string) => Promise<string>;
-
 /** Cumulative network counters carried between ticks so we can turn Docker's
  *  monotonic byte totals into a per-second rate. */
 export type NetCounter = { rx: number; tx: number; t: number } | null;
@@ -46,10 +44,10 @@ export type NetCounter = { rx: number; tx: number; t: number } | null;
 export type CpuCounter = { total: number; system: number } | null;
 
 export type CollectDeps = {
-  /** Whether the live loader exposes Paper's `tps`/`mspt`. When false those
-   *  fields stay null and we skip the RCON round-trip. */
+  /** Whether the live loader has the `tickMetrics` capability (Paper's
+   *  `tps`/`mspt`). When false those fields stay null and we skip asking. */
   tpsSupported: boolean;
-  exec: RconExec;
+  run: CommandRunner;
   stats: () => Promise<ContainerResources>;
   ping: () => Promise<{
     playersOnline: number | null;
@@ -94,7 +92,7 @@ export async function collectSample(
 ): Promise<{ sample: MetricSample; net: NetCounter; cpu: CpuCounter }> {
   const { now, prevNet, prevCpu } = deps;
 
-  // RCON tick health (Paper only). Each command independently guarded.
+  // Tick health (loaders with tick metrics only). Each read independently guarded.
   let tps1: number | null = null;
   let tps5: number | null = null;
   let tps15: number | null = null;
@@ -103,13 +101,13 @@ export async function collectSample(
   let msptMax: number | null = null;
   if (deps.tpsSupported) {
     try {
-      const tps = parseTps(await deps.exec("tps"));
+      const tps = await readTps(deps.run);
       if (tps) ({ m1: tps1, m5: tps5, m15: tps15 } = tps);
     } catch {
       /* leave tps null */
     }
     try {
-      const mspt = parseMspt(await deps.exec("mspt"));
+      const mspt = await readMspt(deps.run);
       if (mspt) ({ avg: msptAvg, min: msptMin, max: msptMax } = mspt);
     } catch {
       /* leave mspt null */
@@ -221,9 +219,10 @@ export function startMetricsSampler(
     try {
       const paused = isSmartSleepActive();
       const loader = paused ? { tpsSupported: false } : await safeLoader();
+      const { run } = gameServer().console;
       const { sample, net, cpu } = await collectSample({
         tpsSupported: loader.tpsSupported,
-        exec: rconExecOrUnavailable,
+        run,
         stats: () => createDockerClient().stats(containerName),
         ping: realPing,
         now: now(),
@@ -234,7 +233,7 @@ export function startMetricsSampler(
       prevCpu = cpu;
 
       // Entity load is sampled on a slower cadence (each count scans every
-      // entity over RCON). On those ticks it fills the row's entitiesTotal and
+      // entity through the console). On those ticks it fills the row's entitiesTotal and
       // refreshes the latest world-load snapshot; other ticks leave it null. The
       // scan runs on the server main thread, so it's also gated on tick health:
       // a server already over budget skips the cycle rather than being pushed
@@ -253,15 +252,15 @@ export function startMetricsSampler(
           // world un-silenced, so `scoreboard players set` would echo `[Rcon: …]`
           // to every op every ~30s. Both commands are idempotent and silent, and
           // ensure runs before collect's writes, so even a just-recreated world
-          // is quiet from its first sample. Costs two RCON round-trips/sample.
-          await ensureEntityObjective(rconExecOrUnavailable);
-          const snap = await collectEntityLoad(rconExecOrUnavailable, sample.t);
+          // is quiet from its first sample. Costs two console round-trips/sample.
+          await ensureEntityObjective(run);
+          const snap = await collectEntityLoad(run, sample.t);
           if (snap) {
             sample.entitiesTotal = snap.entitiesTotal;
             if (!stopped) setWorldLoad(opts.db, snap);
           }
         } catch {
-          // RCON down or vanilla commands unavailable: leave the panel gated.
+          // Server down or vanilla commands unavailable: leave the panel gated.
         }
       }
 
@@ -295,7 +294,7 @@ export function startMetricsSampler(
 async function safeLoader(): Promise<{ tpsSupported: boolean }> {
   try {
     const loader = await getLiveLoader();
-    return { tpsSupported: loader.kind === "plugin" };
+    return { tpsSupported: loaderSupports(loader, "tickMetrics") };
   } catch {
     return { tpsSupported: false };
   }

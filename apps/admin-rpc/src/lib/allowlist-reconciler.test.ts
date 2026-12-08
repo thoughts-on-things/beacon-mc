@@ -8,9 +8,9 @@ import { user, userProfile } from "@beacon/shared/db";
 import type { McIdentityResult } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import { runMigrations } from "../db/migrate.js";
 import { createDb, type DB } from "../db/client.js";
-import { RconUnavailableError } from "./rcon.js";
+import { ServerUnavailableError } from "./server/index.js";
+import { fakeServer } from "../test-support/fake-server.js";
 import {
-  parseWhitelistList,
   reconcileAllowlistOnce,
   startAllowlistReconciler,
 } from "./allowlist-reconciler.js";
@@ -88,11 +88,11 @@ test("adds approved names missing from the server and marks them synced", async 
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list") return "There are no whitelisted players";
         return "Added alice to the whitelist";
-      },
+      }),
       resolveIdentity: async (n) => found(n),
       isOnlineMode: () => true,
       now: () => NOW,
@@ -114,12 +114,12 @@ test("ignores legacy approved profiles without a verified Minecraft UUID", async
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list")
           return "There is 1 whitelisted player(s): legacy";
         return /remove/.test(cmd) ? "Removed legacy" : "Added";
-      },
+      }),
       resolveIdentity: async (n) => found(n),
       isOnlineMode: () => true,
       now: () => NOW,
@@ -141,12 +141,12 @@ test("removes server entries with no matching approved profile", async () => {
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list")
           return "There are 2 whitelisted player(s): alice, ghost";
         return /remove/.test(cmd) ? "Removed ghost" : "Added";
-      },
+      }),
       resolveIdentity: async (n) => found(n),
       isOnlineMode: () => true,
       now: () => NOW,
@@ -168,10 +168,10 @@ test("flags a name with no Minecraft account as invalid and does not add it", as
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "There are no whitelisted players";
-      },
+      }),
       resolveIdentity: async () => ({ status: "unknown", username: "nope123" }),
       isOnlineMode: () => true,
       now: () => NOW,
@@ -192,7 +192,7 @@ test("leaves a name pending (retryable) when Mojang can't be reached", async () 
     const id = seedUser(db, { mcUsername: "alice" });
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async () => "There are no whitelisted players",
+      server: fakeServer(async () => "There are no whitelisted players"),
       resolveIdentity: async () => ({ status: "unverified", username: "alice" }),
       isOnlineMode: () => true,
       now: () => NOW,
@@ -213,9 +213,9 @@ test("changes nothing when the server is unreachable", async () => {
     let resolveCalled = false;
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async () => {
-        throw new RconUnavailableError("Minecraft server unreachable");
-      },
+      server: fakeServer(async () => {
+        throw new ServerUnavailableError("Minecraft server unreachable");
+      }),
       resolveIdentity: async (n) => {
         resolveCalled = true;
         return found(n);
@@ -244,7 +244,7 @@ test("backs off re-checking a recently-invalid name against Mojang", async () =>
     let resolveCalled = false;
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async () => "There are no whitelisted players",
+      server: fakeServer(async () => "There are no whitelisted players"),
       resolveIdentity: async (n) => {
         resolveCalled = true;
         return found(n);
@@ -268,11 +268,11 @@ test("offline mode adds names without consulting Mojang", async () => {
     const calls: string[] = [];
     await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list") return "There are no whitelisted players";
         return "Added anyname";
-      },
+      }),
       resolveIdentity: async (n) => {
         resolveCalled = true;
         return found(n);
@@ -293,17 +293,17 @@ test("removes a revoked user's name when approved users still exist", async () =
   const { db, cleanup } = withDb();
   try {
     seedUser(db, { mcUsername: "alice", status: "approved" });
-    seedUser(db, { mcUsername: "revoked-name", status: "revoked" });
+    seedUser(db, { mcUsername: "revoked_name", status: "revoked" });
     seedUser(db, { mcUsername: null, status: "approved" }); // unclaimed, ignored
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list")
-          return "There are 2 whitelisted player(s): alice, revoked-name";
-        return "Removed revoked-name";
-      },
+          return "There are 2 whitelisted player(s): alice, revoked_name";
+        return "Removed revoked_name";
+      }),
       resolveIdentity: async (n) => found(n),
       isOnlineMode: () => true,
       now: () => NOW,
@@ -311,7 +311,7 @@ test("removes a revoked user's name when approved users still exist", async () =
     });
     assert.equal(summary.approved, 1);
     assert.equal(summary.removed, 1);
-    assert.ok(calls.includes("whitelist remove revoked-name"));
+    assert.ok(calls.includes("whitelist remove revoked_name"));
   } finally {
     cleanup();
   }
@@ -326,12 +326,12 @@ test("refuses to clear a populated server when no profiles are approved", async 
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list")
           return "There are 2 whitelisted player(s): alice, bob";
         return "Removed";
-      },
+      }),
       resolveIdentity: async (n) => found(n),
       isOnlineMode: () => true,
       now: () => NOW,
@@ -345,14 +345,6 @@ test("refuses to clear a populated server when no profiles are approved", async 
   }
 });
 
-test("parseWhitelistList handles both reply shapes", () => {
-  assert.deepEqual(
-    parseWhitelistList("There are 2 whitelisted player(s): a, b"),
-    ["a", "b"],
-  );
-  assert.deepEqual(parseWhitelistList("There are no whitelisted players"), []);
-});
-
 test("trigger coalesces concurrent runs into one in-flight plus one trailing", async () => {
   const { db, cleanup } = withDb();
   // Gate the first run's `whitelist list` so we can pile up triggers behind it.
@@ -364,7 +356,7 @@ test("trigger coalesces concurrent runs into one in-flight plus one trailing", a
   let firstCall = true;
   const reconciler = startAllowlistReconciler({
     db,
-    rconExec: async (cmd) => {
+    server: fakeServer(async (cmd) => {
       if (cmd === "whitelist list") {
         listCalls++;
         if (firstCall) {
@@ -374,7 +366,7 @@ test("trigger coalesces concurrent runs into one in-flight plus one trailing", a
         return "There are no whitelisted players";
       }
       return "ok";
-    },
+    }),
     resolveIdentity: async (n) => found(n),
     isOnlineMode: () => true,
     now: () => NOW,
@@ -414,11 +406,11 @@ test("adds a Bedrock profile by Floodgate UUID without asking Mojang", async () 
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list") return "There are no whitelisted players";
         return ".Cool_Gamer has been added to the whitelist";
-      },
+      }),
       resolveIdentity: async () => {
         throw new Error("Mojang must not be consulted for Bedrock players");
       },
@@ -447,10 +439,10 @@ test("without whitelist.json, a Bedrock profile listed under its Floodgate name 
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "There are 1 whitelisted player(s): .Cool_Gamer";
-      },
+      }),
       resolveIdentity: async (n) => found(n),
       readWhitelist: () => null, // whitelist.json unreadable: name fallback
       isOnlineMode: () => true,
@@ -476,10 +468,11 @@ test("an unconfirmed Bedrock add stays pending and explains a missing Floodgate"
     });
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) =>
+      server: fakeServer(async (cmd) =>
         cmd === "whitelist list"
           ? "There are no whitelisted players"
           : "Unknown or incomplete command, see below for error",
+      ),
       resolveIdentity: async (n) => found(n),
       readWhitelist: () => null, // whitelist.json unreadable: name fallback
       isOnlineMode: () => true,
@@ -512,12 +505,12 @@ test("a revoked Bedrock player is removed through Floodgate by UUID", async () =
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list")
           return "There are 3 whitelisted player(s): alice, .Cool_Gamer, .Stranger";
         return "Player removed from the whitelist";
-      },
+      }),
       resolveIdentity: async (n) => found(n),
       readWhitelist: () => null, // whitelist.json unreadable: name fallback
       isOnlineMode: () => true,
@@ -544,10 +537,10 @@ test("a Bedrock row with a non-Floodgate UUID is flagged invalid, never sent", a
     const calls: string[] = [];
     await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "There are no whitelisted players";
-      },
+      }),
       resolveIdentity: async (n) => found(n),
       readWhitelist: () => null, // whitelist.json unreadable: name fallback
       isOnlineMode: () => true,
@@ -573,10 +566,10 @@ test("a UUID-added Floodgate entry stored as \"unknown\" counts as synced", asyn
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "There are 2 whitelisted player(s): alice, unknown";
-      },
+      }),
       readWhitelist: () => [
         { uuid: "069a79f4-44e9-4726-a5be-fca90e38aaf5", name: "alice" },
         { uuid: BEDROCK_UUID, name: "unknown" },
@@ -608,12 +601,12 @@ test("a revoked Bedrock player's UUID entry is removed by UUID", async () => {
     const calls: string[] = [];
     const summary = await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd === "whitelist list")
           return "There are 2 whitelisted player(s): alice, unknown";
         return `${BEDROCK_UUID} has been removed from the whitelist`;
-      },
+      }),
       readWhitelist: () => [
         { uuid: "069a79f4-44e9-4726-a5be-fca90e38aaf5", name: "alice" },
         { uuid: BEDROCK_UUID, name: "unknown" },
@@ -636,10 +629,10 @@ test("Floodgate entries are kept when no profile is approved (safety valve)", as
     const calls: string[] = [];
     await reconcileAllowlistOnce({
       db,
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "There are 1 whitelisted player(s): unknown";
-      },
+      }),
       readWhitelist: () => [{ uuid: BEDROCK_UUID, name: "unknown" }],
       resolveIdentity: async (n) => found(n),
       isOnlineMode: () => true,

@@ -5,7 +5,7 @@ import { verbs } from "./verbs.js";
 test("system.performance preserves the smart-sleep state", () => {
   const result = verbs["system.performance"].output.parse({
     checkedAt: new Date(0).toISOString(),
-    rconAvailable: false,
+    consoleAvailable: false,
     dockerAvailable: true,
     minecraftReachable: true,
     sleeping: true,

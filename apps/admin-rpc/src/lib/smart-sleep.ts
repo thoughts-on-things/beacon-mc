@@ -275,8 +275,8 @@ async function knockRcon(): Promise<void> {
 
 type WakeDeps = { knock?: () => Promise<void> };
 
-/** Wake a legacy-paused Java process before a deliberate RCON action. */
-export function wakeSmartSleepForRcon(
+/** Wake a legacy-paused Java process before a deliberate console command. */
+export function wakeSmartSleep(
   root = dataDir(),
   deps: WakeDeps = {},
 ): Promise<boolean> {

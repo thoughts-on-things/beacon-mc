@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   MC_PLAYER_NAME_RE,
   MC_USERNAME_RE,
-  RCON_SAFE_PLAYER_NAME_RE,
+  COMMAND_SAFE_PLAYER_NAME_RE,
 } from "./mc-identity.js";
 
 test("MC_USERNAME_RE stays Java-only", () => {
@@ -29,10 +29,10 @@ test("MC_PLAYER_NAME_RE accepts Java names and Floodgate Bedrock names", () => {
   }
 });
 
-test("RCON_SAFE_PLAYER_NAME_RE admits only one safe token", () => {
-  assert.equal(RCON_SAFE_PLAYER_NAME_RE.test("ab"), true);
-  assert.equal(RCON_SAFE_PLAYER_NAME_RE.test(".Steve"), true);
+test("COMMAND_SAFE_PLAYER_NAME_RE admits only one safe token", () => {
+  assert.equal(COMMAND_SAFE_PLAYER_NAME_RE.test("ab"), true);
+  assert.equal(COMMAND_SAFE_PLAYER_NAME_RE.test(".Steve"), true);
   for (const bad of ["", "Steve stop", "a;stop", "a\nstop", "..a", "a."]) {
-    assert.equal(RCON_SAFE_PLAYER_NAME_RE.test(bad), false, JSON.stringify(bad));
+    assert.equal(COMMAND_SAFE_PLAYER_NAME_RE.test(bad), false, JSON.stringify(bad));
   }
 });

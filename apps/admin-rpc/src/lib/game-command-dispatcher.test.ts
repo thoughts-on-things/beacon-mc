@@ -14,7 +14,8 @@ import { eq } from "drizzle-orm";
 import { runMigrations } from "../db/migrate.js";
 import { createDb, type DB } from "../db/client.js";
 import { GameCommandRouter } from "./game-commands/dispatcher.js";
-import type { RconExec } from "./game-commands/types.js";
+import type { CommandRunner } from "./server/index.js";
+import { fakeServer } from "../test-support/fake-server.js";
 
 function seedUser(
   db: DB,
@@ -35,11 +36,11 @@ function seedUser(
     .run();
 }
 
-// RCON stub: answers the position/dimension queries the waypoint command makes
+// Server stub: answers the position/dimension queries the waypoint command makes
 // with canned NBT, and records every other command (tellraw, custom templates).
-function stubExec(): { exec: RconExec; calls: string[] } {
+function stubExec(): { exec: CommandRunner; calls: string[] } {
   const calls: string[] = [];
-  const exec: RconExec = async (command) => {
+  const exec: CommandRunner = async (command) => {
     calls.push(command);
     if (command === "data get entity Steve Pos") {
       return "Steve has the following entity data: [1.5d, 64.0d, -2.5d]";
@@ -63,7 +64,7 @@ async function withRouter(
     seedUser(db, { userId: "u-steve", mcUsername: "Steve", role: "player" });
     setGameCommandConfig(db, { enabled: true, prefix: "!" });
     const { exec, calls } = stubExec();
-    const router = new GameCommandRouter({ db, exec, publicUrl: null });
+    const router = new GameCommandRouter({ db, server: fakeServer(exec), publicUrl: null });
     await fn({ db, router, calls });
   } finally {
     // Close the SQLite handle before removing the dir: on Windows an open

@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { customCommandSchema } from "@beacon/shared/game-command-service";
 import { buildCustomCommand } from "./game-commands/custom-commands.js";
-import type { GameCommandContext, TellrawPart } from "./game-commands/types.js";
+import type { GameCommandContext } from "./game-commands/types.js";
+import type { TextComponentObject } from "./server/index.js";
 
 // A stub context that records the RCON commands and replies a custom command
 // produces, without a real server or DB.
 function stubContext() {
   const execCalls: string[] = [];
-  const replies: TellrawPart[][] = [];
+  const replies: TextComponentObject[][] = [];
   const ctx: GameCommandContext = {
     db: null as never,
     player: {
@@ -18,7 +19,7 @@ function stubContext() {
       displayName: "Steve",
       location: async () => null,
     },
-    exec: async (command) => {
+    runCommand: async (command) => {
       execCalls.push(command);
       return "";
     },

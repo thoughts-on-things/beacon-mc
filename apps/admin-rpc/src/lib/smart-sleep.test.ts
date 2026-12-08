@@ -15,7 +15,7 @@ import {
   reconcileSmartSleepMarker,
   resetSmartSleepInference,
   stageSmartSleepPolicy,
-  wakeSmartSleepForRcon,
+  wakeSmartSleep,
 } from "./smart-sleep.js";
 
 function tempDir(): string {
@@ -164,8 +164,8 @@ test("concurrent RCON wakes share one lease and one network knock", async () => 
       unlinkSync(paused);
     };
     const [first, second] = await Promise.all([
-      wakeSmartSleepForRcon(dir, { knock }),
-      wakeSmartSleepForRcon(dir, { knock }),
+      wakeSmartSleep(dir, { knock }),
+      wakeSmartSleep(dir, { knock }),
     ]);
     assert.equal(first, true);
     assert.equal(second, true);

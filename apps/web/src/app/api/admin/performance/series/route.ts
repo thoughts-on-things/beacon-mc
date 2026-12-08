@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 // Polled by the performance console to advance the live series and to swap
 // ranges. A pure DB read on the admin-rpc side, so polling it every few
 // seconds is cheap. Admin-gated like the rest of /api/admin/*; `web` never
-// touches RCON/Docker directly, it relays the `system.metrics` verb.
+// touches the game server or Docker directly, it relays the `system.metrics` verb.
 export async function GET(req: NextRequest): Promise<Response> {
   const me = await getCurrentUser();
   if (!me || me.profile.role !== "admin" || me.profile.status !== "approved") {

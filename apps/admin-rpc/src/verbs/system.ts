@@ -3,6 +3,7 @@ import {
   getManagedEnv,
 } from "@beacon/shared/managed-env-service";
 import {
+  loaderSupports,
   resolveActiveLoader,
   resolveEffectiveLoader,
 } from "@beacon/shared/server-loader";
@@ -186,7 +187,7 @@ export const performance = defineVerb(
 
 // Persisted performance time series for one range. A pure DB read of the
 // sampler's tables, so it's cheap enough to poll for the Live range. The
-// loader fact (does this server expose Paper `tps`/`mspt`?) is resolved here,
+// loader fact (does it have the `tickMetrics` capability?) is resolved here,
 // cheaply and cached, so the UI can gate the tick panels without a second
 // round-trip.
 export const metrics = defineVerb("system.metrics", async (args, ctx) => {
@@ -194,7 +195,7 @@ export const metrics = defineVerb("system.metrics", async (args, ctx) => {
   let loaderLabel = "Unknown";
   try {
     const loader = await getLiveLoader();
-    tpsSupported = loader.kind === "plugin";
+    tpsSupported = loaderSupports(loader, "tickMetrics");
     loaderLabel = loader.label;
   } catch {
     /* loader unknown: fall back to "no tick telemetry" */

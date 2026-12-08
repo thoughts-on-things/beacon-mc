@@ -11,9 +11,9 @@ import {
 } from "@beacon/shared/chat-announcer-service";
 import { createDb } from "../db/client.js";
 import { runMigrations } from "../db/migrate.js";
+import { fakeServer } from "../test-support/fake-server.js";
 import {
-  buildAnnouncementTellraw,
-  parsePlayerCounts,
+  buildAnnouncement,
   renderAnnouncementMessage,
   runChatAnnouncementTick,
 } from "./chat-announcer.js";
@@ -25,23 +25,14 @@ function testDb() {
   return createDb(path);
 }
 
-test("parsePlayerCounts reads vanilla list output", () => {
-  assert.deepEqual(
-    parsePlayerCounts(
-      "There are 2 of a max of 20 players online: Steve, Alex",
-    ),
-    { online: 2, max: 20 },
-  );
-});
-
 test("runChatAnnouncementTick skips when no public URL is configured", async () => {
   const calls: string[] = [];
   const result = await runChatAnnouncementTick({
     publicUrl: "",
-    exec: async (cmd) => {
+    server: fakeServer(async (cmd) => {
       calls.push(cmd);
       return "";
-    },
+    }),
   });
 
   assert.deepEqual(result, { sent: false, reason: "missing-url" });
@@ -52,10 +43,10 @@ test("runChatAnnouncementTick skips when nobody is online", async () => {
   const calls: string[] = [];
   const result = await runChatAnnouncementTick({
     publicUrl: "https://friends.example.com/",
-    exec: async (cmd) => {
+    server: fakeServer(async (cmd) => {
       calls.push(cmd);
       return "There are 0 of a max of 20 players online:";
-    },
+    }),
   });
 
   assert.deepEqual(result, { sent: false, reason: "offline" });
@@ -67,7 +58,7 @@ test("runChatAnnouncementTick sends a clickable tellraw announcement", async () 
   const result = await runChatAnnouncementTick({
     publicUrl: "https://friends.example.com/",
     fetchVersion: async () => "26.1.2",
-    exec: async (cmd) => {
+    server: fakeServer(async (cmd) => {
       calls.push(cmd);
       if (cmd === "list") {
         return "There are 3 of a max of 20 players online: Steve, Alex, Kai";
@@ -76,7 +67,7 @@ test("runChatAnnouncementTick sends a clickable tellraw announcement", async () 
         return "TPS from last 1m, 5m, 15m: 20.0, 19.9, 19.8";
       }
       return "";
-    },
+    }),
   });
 
   assert.deepEqual(result, { sent: true, online: 3, max: 20 });
@@ -104,16 +95,14 @@ test("runChatAnnouncementTick sends a clickable tellraw announcement", async () 
   ]);
 });
 
-test("buildAnnouncementTellraw appends a command hint when given one", () => {
-  const parts = JSON.parse(
-    buildAnnouncementTellraw({
-      publicUrl: "http://localhost:3000",
-      counts: { online: 1, max: 20 },
-      version: "26.1.2",
-      tps1m: 20,
-      commandHint: "!help",
-    }),
-  );
+test("buildAnnouncement appends a command hint when given one", () => {
+  const parts = buildAnnouncement({
+    publicUrl: "http://localhost:3000",
+    counts: { online: 1, max: 20 },
+    version: "26.1.2",
+    tps1m: 20,
+    commandHint: "!help",
+  });
   const tail = parts.slice(-3);
   assert.deepEqual(tail, [
     { text: "  •  Type ", color: "gray" },
@@ -122,21 +111,19 @@ test("buildAnnouncementTellraw appends a command hint when given one", () => {
   ]);
 });
 
-test("buildAnnouncementTellraw omits the hint when none is given", () => {
-  const parts = JSON.parse(
-    buildAnnouncementTellraw({
-      publicUrl: "http://localhost:3000",
-      counts: { online: 1, max: 20 },
-      version: "26.1.2",
-      tps1m: 20,
-    }),
-  ) as Array<{ text: string }>;
+test("buildAnnouncement omits the hint when none is given", () => {
+  const parts = buildAnnouncement({
+    publicUrl: "http://localhost:3000",
+    counts: { online: 1, max: 20 },
+    version: "26.1.2",
+    tps1m: 20,
+  });
   // No command-hint segments — just the label + linkified message.
   assert.ok(!parts.some((p) => p.text === " for commands"));
 });
 
-test("buildAnnouncementTellraw omits unavailable optional stats", () => {
-  const payload = buildAnnouncementTellraw({
+test("buildAnnouncement omits unavailable optional stats", () => {
+  const parts = buildAnnouncement({
     publicUrl: "http://localhost:3000",
     counts: { online: 1, max: null },
     version: null,
@@ -144,20 +131,20 @@ test("buildAnnouncementTellraw omits unavailable optional stats", () => {
   });
 
   assert.equal(
-    JSON.parse(payload)[1].text,
+    parts[1]?.text,
     "1/? online · MC unknown · TPS unknown · Dashboard: ",
   );
 });
 
 test("runChatAnnouncementTick skips when disabled or not due", async () => {
-  const exec = async () => {
-    throw new Error("should not reach RCON");
-  };
+  const server = fakeServer(async () => {
+    throw new Error("should not reach the server");
+  });
 
   assert.deepEqual(
     await runChatAnnouncementTick({
       publicUrl: "https://friends.example.com",
-      exec,
+      server,
       config: {
         enabled: false,
         intervalMinutes: 30,
@@ -171,7 +158,7 @@ test("runChatAnnouncementTick skips when disabled or not due", async () => {
   assert.deepEqual(
     await runChatAnnouncementTick({
       publicUrl: "https://friends.example.com",
-      exec,
+      server,
       lastSentAt: 60_000,
       nowMs: 120_000,
       config: {

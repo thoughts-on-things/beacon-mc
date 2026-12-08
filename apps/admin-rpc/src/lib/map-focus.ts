@@ -5,14 +5,14 @@
 // outward from a focus point. Left alone that focus is spawn until somebody
 // opens /map, which is the wrong place on any world older than a week — the
 // bases people actually visit are hours of walking away. admin-rpc is the
-// one process that knows better: it holds RCON, so it can ask who is online
+// one process that knows better: it holds the game console, so it can ask who is online
 // and where they are standing, and hand that to the sidecar as a scheduling
 // hint. By the time a player opens the map, the terrain around them is
 // already baked.
 //
 // A hint is all it is. The file is advisory, size-capped, and read-only to
 // the sidecar (see Vantage's docs/server.md): it can reorder background
-// work, never widen what the sidecar will serve. Every failure here — RCON
+// work, never widen what the sidecar will serve. Every failure here — server
 // down, a player logging out mid-sample, a paused server — degrades to
 // "fewer points, or none", which is exactly the pre-existing behaviour.
 //
@@ -23,9 +23,8 @@
 import { rename, writeFile } from "node:fs/promises";
 
 import { collectRoster, type RosterPlayer } from "./map-players.js";
-import { rconExecOrUnavailable } from "./rcon.js";
+import type { ServerConnection } from "./server/index.js";
 
-type RconExec = (command: string) => Promise<string>;
 
 // Tile coordinates, already reduced from the block positions players
 // reported. Deduplicating here (rather than leaving it to the sidecar) is
@@ -86,10 +85,10 @@ export function focusPointsFromRoster(
 
 // Ask the server who is online and where, reduced to warm-up points.
 export async function collectFocusPoints(opts: {
-  exec?: RconExec;
+  server?: ServerConnection;
   tileChunks: number;
 }): Promise<FocusPoint[]> {
-  const roster = await collectRoster(opts.exec ?? rconExecOrUnavailable);
+  const roster = await collectRoster(opts.server);
   return focusPointsFromRoster(roster, opts.tileChunks);
 }
 

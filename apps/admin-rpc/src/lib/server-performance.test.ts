@@ -6,29 +6,12 @@ import {
   buildOptimizationTips,
   getServerPerformance,
   parseMemoryEnv,
-  parseMspt,
   type PerformanceDeps,
 } from "./server-performance.js";
 
 const MSPT_REPLY =
   "§6Server tick times §7(§eavg§7/§emin§7/§emax§7)§8 from last 5s§7,§8 10s§7,§8 1m§7:\n" +
   "§7◴ §a4.32§7/§a3.10§7/§a8.40§7,§8 §a4.50§7/§a3.20§7/§a9.10§7,§8 §a4.60§7/§a3.30§7/§a12.0";
-
-test("parseMspt takes the first avg/min/max triple, ignoring the header", () => {
-  assert.deepEqual(parseMspt(MSPT_REPLY), { avg: 4.32, min: 3.1, max: 8.4 });
-});
-
-test("parseMspt parses a plain unformatted reply", () => {
-  assert.deepEqual(parseMspt("avg/min/max: 51.0/12.0/180.0"), {
-    avg: 51,
-    min: 12,
-    max: 180,
-  });
-});
-
-test("parseMspt returns null for an older Paper without the command", () => {
-  assert.equal(parseMspt("Unknown or incomplete command"), null);
-});
 
 test("parseMemoryEnv handles JVM-style size suffixes", () => {
   assert.equal(parseMemoryEnv("2G"), 2 * 2 ** 30);
@@ -249,7 +232,7 @@ test("buildMemoryBudget uses the largest declared heap override", () => {
 
 function makeDeps(overrides: Partial<PerformanceDeps> = {}): PerformanceDeps {
   return {
-    exec: async (cmd) =>
+    run: async (cmd) =>
       cmd === "tps"
         ? "TPS from last 1m, 5m, 15m: 20.0, 20.0, 20.0"
         : MSPT_REPLY,
@@ -274,7 +257,7 @@ test("getServerPerformance assembles a full healthy sample", async () => {
     }),
     stats: async () => ({ ...HEALTHY_RESOURCES, memoryLimitBytes: 18 * 2 ** 30 }),
   }));
-  assert.equal(perf.rconAvailable, true);
+  assert.equal(perf.consoleAvailable, true);
   assert.equal(perf.dockerAvailable, true);
   assert.equal(perf.minecraftReachable, true);
   assert.deepEqual(perf.tps, { m1: 20, m5: 20, m15: 20 });
@@ -288,15 +271,15 @@ test("getServerPerformance assembles a full healthy sample", async () => {
   assert.equal(perf.error, null);
 });
 
-test("getServerPerformance degrades cleanly when RCON is down", async () => {
+test("getServerPerformance degrades cleanly when the server console is down", async () => {
   const perf = await getServerPerformance(
     makeDeps({
-      exec: async () => {
+      run: async () => {
         throw new Error("Minecraft server unreachable: ECONNREFUSED");
       },
     }),
   );
-  assert.equal(perf.rconAvailable, false);
+  assert.equal(perf.consoleAvailable, false);
   assert.equal(perf.tps, null);
   assert.equal(perf.mspt, null);
   // Docker-side metrics still resolve.
@@ -320,5 +303,5 @@ test("getServerPerformance degrades cleanly when Docker is down", async () => {
   assert.equal(perf.uptimeSeconds, null);
   assert.equal(perf.containerHealth, null);
   // RCON-side metrics still resolve.
-  assert.equal(perf.rconAvailable, true);
+  assert.equal(perf.consoleAvailable, true);
 });

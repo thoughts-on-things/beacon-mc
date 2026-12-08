@@ -1,33 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RconUnavailableError } from "../lib/rcon.js";
-import {
-  _resetRconExecForTests,
-  _setRconExecForTests,
-  bridgeSay,
-  buildTellrawJson,
-} from "./chat.js";
+import { _setServerForTests, ServerUnavailableError, type CommandRunner } from "../lib/server/index.js";
+import { fakeServer } from "../test-support/fake-server.js";
+import { bridgeSay, webChatMessage } from "./chat.js";
 
-test("buildTellrawJson labels web origin and uses a distinct color per claim", () => {
-  const claimed = JSON.parse(
-    buildTellrawJson({
-      body: "hello world",
-      authorDisplayName: "Luis",
-      authorMcUsername: "Luis",
-    }),
-  ) as Array<{ text: string; color: string }>;
+const replyWith = (run: CommandRunner) => _setServerForTests(fakeServer(run));
+
+test("webChatMessage labels web origin and uses a distinct color per claim", () => {
+  const claimed = webChatMessage({
+    body: "hello world",
+    authorDisplayName: "Luis",
+    authorMcUsername: "Luis",
+  });
   assert.equal(claimed[0]!.text, "[Web] ");
   assert.equal(claimed[1]!.text, "Luis");
   assert.equal(claimed[1]!.color, "green");
   assert.equal(claimed[3]!.text, "hello world");
 
-  const unclaimed = JSON.parse(
-    buildTellrawJson({
-      body: "hello",
-      authorDisplayName: "anon",
-      authorMcUsername: null,
-    }),
-  ) as Array<{ color: string }>;
+  const unclaimed = webChatMessage({
+    body: "hello",
+    authorDisplayName: "anon",
+    authorMcUsername: null,
+  });
   // Unclaimed authors get a distinct color so in-game viewers can tell at a
   // glance whether the speaker has a verified MC identity.
   assert.equal(unclaimed[1]!.color, "aqua");
@@ -35,7 +29,7 @@ test("buildTellrawJson labels web origin and uses a distinct color per claim", (
 
 test("bridgeSay returns { bridged: true } and issues a tellraw on success", async () => {
   const calls: string[] = [];
-  _setRconExecForTests(async (cmd) => {
+  replyWith(async (cmd) => {
     calls.push(cmd);
     return "delivered";
   });
@@ -50,13 +44,13 @@ test("bridgeSay returns { bridged: true } and issues a tellraw on success", asyn
     assert.equal(calls.length, 1);
     assert.ok(calls[0]!.startsWith("tellraw @a "));
   } finally {
-    _resetRconExecForTests();
+    _setServerForTests(null);
   }
 });
 
-test("bridgeSay reports unavailable when RCON is down instead of throwing", async () => {
-  _setRconExecForTests(async () => {
-    throw new RconUnavailableError("test: rcon down");
+test("bridgeSay reports unavailable when the server is down instead of throwing", async () => {
+  replyWith(async () => {
+    throw new ServerUnavailableError("test: server down");
   });
   try {
     const result = await bridgeSay.handler(
@@ -66,22 +60,29 @@ test("bridgeSay reports unavailable when RCON is down instead of throwing", asyn
     assert.equal(result.bridged, false);
     assert.equal(result.reason, "unavailable");
   } finally {
-    _resetRconExecForTests();
+    _setServerForTests(null);
   }
 });
 
-test("buildTellrawJson neutralises quotes and backslashes in user input", () => {
+test("bridgeSay keeps quotes and backslashes in user input as data", async () => {
   // The real injection risk: a body containing `"` would otherwise close the
-  // `tellraw` JSON early. JSON.stringify must escape it so RCON sees a valid
-  // payload with the literal characters intact.
-  const payload = buildTellrawJson({
-    body: 'hey "broken" \\ slash',
-    authorDisplayName: "Lui\"s",
-    authorMcUsername: "Luis",
+  // `tellraw` JSON early. The command must carry a valid payload with the
+  // literal characters intact.
+  const calls: string[] = [];
+  replyWith(async (cmd) => {
+    calls.push(cmd);
+    return "";
   });
-  // The serialised payload itself is valid JSON…
-  const parsed = JSON.parse(payload) as Array<{ text: string }>;
-  // …and the round-tripped text equals what we passed in.
-  assert.equal(parsed[3]!.text, 'hey "broken" \\ slash');
-  assert.equal(parsed[1]!.text, 'Lui"s');
+  try {
+    await bridgeSay.handler(
+      { body: 'hey "broken" \\ slash', authorDisplayName: 'Lui"s', authorMcUsername: "Luis" },
+      {} as never,
+    );
+    const payload = calls[0]!.slice("tellraw @a ".length);
+    const parsed = JSON.parse(payload) as Array<{ text: string }>;
+    assert.equal(parsed[3]!.text, 'hey "broken" \\ slash');
+    assert.equal(parsed[1]!.text, 'Lui"s');
+  } finally {
+    _setServerForTests(null);
+  }
 });

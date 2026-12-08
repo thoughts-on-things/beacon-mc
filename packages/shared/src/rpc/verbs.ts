@@ -536,7 +536,7 @@ export const verbs = {
     input: z.object({}),
     output: z.object({
       checkedAt: z.string(),
-      rconAvailable: z.boolean(),
+      consoleAvailable: z.boolean(),
       dockerAvailable: z.boolean(),
       minecraftReachable: z.boolean(),
       sleeping: z.boolean(),
@@ -754,12 +754,12 @@ export const verbs = {
   },
   "allowlist.add": {
     input: z.object({ mcUsername: mcUsernameSchema }),
-    output: z.object({ added: z.boolean(), rconReply: z.string() }),
+    output: z.object({ added: z.boolean(), message: z.string() }),
     allowedRoles: ROLES_ADMIN_ONLY,
   },
   "allowlist.remove": {
     input: z.object({ mcUsername: mcUsernameSchema }),
-    output: z.object({ removed: z.boolean(), rconReply: z.string() }),
+    output: z.object({ removed: z.boolean(), message: z.string() }),
     allowedRoles: ROLES_ADMIN_ONLY,
   },
   // Triggers one coalesced run of the self-healing allowlist reconciler, which
@@ -784,15 +784,12 @@ export const verbs = {
     }),
     allowedRoles: ROLES_ALL,
   },
-  // Reads the current Minecraft server allowlist via RCON for the admin
+  // Reads the current Minecraft server allowlist for the admin
   // People page. Used to detect drift between approved profiles and what
   // the running server actually accepts.
   "allowlist.list": {
     input: z.object({}),
-    output: z.object({
-      names: z.array(z.string()),
-      rconReply: z.string(),
-    }),
+    output: z.object({ names: z.array(z.string()) }),
     allowedRoles: ROLES_ADMIN_ONLY,
   },
   // ---- Security console (/admin/server/security) ----
@@ -869,13 +866,13 @@ export const verbs = {
       mcUsername: playerNameSchema,
       reason: z.string().max(200).optional(),
     }),
-    output: z.object({ banned: z.boolean(), rconReply: z.string() }),
+    output: z.object({ banned: z.boolean(), message: z.string() }),
     allowedRoles: ROLES_ADMIN_ONLY,
     rateLimit: { windowMs: 5 * 60_000, max: 30 },
   },
   "security.pardon": {
     input: z.object({ mcUsername: playerNameSchema }),
-    output: z.object({ pardoned: z.boolean(), rconReply: z.string() }),
+    output: z.object({ pardoned: z.boolean(), message: z.string() }),
     allowedRoles: ROLES_ADMIN_ONLY,
     rateLimit: { windowMs: 5 * 60_000, max: 30 },
   },
@@ -885,13 +882,13 @@ export const verbs = {
       ip: ipSchema,
       reason: z.string().max(200).optional(),
     }),
-    output: z.object({ banned: z.boolean(), rconReply: z.string() }),
+    output: z.object({ banned: z.boolean(), message: z.string() }),
     allowedRoles: ROLES_ADMIN_ONLY,
     rateLimit: { windowMs: 5 * 60_000, max: 30 },
   },
   "security.pardonIp": {
     input: z.object({ ip: ipSchema }),
-    output: z.object({ pardoned: z.boolean(), rconReply: z.string() }),
+    output: z.object({ pardoned: z.boolean(), message: z.string() }),
     allowedRoles: ROLES_ADMIN_ONLY,
     rateLimit: { windowMs: 5 * 60_000, max: 30 },
   },
@@ -2521,7 +2518,7 @@ export const verbs = {
   // — which includes plugin/mod commands, the "even for mods" part — plus the
   // current player roster (for target args) and the active version/loader.
   // The harvest is cached in admin-rpc so polling many tabs never re-hits the
-  // server; `rconAvailable: false` means the live bits are best-effort/stale and
+  // server; `consoleAvailable: false` means the live bits are best-effort/stale and
   // the client should lean on its static catalog. Cannot mutate anything.
   "console.catalog": {
     input: z.object({}),
@@ -2532,7 +2529,7 @@ export const verbs = {
       serverCommands: z.array(z.string()),
       onlinePlayers: z.array(z.string()),
       recentPlayers: z.array(z.string()),
-      rconAvailable: z.boolean(),
+      consoleAvailable: z.boolean(),
       harvestedAt: z.number().int().nullable(),
     }),
     allowedRoles: ROLES_ADMIN_ONLY,

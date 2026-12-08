@@ -1,12 +1,12 @@
 // The spark CPU-profiler driver, split from the verb so it can be unit-tested
-// with injected deps (no live RCON). Starts a profile, waits the requested
+// with injected deps (no live server). Starts a profile, waits the requested
 // window, then stops + reads the uploaded report link. If the wait or stop
 // fails it cancels the run so a profiler isn't left sampling on the server.
 //
 // spark uploads the report on a BACKGROUND thread, so `/spark profiler stop`'s
-// synchronous RCON reply is usually just "Stopping … uploading, please wait" —
+// synchronous command reply is usually just "Stopping … uploading, please wait" —
 // the viewer URL is BROADCAST to the server console a beat later, after
-// `rconExec`'s `send()` has already resolved. So the link rarely rides the stop
+// the console command has already returned. So the link rarely rides the stop
 // reply. A `reportWatcher` recovers it from the live console feed (the same
 // `console_log` the web console renders): mark the feed position before stop,
 // then wait for spark's broadcast to land.
@@ -110,7 +110,7 @@ const REPORT_POLL_MS = 400;
 // Build a SparkReportWatcher over the live `console_log` feed. The console
 // tailer ingests spark's async "upload complete" broadcast — including the bare
 // report URL — so once it lands we can read it back even though it never
-// reached the RCON reply. Polls from the pre-stop mark until the spark link
+// reached the command reply. Polls from the pre-stop mark until the spark link
 // appears or the grace window closes.
 export function consoleReportWatcher(deps: {
   db: ConsoleDb;

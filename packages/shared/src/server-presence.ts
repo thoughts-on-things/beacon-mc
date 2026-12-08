@@ -4,7 +4,7 @@ export type LinkedPresenceUser = {
   status: "pending" | "approved" | "revoked";
 };
 
-// Live in-world stats for an online player, sampled over RCON. `health`
+// Live in-world stats for an online player, sampled from the game console. `health`
 // and `food` are on Minecraft's raw 0–20 scale (20 = 10 hearts / 10
 // drumsticks); `xpProgress` is 0–1 (fraction filled toward the next XP
 // level); `dimension` is the resource id with the `minecraft:` namespace
@@ -24,7 +24,7 @@ export type PresencePlayer = {
   firstSeenAt: string;
   lastSeenAt: string;
   linked: LinkedPresenceUser | null;
-  // Non-null only for online players sampled via RCON; null when offline,
+  // Non-null only for online players sampled from the server; null when offline,
   // when the online roster came from the status fallback, or when the
   // per-player `data get` sample failed.
   vitals: PlayerVitals | null;
@@ -32,7 +32,7 @@ export type PresencePlayer = {
 
 export type ServerPresence = {
   checkedAt: string;
-  source: "rcon" | "status" | "unavailable";
+  source: "control" | "status" | "unavailable";
   online: PresencePlayer[];
   recent: PresencePlayer[];
   error: string | null;

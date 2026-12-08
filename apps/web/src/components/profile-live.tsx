@@ -43,7 +43,7 @@ function findPlayer(
 // Profile "Live status" card: the one genuinely live surface on an
 // otherwise server-rendered profile. Polls the shared /api/live endpoint
 // and renders this player's current online state and, while they're
-// online, their RCON-sampled vitals (health / hunger / XP / dimension).
+// online, their server-sampled vitals (health / hunger / XP / dimension).
 // Degrades to an explicit offline / unavailable state: never invents
 // numbers when presence is unreachable or vitals weren't sampled.
 export function ProfileLiveCard({ mcUsernameLower, initial }: Props) {

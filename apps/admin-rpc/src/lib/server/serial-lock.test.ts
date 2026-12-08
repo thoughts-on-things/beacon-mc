@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { _resetRconLockForTests, withRconLock } from "./rcon-lock.js";
+import { createSerialLock } from "./serial-lock.js";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test("serializes critical sections in call order", async () => {
-  _resetRconLockForTests();
+  const withLock = createSerialLock();
   const events: string[] = [];
 
-  const a = withRconLock(async () => {
+  const a = withLock(async () => {
     events.push("a:start");
     await tick();
     await tick();
     events.push("a:end");
   });
-  const b = withRconLock(async () => {
+  const b = withLock(async () => {
     events.push("b:start");
     await tick();
     events.push("b:end");
@@ -26,23 +26,23 @@ test("serializes critical sections in call order", async () => {
 });
 
 test("a rejection does not wedge the next waiter", async () => {
-  _resetRconLockForTests();
+  const withLock = createSerialLock();
   const order: string[] = [];
 
-  const failing = withRconLock(async () => {
+  const failing = withLock(async () => {
     order.push("first");
     throw new Error("boom");
   });
   await assert.rejects(failing, /boom/);
 
-  await withRconLock(async () => {
+  await withLock(async () => {
     order.push("second");
   });
   assert.deepEqual(order, ["first", "second"]);
 });
 
 test("returns the wrapped function's value", async () => {
-  _resetRconLockForTests();
-  const value = await withRconLock(async () => 42);
+  const withLock = createSerialLock();
+  const value = await withLock(async () => 42);
   assert.equal(value, 42);
 });

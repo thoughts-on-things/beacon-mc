@@ -184,7 +184,7 @@ async function runLifecycleAction(
   try {
     const payload: Record<string, unknown> = {};
     if (reason) payload.reason = reason;
-    // `lifecycle.start` has no warning surface: RCON is offline before
+    // `lifecycle.start` has no warning surface: the server is offline before
     // it runs. Send only `reason` for that verb.
     if (verb !== "lifecycle.start") {
       if (delaySeconds > 0) payload.delaySeconds = delaySeconds;

@@ -6,10 +6,10 @@ import type { ServerListPingResult } from "@thoughts-on-things/beacon-minecraft/
 import {
   computeLocalStatus,
   descriptionToText,
-  parseListReply,
   queryMinecraftStatus,
 } from "./minecraft-status.js";
 import { resetSmartSleepInference } from "./smart-sleep.js";
+import { parsePlayerList } from "./server/vanilla-control.js";
 
 const REACHABLE_PING: ServerListPingResult = {
   reachable: true,
@@ -99,7 +99,7 @@ test("computeLocalStatus uses the ping when the server isn't stealthed", async (
   const status = await computeLocalStatus({
     liveEnv: async () => ({ ENABLE_STATUS: "TRUE", VERSION: "26.1.2" }),
     ping: async () => REACHABLE_PING,
-    rconList: throws, // RCON must not be touched on the happy ping path
+    listPlayers: throws, // the server must not be asked directly on the happy ping path
   });
   assert.equal(status.status, "online");
   assert.equal(status.source, "ping");
@@ -118,7 +118,7 @@ test("computeLocalStatus reports sleeping without waking Java", async () => {
     }),
     isPaused: () => true,
     ping: throws,
-    rconList: throws,
+    listPlayers: throws,
   });
   assert.equal(status.status, "online");
   assert.equal(status.source, "sleep");
@@ -144,7 +144,7 @@ test("computeLocalStatus reports native sleep after the full empty delay", async
   const first = await computeLocalStatus({
     liveEnv: env,
     ping: async () => emptyPing,
-    rconList: throws,
+    listPlayers: throws,
     now: () => 1_000,
   });
   assert.equal(first.sleeping, false);
@@ -152,7 +152,7 @@ test("computeLocalStatus reports native sleep after the full empty delay", async
   const sleeping = await computeLocalStatus({
     liveEnv: env,
     ping: async () => emptyPing,
-    rconList: throws,
+    listPlayers: throws,
     now: () => 61_000,
   });
   assert.equal(sleeping.source, "sleep");
@@ -161,22 +161,22 @@ test("computeLocalStatus reports native sleep after the full empty delay", async
   const awake = await computeLocalStatus({
     liveEnv: env,
     ping: async () => REACHABLE_PING,
-    rconList: throws,
+    listPlayers: throws,
     now: () => 62_000,
   });
   assert.equal(awake.source, "ping");
   assert.equal(awake.sleeping, false);
 });
 
-test("computeLocalStatus falls back to RCON under stealth without pinging", async () => {
+test("computeLocalStatus falls back to the server under stealth without pinging", async () => {
   const status = await computeLocalStatus({
     liveEnv: async () => ({ ENABLE_STATUS: "FALSE", VERSION: "26.1.2" }),
     ping: throws, // the doomed ping is skipped entirely under stealth
-    rconList: async () =>
-      "There are 2 of a max of 20 players online: Steve, Alex",
+    listPlayers: async () =>
+      parsePlayerList("There are 2 of a max of 20 players online: Steve, Alex"),
   });
   assert.equal(status.status, "online");
-  assert.equal(status.source, "rcon");
+  assert.equal(status.source, "control");
   assert.equal(status.stealth, true);
   assert.equal(status.players.online, 2);
   assert.equal(status.players.max, 20);
@@ -189,11 +189,11 @@ test("computeLocalStatus falls back to RCON under stealth without pinging", asyn
   assert.equal(status.latencyMs, null);
 });
 
-test("computeLocalStatus reports offline when stealthed and RCON is down", async () => {
+test("computeLocalStatus reports offline when stealthed and the server is unreachable", async () => {
   const status = await computeLocalStatus({
     liveEnv: async () => ({ ENABLE_STATUS: "FALSE" }),
     ping: throws,
-    rconList: async () => {
+    listPlayers: async () => {
       throw new Error("Minecraft server unreachable: ECONNREFUSED");
     },
   });
@@ -201,25 +201,25 @@ test("computeLocalStatus reports offline when stealthed and RCON is down", async
   assert.equal(status.stealth, true);
 });
 
-test("computeLocalStatus probes RCON when a non-stealth ping fails (toggle race)", async () => {
+test("computeLocalStatus asks the server when a non-stealth ping fails (toggle race)", async () => {
   // Stealth was just turned on but the 30s live-env cache still reads TRUE, so
-  // the ping fails; RCON confirms the server is actually up.
+  // the ping fails; the server confirms it is actually up.
   const status = await computeLocalStatus({
     liveEnv: async () => ({ ENABLE_STATUS: "TRUE", VERSION: "26.1.2" }),
     ping: async () => UNREACHABLE_PING,
-    rconList: async () => "There are 0 of a max of 20 players online:",
+    listPlayers: async () => parsePlayerList("There are 0 of a max of 20 players online:"),
   });
   assert.equal(status.status, "online");
-  assert.equal(status.source, "rcon");
+  assert.equal(status.source, "control");
   assert.equal(status.stealth, true);
   assert.equal(status.players.online, 0);
 });
 
-test("computeLocalStatus reports offline when both ping and RCON fail", async () => {
+test("computeLocalStatus reports offline when both the ping and the server fail", async () => {
   const status = await computeLocalStatus({
     liveEnv: async () => ({}),
     ping: async () => UNREACHABLE_PING,
-    rconList: async () => {
+    listPlayers: async () => {
       throw new Error("ECONNREFUSED");
     },
   });
@@ -227,30 +227,6 @@ test("computeLocalStatus reports offline when both ping and RCON fail", async ()
   assert.equal(status.source, "ping");
   assert.equal(status.stealth, false);
   assert.match(status.error ?? "", /ECONNREFUSED/);
-});
-
-test("parseListReply handles names, counts, empty rosters, and uuid suffixes", () => {
-  const full = parseListReply(
-    "There are 2 of a max of 20 players online: Steve, Alex",
-  );
-  assert.equal(full.online, 2);
-  assert.equal(full.max, 20);
-  assert.deepEqual(
-    full.sample.map((p) => p.name),
-    ["Steve", "Alex"],
-  );
-
-  const empty = parseListReply("There are 0 of a max of 20 players online:");
-  assert.equal(empty.online, 0);
-  assert.deepEqual(empty.sample, []);
-
-  const withUuids = parseListReply(
-    "There are 1 of a max of 20 players online: Steve (uuid-1234)",
-  );
-  assert.deepEqual(
-    withUuids.sample.map((p) => p.name),
-    ["Steve"],
-  );
 });
 
 function framePacket(payload: Buffer): Buffer {
