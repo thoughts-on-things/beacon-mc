@@ -1,0 +1,78 @@
+---
+title: Mods & Plugins
+description: Add server mods and plugins from Modrinth, CurseForge, GitHub releases or a direct link, stage them in loadouts, and give players a matching client pack.
+---
+
+Beacon manages your server's mods and plugins from the dashboard. Search the
+Modrinth and CurseForge catalogs, or add a jar that lives somewhere else as a
+**custom server mod**. Changes are staged in a **loadout** and applied with the
+same safety snapshot as every other server change.
+
+Open `beacon admin` → **Server → Mods**.
+
+<Callout type="warn" title="Mods change worlds">
+  Some mods write data into the world that doesn't survive removing them.
+  Applying a mod change takes a safety snapshot first, so you can
+  [restore](/docs/manage/backups) the previous config, or the world and config
+  together.
+</Callout>
+
+## Catalog mods and loadouts
+
+The **Mods** page searches Modrinth and CurseForge for your server's loader
+and Minecraft version. Stage the mods you want, review the change, and apply
+it: Beacon snapshots the server and recreates the container with the new set.
+
+A **loadout** is a named set of mods and plugins. Save one and switch
+between loadouts from **Server → Loadouts**. Client
+add-on mods fold into every play path automatically: players in the Beacon
+launcher get them on Play, and everyone else gets a one-click `.mrpack`.
+
+## Custom server mods
+
+For a jar that isn't on a catalog (your group's own plugin, a fork, a
+project that only publishes GitHub releases), add a source in the **Custom**
+panel:
+
+- **Download URL**: an `https://` link that downloads the `.jar`. No
+  username or password in the URL; use a saved token instead.
+- **GitHub release**: the repository as `owner/name`, a release asset pattern
+  (default `*.jar`, with `*` as the only wildcard), and whether pre-releases
+  count. When the pattern matches several assets, side jars such as
+  `-sources.jar` and `-javadoc.jar` are skipped.
+
+Press **Fetch and add**. Beacon downloads the file, checks it is a real jar,
+reads its name and version from the jar, and records it as a **version**
+identified by its SHA-256. Stage that version into a loadout like any catalog
+mod.
+
+<Callout type="info" title="Pinned by hash">
+  Every time the server is recreated, Beacon re-materializes the pinned jar
+  and refuses to boot a file whose hash changed. A source that starts serving
+  different bytes can't change what your server runs. New versions arrive only
+  when you press **Check** on the source under **Updates**, which records them
+  for you to stage.
+</Callout>
+
+### Private repositories and tokens
+
+Save a token under **Tokens** in the Custom panel: a label, the host it
+belongs to, and the token.
+
+- For GitHub releases the host is `api.github.com`; use a fine-grained token
+  with read-only **Contents** access to the repository.
+- For a download URL, the host is the URL's host; the token is sent as a
+  Bearer token.
+
+Tokens are stored by admin-rpc and never returned to the dashboard. A token is
+only ever sent to its own host, never across a redirect to another origin
+(GitHub asset downloads redirect to a signed CDN URL that must not see it).
+
+### Limits
+
+- Custom mods are **server-side only**; they aren't added to players' client
+  packs. Use catalog mods for anything players need.
+- Beacon installs released jars; it doesn't build from source. Publish a
+  release (a private one works) and point Beacon at it.
+- A jar can be up to 256 MB, and each source keeps its 10 most recent
+  versions.
