@@ -1,13 +1,14 @@
-// Reads a player's live position + dimension over RCON, reusing the same
+// Reads a player's live position + dimension through the server console, reusing the same
 // vanilla `data get entity` queries and NBT parsers the Vantage live-player
 // poller uses. No mod required: this is plain server-command output.
 
 import { parseNbtString } from "../player-vitals.js";
-import type { PlayerLocation, RconExec } from "./types.js";
+import type { CommandRunner } from "../server/index.js";
+import type { PlayerLocation } from "./types.js";
 
 export async function readPlayerLocation(
   mcUsername: string,
-  exec: RconExec,
+  exec: CommandRunner,
 ): Promise<PlayerLocation | null> {
   const [posReply, dimReply] = await Promise.all([
     exec(`data get entity ${mcUsername} Pos`),

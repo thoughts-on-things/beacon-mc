@@ -2,10 +2,9 @@ import {
   pingMinecraftServer,
   type ServerListPingResult,
 } from "@thoughts-on-things/beacon-minecraft/server-list-ping";
-import { RCON_SAFE_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import type { MinecraftServerStatus } from "@beacon/shared/server-status";
 import { getLiveContainerEnv } from "./live-container-env.js";
-import { rconExec } from "./rcon.js";
+import { gameServer, type OnlinePlayers } from "./server/index.js";
 import {
   isSmartSleepPaused,
   observeSmartSleepPlayerCount,
@@ -19,10 +18,11 @@ import {
 // Stealth mode (enable-status=false) makes the server stop answering Server
 // List Pings — by design, to hide from scanners. But that's the same probe
 // Beacon's own dashboard uses, so a naive ping would report the server offline
-// while it's up and joinable. admin-rpc holds a privileged RCON connection on
-// the private Docker network that is independent of enable-status, so the local
-// status path falls back to RCON `list` whenever the ping comes up empty: the
-// server stays hidden from the outside while Beacon keeps full visibility.
+// while it's up and joinable. admin-rpc holds a privileged management
+// connection on the private Docker network that is independent of
+// enable-status, so the local status path falls back to asking the server who
+// is online whenever the ping comes up empty: the server stays hidden from the
+// outside while Beacon keeps full visibility.
 
 // Re-exported for callers (and tests) that flatten MOTD chat components.
 export { descriptionToText } from "@thoughts-on-things/beacon-minecraft/server-list-ping";
@@ -41,10 +41,10 @@ let inflight: Promise<MinecraftServerStatus> | null = null;
 
 // Server-list ping for online state, version, MOTD, and player counts. The
 // no-arg form (web status polling + the presence fallback) targets the local
-// server, falls back to RCON under stealth, and is cached + in-flight-deduped
-// so concurrent polls and multiple open tabs share one probe. Passing explicit
-// options (only tests do) pings that exact address with no RCON fallback and
-// bypasses the cache.
+// server, falls back to the management connection under stealth, and is
+// cached + in-flight-deduped so concurrent polls and multiple open tabs share
+// one probe. Passing explicit options (only tests do) pings that exact address
+// with no fallback and bypasses the cache.
 export async function queryMinecraftStatus(
   opts: QueryOptions = {},
 ): Promise<MinecraftServerStatus> {
@@ -62,9 +62,9 @@ export async function queryMinecraftStatus(
   return value;
 }
 
-// Pure Server List Ping against an explicit address. No RCON fallback: RCON
-// always targets the fixed local server, so it's meaningless for an arbitrary
-// host/port. Used by the explicit-options callers (tests).
+// Pure Server List Ping against an explicit address. No fallback: the
+// management connection always targets the fixed local server, so it's
+// meaningless for an arbitrary host/port. Used by the explicit-options callers (tests).
 async function computeMinecraftStatus(
   opts: QueryOptions,
 ): Promise<MinecraftServerStatus> {
@@ -94,11 +94,12 @@ async function computeMinecraftStatus(
 }
 
 // Injectable seams for `computeLocalStatus`: production wires the real docker
-// inspect / SLP / RCON; tests substitute spies to drive each branch.
+// inspect / SLP / management connection; tests substitute spies to drive each
+// branch.
 export type LocalStatusDeps = {
   liveEnv?: () => Promise<Record<string, string>>;
   ping?: () => Promise<ServerListPingResult>;
-  rconList?: () => Promise<string>;
+  listPlayers?: () => Promise<OnlinePlayers>;
   isPaused?: () => boolean;
   now?: () => number;
   observeSleep?: (
@@ -110,8 +111,9 @@ export type LocalStatusDeps = {
 
 // Status of the single local server, resilient to stealth mode. When the live
 // container has enable-status=false the doomed ping is skipped entirely (it
-// would just burn the timeout) and liveness + counts come from RCON; otherwise
-// it pings, and only probes RCON if the ping fails — which covers the brief
+// would just burn the timeout) and liveness + counts come from the management
+// connection; otherwise it pings, and only asks the server directly if the
+// ping fails — which covers the brief
 // window after a stealth toggle where the live-env cache still reads the old
 // value. Exported for tests.
 export async function computeLocalStatus(
@@ -125,7 +127,7 @@ export async function computeLocalStatus(
   const diagnostics = { host, port, timeoutMs };
 
   const liveEnv = deps.liveEnv ?? (() => getLiveContainerEnv());
-  const rconList = deps.rconList ?? (() => rconExec("list"));
+  const listPlayers = deps.listPlayers ?? (() => gameServer().control.players());
   const ping =
     deps.ping ??
     (() =>
@@ -146,16 +148,16 @@ export async function computeLocalStatus(
   }
 
   if (stealthConfigured) {
-    const viaRcon = await rconStatus(rconList);
-    if (viaRcon) {
-      const sleeping = observeSleep(env, viaRcon.online, nowMs);
-      return onlineFromRcon(viaRcon, envVersion, checkedAt, diagnostics, sleeping);
+    const direct = await controlStatus(listPlayers);
+    if (direct) {
+      const sleeping = observeSleep(env, direct.online, nowMs);
+      return onlineFromControl(direct, envVersion, checkedAt, diagnostics, sleeping);
     }
     return offlineStatus(
       checkedAt,
       diagnostics,
       true,
-      "Server is in stealth mode and unreachable over RCON.",
+      "Server is in stealth mode and unreachable over its management connection.",
     );
   }
 
@@ -165,13 +167,13 @@ export async function computeLocalStatus(
     return onlineFromPing(result, checkedAt, diagnostics, sleeping);
   }
 
-  // Not stealth and the ping failed: most likely down, but confirm over RCON
-  // before declaring offline. This catches the race where stealth was just
+  // Not stealth and the ping failed: most likely down, but ask the server
+  // directly before declaring offline. This catches the race where stealth was just
   // toggled on but the 30s live-env cache still reports enable-status=true.
-  const viaRcon = await rconStatus(rconList);
-  if (viaRcon) {
-    const sleeping = observeSleep(env, viaRcon.online, nowMs);
-    return onlineFromRcon(viaRcon, envVersion, checkedAt, diagnostics, sleeping);
+  const direct = await controlStatus(listPlayers);
+  if (direct) {
+    const sleeping = observeSleep(env, direct.online, nowMs);
+    return onlineFromControl(direct, envVersion, checkedAt, diagnostics, sleeping);
   }
   return offlineStatus(checkedAt, diagnostics, false, result.error);
 }
@@ -188,40 +190,17 @@ type ListCounts = {
   sample: { name: string }[];
 };
 
-// Any reply at all means the server answered RCON, so it's up — even if the
-// count line doesn't parse (a fork that phrases `list` differently). Returns
-// null only when the RCON call itself fails (server down or unreachable).
-async function rconStatus(
-  rconList: () => Promise<string>,
+// Any answer at all means the server is up, even if its counts couldn't be
+// read. Returns null only when the server can't be reached.
+async function controlStatus(
+  listPlayers: () => Promise<OnlinePlayers>,
 ): Promise<ListCounts | null> {
   try {
-    return parseListReply(await rconList());
+    const { online, max, players } = await listPlayers();
+    return { online, max, sample: players.map(({ name }) => ({ name })) };
   } catch {
     return null;
   }
-}
-
-// Parses `list` (and `list uuids`) output:
-//   "There are 2 of a max of 20 players online: Steve, Alex"
-// Counts come from the prefix; names from the tail (any "(uuid)" suffix from
-// `list uuids` is stripped). Missing pieces degrade to null/[] rather than
-// throwing — the caller already knows the server is up.
-export function parseListReply(reply: string): ListCounts {
-  const counts = reply.match(
-    /There are\s+(\d+)\s+of a max of\s+(\d+)\s+players online/i,
-  );
-  const online = counts ? Number(counts[1]) : null;
-  const max = counts ? Number(counts[2]) : null;
-  const colon = reply.indexOf(":");
-  const tail = colon === -1 ? "" : reply.slice(colon + 1).trim();
-  const sample = tail
-    ? tail
-        .split(",")
-        .map((part) => part.trim().replace(/\s*\(.*\)$/, ""))
-        .filter((name) => RCON_SAFE_PLAYER_NAME_RE.test(name))
-        .map((name) => ({ name }))
-    : [];
-  return { online, max, sample };
 }
 
 function onlineFromPing(
@@ -245,7 +224,7 @@ function onlineFromPing(
   };
 }
 
-function onlineFromRcon(
+function onlineFromControl(
   counts: ListCounts,
   envVersion: string | null,
   checkedAt: string,
@@ -254,11 +233,11 @@ function onlineFromRcon(
 ): MinecraftServerStatus {
   return {
     status: "online",
-    source: sleeping ? "sleep" : "rcon",
+    source: sleeping ? "sleep" : "control",
     sleeping,
     stealth: true,
     checkedAt,
-    // RCON gives no round-trip latency or MOTD; the running version comes from
+    // A direct answer has no round-trip latency or MOTD; the running version comes from
     // the live container env instead of the (suppressed) ping payload.
     latencyMs: null,
     version: { name: envVersion, protocol: null },

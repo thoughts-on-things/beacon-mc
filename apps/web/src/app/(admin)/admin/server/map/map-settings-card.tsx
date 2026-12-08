@@ -328,7 +328,7 @@ export function MapSettingsPanel({ current }: { current: MapPanelConfig }) {
           />
         }
         htmlFor="map-live-players"
-        hint="Draw the people who are online where they are standing, with a roster that flies the camera to them. Beacon publishes the positions itself over RCON — nothing is read from player save files, spectators are left out, and the roster never reaches the public Atlas map. Tell your players the map exists."
+        hint="Draw the people who are online where they are standing, with a roster that flies the camera to them. Beacon reads the positions from the server itself — nothing is read from player save files, spectators are left out, and the roster never reaches the public Atlas map. Tell your players the map exists."
       >
         <ToggleRow
           id="map-live-players"
@@ -524,8 +524,8 @@ export function MapSettingsPanel({ current }: { current: MapPanelConfig }) {
         htmlFor="map-flush"
         hint={
           mode === "live"
-            ? "Nudge loaded chunks to disk (a gentle save-all) on the save cadence so terrain built by online players streams to the map promptly instead of waiting for the game's autosave. The save is asynchronous, so the cost is minimal. Turn off only if you want zero map-driven RCON traffic."
-            : "Nudge loaded chunks to disk (a gentle save-all) before each render so terrain built by online players appears within a render interval instead of waiting for the game's autosave. On by default; the save is asynchronous, so the cost is minimal. Turn off only if you want zero map-driven RCON traffic."
+            ? "Nudge loaded chunks to disk (a gentle save-all) on the save cadence so terrain built by online players streams to the map promptly instead of waiting for the game's autosave. The save is asynchronous, so the cost is minimal. Turn off only if you want zero map-driven server commands."
+            : "Nudge loaded chunks to disk (a gentle save-all) before each render so terrain built by online players appears within a render interval instead of waiting for the game's autosave. On by default; the save is asynchronous, so the cost is minimal. Turn off only if you want zero map-driven server commands."
         }
       >
         <ToggleRow id="map-flush" checked={flush} onChange={setFlush} />

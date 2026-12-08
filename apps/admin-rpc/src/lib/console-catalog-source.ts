@@ -1,8 +1,8 @@
 // Harvests the live command vocabulary from the running server so the console's
 // autocomplete knows about plugin/mod commands, not just the static vanilla
-// catalog. There is no RCON verb for "list commands" (RCON can't expose the
-// Brigadier tree the in-game client tab-completes against), so we do the next
-// best thing: run `/help` and scrape the command names out of the reply.
+// catalog. A server console has no "list commands" request (it can't expose
+// the Brigadier tree the in-game client tab-completes against), so we do the
+// next best thing: run `/help` and scrape the command names out of the reply.
 //
 // `/help` shape varies by loader:
 //   • vanilla / Fabric / Forge walk the server command dispatcher and print one
@@ -13,7 +13,7 @@
 // The result is cached for a few minutes: the command vocabulary is effectively
 // static at runtime, so polling clients never re-hit the server.
 
-import { rconExecOrUnavailable } from "./rcon.js";
+import type { CommandRunner } from "./server/index.js";
 
 export type CommandHarvest = {
   commands: string[];
@@ -24,9 +24,7 @@ export type CommandHarvest = {
   queried: boolean;
 };
 
-type RconExec = (command: string) => Promise<string>;
-
-// Command vocab barely changes at runtime; a long TTL keeps RCON quiet.
+// Command vocab barely changes at runtime; a long TTL keeps the console quiet.
 const HARVEST_TTL_MS = 5 * 60_000;
 // Bound the page-walk on chatty Bukkit help indexes.
 const MAX_EXTRA_PAGES = 25;
@@ -69,7 +67,7 @@ export function _resetHarvestCacheForTests(): void {
 }
 
 export async function harvestServerCommands(
-  exec: RconExec = rconExecOrUnavailable,
+  exec: CommandRunner,
   now: () => number = Date.now,
 ): Promise<CommandHarvest> {
   const t = now();

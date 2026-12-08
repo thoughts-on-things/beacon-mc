@@ -202,7 +202,7 @@ export default async function ServerActivityPage() {
               </li>
               <li className="flex gap-2">
                 <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
-                If healthcheck or RCON verification fails, the last 50 lines of
+                If the healthcheck or server verification fails, the last 50 lines of
                 container output are captured for diagnosis.
               </li>
             </ul>

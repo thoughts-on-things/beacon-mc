@@ -24,7 +24,7 @@ export default async function ConsolePage() {
           </>
         }
         title="Console"
-        description="A live Minecraft server console. Run any server command over RCON and watch the server's output stream in real time. Every command is recorded in the audit log."
+        description="A live Minecraft server console. Run any server command and watch the server's output stream in real time. Every command is recorded in the audit log."
       />
       <ConsoleTerminal
         initialLog={initialLog}

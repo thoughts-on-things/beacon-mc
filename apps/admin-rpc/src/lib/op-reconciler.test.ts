@@ -7,7 +7,8 @@ import { eq } from "drizzle-orm";
 import { user, userProfile } from "@beacon/shared/db";
 import { runMigrations } from "../db/migrate.js";
 import { createDb, type DB } from "../db/client.js";
-import { RconUnavailableError } from "./rcon.js";
+import { ServerUnavailableError } from "./server/index.js";
+import { fakeServer } from "../test-support/fake-server.js";
 import type { ServerOp } from "./ops-file.js";
 import { reconcileOpsOnce, startOpReconciler } from "./op-reconciler.js";
 
@@ -77,10 +78,10 @@ test("ops an intended admin missing from the server and marks them synced", asyn
     const summary = await reconcileOpsOnce({
       db,
       readOps: () => [],
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "Made alice a server operator";
-      },
+      }),
       now: () => NOW,
       log: () => {},
     });
@@ -102,10 +103,10 @@ test("does not re-op an admin already present in ops.json (matched by uuid)", as
     const summary = await reconcileOpsOnce({
       db,
       readOps: () => [{ uuid, name: "alice", level: 4 }],
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "ok";
-      },
+      }),
       now: () => NOW,
       log: () => {},
     });
@@ -132,11 +133,11 @@ test("deops a server operator who isn't an intended operator", async () => {
     const summary = await reconcileOpsOnce({
       db,
       readOps: () => [ghost],
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         if (cmd.startsWith("op ")) return "Made alice a server operator";
         return "Made ghost no longer a server operator";
-      },
+      }),
       now: () => NOW,
       log: () => {},
     });
@@ -157,10 +158,10 @@ test("deops an admin who opted out, even when they are the only admin", async ()
     const summary = await reconcileOpsOnce({
       db,
       readOps: () => [{ uuid, name: "bob", level: 4 }],
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "Made bob no longer a server operator";
-      },
+      }),
       now: () => NOW,
       log: () => {},
     });
@@ -184,10 +185,10 @@ test("ignores non-admins entirely (only admins are eligible operators)", async (
     const summary = await reconcileOpsOnce({
       db,
       readOps: () => [],
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "ok";
-      },
+      }),
       now: () => NOW,
       log: () => {},
     });
@@ -207,9 +208,9 @@ test("changes nothing when the server is unreachable", async () => {
     const summary = await reconcileOpsOnce({
       db,
       readOps: () => [],
-      rconExec: async () => {
-        throw new RconUnavailableError("Minecraft server unreachable");
-      },
+      server: fakeServer(async () => {
+        throw new ServerUnavailableError("Minecraft server unreachable");
+      }),
       now: () => NOW,
       log: () => {},
     });
@@ -233,10 +234,10 @@ test("refuses to deop everyone when there are no approved admins (restoring stat
         { uuid: "11111111-0000-0000-0000-000000000000", name: "alice", level: 4 },
         { uuid: "22222222-0000-0000-0000-000000000000", name: "bob", level: 4 },
       ],
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "ok";
-      },
+      }),
       now: () => NOW,
       log: () => {},
     });
@@ -256,10 +257,10 @@ test("ops the intended set but skips removals when ops.json can't be read", asyn
     const summary = await reconcileOpsOnce({
       db,
       readOps: () => null, // unreadable
-      rconExec: async (cmd) => {
+      server: fakeServer(async (cmd) => {
         calls.push(cmd);
         return "Made alice a server operator";
-      },
+      }),
       now: () => NOW,
       log: () => {},
     });
@@ -285,7 +286,7 @@ test("trigger coalesces concurrent runs into one in-flight plus one trailing", a
   const reconciler = startOpReconciler({
     db,
     readOps: () => [],
-    rconExec: async (cmd) => {
+    server: fakeServer(async (cmd) => {
       if (cmd.startsWith("op ")) {
         opCalls++;
         if (firstCall) {
@@ -295,7 +296,7 @@ test("trigger coalesces concurrent runs into one in-flight plus one trailing", a
         return "Made alice a server operator";
       }
       return "ok";
-    },
+    }),
     now: () => NOW,
     log: () => {},
   });

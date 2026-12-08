@@ -7,6 +7,7 @@ import {
   focusDocument,
   focusPointsFromRoster,
 } from "./map-focus.js";
+import { fakeServer } from "../test-support/fake-server.js";
 
 const player = (
   name: string,
@@ -80,10 +81,11 @@ test("focusPointsFromRoster keeps a player whose dimension didn't parse", () => 
 test("collectFocusPoints returns nothing when the server is empty", async () => {
   const points = await collectFocusPoints({
     tileChunks: 8,
-    exec: async (command) =>
+    server: fakeServer(async (command) =>
       command === "list uuids"
         ? "There are 0 of a max of 20 players online:"
         : "No entity was found",
+    ),
   });
   assert.deepEqual(points, []);
   assert.equal(focusDocument(points), '{"points":[]}\n');

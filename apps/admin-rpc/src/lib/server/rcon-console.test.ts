@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import { RconError, type Rcon } from "rcon-client";
-import { asUnavailable, registerLifecycleListeners, RconUnavailableError } from "./rcon.js";
+import { asUnavailable, registerLifecycleListeners } from "./rcon-console.js";
+import { ServerUnavailableError } from "./errors.js";
 
 // `EventEmitter` stands in for the rcon-client `Rcon` (which extends it); the
 // cast keeps the helper's real signature while letting us drive events.
@@ -33,10 +34,10 @@ function thrown(fn: () => never): unknown {
   assert.fail("expected a throw");
 }
 
-test("connection-level RconErrors surface as RconUnavailableError", () => {
+test("connection-level RconErrors surface as ServerUnavailableError", () => {
   for (const code of ["CONNECTION_FAILED", "CONNECTION_LOST", "CLOSED"] as const) {
     const err = thrown(() => asUnavailable(new RconError(code, "gone")));
-    assert.ok(err instanceof RconUnavailableError, `${code} must map to unavailable`);
+    assert.ok(err instanceof ServerUnavailableError, `${code} must map to unavailable`);
   }
 });
 

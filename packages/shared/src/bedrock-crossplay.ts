@@ -16,7 +16,7 @@
 // so no Geyser config file needs writing.
 
 import { compareMinecraftReleaseVersions } from "./minecraft-version.js";
-import { resolveActiveLoader, type LoaderId } from "./server-loader.js";
+import { loaderSupports, resolveActiveLoader } from "./server-loader.js";
 
 export const BEDROCK_CROSSPLAY_ENV_KEY = "BEACON_BEDROCK_CROSSPLAY";
 
@@ -37,11 +37,6 @@ export const BEDROCK_CROSSPLAY_PLUGIN_URLS = [
   FLOODGATE_PLUGIN_URL,
 ] as const;
 
-// Loaders the toggle supports. Geyser + Floodgate ship Spigot builds that run
-// on Paper and Purpur. Fabric/NeoForge builds exist but only for the newest
-// Minecraft release; Folia and vanilla are out.
-const SUPPORTED_LOADERS: ReadonlySet<LoaderId> = new Set(["paper", "purpur"]);
-
 // The oldest Java release the latest Geyser build accepts. Geyser tracks only
 // current Java releases and needs ViaVersion to reach older servers, which
 // Beacon doesn't manage, so crossplay is refused below this. Bump it with the
@@ -56,7 +51,10 @@ export const GEYSER_MIN_JAVA_VERSION = "26.3";
 export function bedrockCrossplayBlocker(
   env: Record<string, string>,
 ): string | null {
-  if (!SUPPORTED_LOADERS.has(resolveActiveLoader(env).id)) {
+  // Geyser + Floodgate ship Spigot builds that run on Paper and Purpur.
+  // Fabric/NeoForge builds exist but only for the newest Minecraft release;
+  // Folia and vanilla are out.
+  if (!loaderSupports(resolveActiveLoader(env), "geyserCrossplay")) {
     return "Bedrock crossplay needs a Paper or Purpur server.";
   }
   const version = env.VERSION?.trim() ?? "";

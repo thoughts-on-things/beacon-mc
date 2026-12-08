@@ -23,17 +23,19 @@ export const MC_USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 // name, so the prefix keeps the two namespaces apart.
 //
 // Any in-game player name: a Java name, or a Floodgate Bedrock name. A regex
-// *source* so log/RCON parsers can embed it in larger patterns; anchor it
+// *source* so log and console parsers can embed it in larger patterns; anchor it
 // yourself (or use MC_PLAYER_NAME_RE).
 export const MC_PLAYER_NAME_PATTERN =
   String.raw`(?:\.[A-Za-z0-9_]{1,15}|[A-Za-z0-9_]{3,16})`;
 export const MC_PLAYER_NAME_RE = new RegExp(`^${MC_PLAYER_NAME_PATTERN}$`);
 
-// The RCON injection boundary: a name interpolated into a console command
+// The console injection boundary: a name interpolated into a server command
 // must be a single token of safe characters. Deliberately looser on length
 // than MC_PLAYER_NAME_RE (legacy Java names can be shorter than 3), because
 // its job is safety, not validity.
-export const RCON_SAFE_PLAYER_NAME_RE = /^\.?[A-Za-z0-9_]{1,16}$/;
+export const COMMAND_SAFE_PLAYER_NAME_RE = /^\.?[A-Za-z0-9_]{1,16}$/;
+/** @deprecated Renamed to `COMMAND_SAFE_PLAYER_NAME_RE`. */
+export const RCON_SAFE_PLAYER_NAME_RE = COMMAND_SAFE_PLAYER_NAME_RE;
 const HEX_32_RE = /^[0-9a-f]{32}$/;
 const DEFAULT_TIMEOUT_MS = 3000;
 

@@ -1,52 +1,43 @@
-import { RconUnavailableError, rconExecOrUnavailable } from "../lib/rcon.js";
+import {
+  gameServer,
+  ServerUnavailableError,
+  type TextComponentObject,
+} from "../lib/server/index.js";
 import {
   getChatAnnouncerConfig,
   setChatAnnouncerConfig,
 } from "@beacon/shared/chat-announcer-service";
 import { defineVerb } from "./registry.js";
 
-// Tests inject a stub to exercise the unavailable branch without standing up
-// a real RCON. In prod this always points at the real RCON connection.
-type RconExec = (command: string) => Promise<string>;
-let rconExec: RconExec = rconExecOrUnavailable;
-
-export function _setRconExecForTests(impl: RconExec): void {
-  rconExec = impl;
-}
-
-export function _resetRconExecForTests(): void {
-  rconExec = rconExecOrUnavailable;
-}
-
-// `[Web] <name>: <body>` rendered as a JSON `tellraw` payload to every
-// online player. JSON-encoding each component neutralises quotes/backslashes
-// in user input: that's the only injection surface on this path.
-export function buildTellrawJson(args: {
+// `[Web] <name>: <body>` as a JSON text component. Each piece is its own text
+// node, so quotes and backslashes in user input stay data: that's the only
+// injection surface on this path.
+export function webChatMessage(args: {
   authorDisplayName: string;
   authorMcUsername: string | null;
   body: string;
-}): string {
-  const components = [
+}): TextComponentObject[] {
+  return [
     { text: "[Web] ", color: "gray" },
     {
-      text: `${args.authorDisplayName}`,
+      text: args.authorDisplayName,
       color: args.authorMcUsername ? "green" : "aqua",
     },
     { text: ": ", color: "gray" },
     { text: args.body, color: "white" },
   ];
-  return JSON.stringify(components);
 }
 
 export const bridgeSay = defineVerb(
   "chat.bridgeSay",
   async ({ body, authorDisplayName, authorMcUsername }) => {
-    const payload = buildTellrawJson({ body, authorDisplayName, authorMcUsername });
     try {
-      await rconExec(`tellraw @a ${payload}`);
+      await gameServer().control.broadcast(
+        webChatMessage({ body, authorDisplayName, authorMcUsername }),
+      );
       return { bridged: true };
     } catch (err) {
-      if (err instanceof RconUnavailableError) {
+      if (err instanceof ServerUnavailableError) {
         return { bridged: false, reason: "unavailable" as const };
       }
       // Anything else is a programming error: let the router 500/audit it.

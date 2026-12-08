@@ -58,13 +58,26 @@ const PHASE_LABELS: Record<string, string> = {
   creating: "Recreating container",
   starting: "Starting",
   "waiting-healthcheck": "Booting",
-  "verifying-rcon": "Verifying connection",
+  "verifying-server": "Verifying connection",
   "verifying-stop": "Saving world",
   done: "Ready",
   running: "Working",
 };
 
+// Phase keys that were renamed, so operations recorded before the rename
+// still render. `verifying-rcon` became `verifying-server` when the check
+// stopped being RCON-specific.
+const LEGACY_PHASES: Record<string, string> = {
+  "verifying-rcon": "verifying-server",
+};
+
+export function normalizeOperationPhase(phase: string): string;
+export function normalizeOperationPhase(phase: string | null): string | null;
+export function normalizeOperationPhase(phase: string | null): string | null {
+  return phase === null ? null : (LEGACY_PHASES[phase] ?? phase);
+}
+
 export function operationPhaseLabel(phase: string | null): string | null {
   if (!phase) return null;
-  return PHASE_LABELS[phase] ?? null;
+  return PHASE_LABELS[normalizeOperationPhase(phase)] ?? null;
 }

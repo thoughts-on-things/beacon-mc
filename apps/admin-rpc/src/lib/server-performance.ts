@@ -9,35 +9,11 @@ import type {
 } from "@beacon/shared/server-performance";
 import { minecraftMemoryLimit } from "@beacon/shared/memory";
 import { MINECRAFT_HEAP_ENV_KEYS } from "@beacon/shared/server-env-spec";
-import { parseTps } from "./world-pulse.js";
-import { rconExecOrUnavailable } from "./rcon.js";
+import { gameServer, type CommandRunner } from "./server/index.js";
+import { readMspt, readTps } from "./server/tick-metrics.js";
 import { createDockerClient, parseInspect } from "./docker.js";
 import { queryMinecraftStatus } from "./minecraft-status.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
-
-// Strip Minecraft's legacy §-prefixed formatting codes from RCON replies.
-function stripFormatting(raw: string): string {
-  return raw.replace(/§./g, "");
-}
-
-// Paper's `mspt` reply reports avg/min/max tick times across three
-// windows, e.g. "Server tick times (avg/min/max) from last 5s, 10s, 1m:
-// 4.32/3.10/8.40, 4.50/3.20/9.10, 4.60/3.30/12.0". The literal header
-// "(avg/min/max)" carries no digits so it never matches; we take the
-// first numeric N/N/N triple: the most recent (5s) window. Returns null
-// on any malformed read (older Paper without the command, RCON noise).
-export function parseMspt(raw: string): ServerMspt | null {
-  const clean = stripFormatting(raw);
-  const match = clean.match(
-    /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/,
-  );
-  if (!match) return null;
-  const avg = Number(match[1]);
-  const min = Number(match[2]);
-  const max = Number(match[3]);
-  if (![avg, min, max].every(Number.isFinite)) return null;
-  return { avg, min, max };
-}
 
 // "2G" / "4096M" / "2048" → bytes. itzg accepts a JVM-style size suffix
 // (G/M/K, case-insensitive); a bare number is megabytes per the image.
@@ -263,10 +239,8 @@ function formatMiB(bytes: number): string {
   return `${Math.round(bytes / 2 ** 20)}M`;
 }
 
-type RconExec = (command: string) => Promise<string>;
-
 export type PerformanceDeps = {
-  exec: RconExec;
+  run: CommandRunner;
   containerName: string;
   // One inspect serves health, uptime, and the container env (itzg tuning
   // keys) — they all come off the same payload, so they're read together
@@ -285,7 +259,7 @@ const CACHE_TTL_MS = 5_000;
 let cached: { value: ServerPerformance; expiresAt: number } | null = null;
 let inflight: Promise<ServerPerformance> | null = null;
 
-// Samples performance + health: tick rate / MSPT over RCON, container
+// Samples performance + health: tick rate / MSPT from the server console, container
 // memory + uptime + health over the Docker socket, a Minecraft ping for
 // reachability, and the env-derived optimization tips. The no-arg form
 // is cached + in-flight-deduped so concurrent dashboard polls collapse
@@ -312,7 +286,7 @@ function realDeps(): PerformanceDeps {
   const containerName = process.env.MINECRAFT_CONTAINER ?? "minecraft";
   const docker = createDockerClient();
   return {
-    exec: rconExecOrUnavailable,
+    run: gameServer().console.run,
     containerName,
     async inspect(name) {
       // Single inspect, three derived facts: health + uptime come off
@@ -376,14 +350,14 @@ async function computeServerPerformance(
 
   let tps: ServerTps | null = null;
   let mspt: ServerMspt | null = null;
-  let rconAvailable = false;
+  let consoleAvailable = false;
   if (!sleeping) {
     try {
-      tps = parseTps(await deps.exec("tps"));
-      mspt = parseMspt(await deps.exec("mspt"));
-      rconAvailable = true;
+      tps = await readTps(deps.run);
+      mspt = await readMspt(deps.run);
+      consoleAvailable = true;
     } catch {
-      rconAvailable = false;
+      consoleAvailable = false;
     }
   }
 
@@ -427,7 +401,7 @@ async function computeServerPerformance(
 
   return {
     checkedAt,
-    rconAvailable,
+    consoleAvailable,
     dockerAvailable,
     minecraftReachable,
     sleeping,

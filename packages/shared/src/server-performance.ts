@@ -1,5 +1,5 @@
 // Performance + health telemetry for the admin `/admin/performance`
-// surface. Sampled from the Minecraft server over RCON (tick health) and
+// surface. Sampled from the Minecraft server's console (tick health) and
 // the Docker socket (container resources). Mirrors `server-pulse`: each
 // metric is independently nullable so a partial read still yields a
 // typed result, and three `*Available` flags say which source answered.
@@ -83,8 +83,8 @@ export type ContainerHealthState =
 export type ServerPerformance = {
   /** ISO timestamp this sample was taken. */
   checkedAt: string;
-  /** RCON answered: `tps` / `mspt` are null when false. */
-  rconAvailable: boolean;
+  /** The game console answered: `tps` / `mspt` are null when false. */
+  consoleAvailable: boolean;
   /** Docker socket answered: `resources` / `uptimeSeconds` /
    *  `containerHealth` are null when false. */
   dockerAvailable: boolean;

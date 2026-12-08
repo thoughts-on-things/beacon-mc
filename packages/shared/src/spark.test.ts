@@ -9,6 +9,9 @@ import {
   SPARK_PROFILE_MAX_SECONDS,
   SPARK_PROFILE_MIN_SECONDS,
 } from "./spark.js";
+import { getLoaderById, type ServerLoader } from "./server-loader.js";
+
+const loader = (id: string): ServerLoader => getLoaderById(id)!;
 
 test("hasSpark detects the spark slug in a MODRINTH_PROJECTS value", () => {
   assert.equal(hasSpark("spark"), true);
@@ -68,20 +71,20 @@ test("parseSparkReportUrl with sparkHostOnly matches only the spark host", () =>
 
 test("sparkBundledWithServer is true only for Paper/Purpur on 1.21+", () => {
   // Paper/Purpur bundle spark from 1.21 on.
-  assert.equal(sparkBundledWithServer("paper", "1.21"), true);
-  assert.equal(sparkBundledWithServer("paper", "1.21.4"), true);
-  assert.equal(sparkBundledWithServer("purpur", "1.21.8"), true);
-  assert.equal(sparkBundledWithServer("paper", "26.1.2"), true);
+  assert.equal(sparkBundledWithServer(loader("paper"), "1.21"), true);
+  assert.equal(sparkBundledWithServer(loader("paper"), "1.21.4"), true);
+  assert.equal(sparkBundledWithServer(loader("purpur"), "1.21.8"), true);
+  assert.equal(sparkBundledWithServer(loader("paper"), "26.1.2"), true);
   // Older Paper predates the bundle.
-  assert.equal(sparkBundledWithServer("paper", "1.20.4"), false);
-  assert.equal(sparkBundledWithServer("purpur", "1.19"), false);
+  assert.equal(sparkBundledWithServer(loader("paper"), "1.20.4"), false);
+  assert.equal(sparkBundledWithServer(loader("purpur"), "1.19"), false);
   // Folia and the mod loaders don't bundle the Modrinth-less plugin via this
   // heuristic (Folia readiness is detected live instead).
-  assert.equal(sparkBundledWithServer("folia", "1.21.4"), false);
-  assert.equal(sparkBundledWithServer("fabric", "1.21.4"), false);
-  assert.equal(sparkBundledWithServer("vanilla", "1.21.4"), false);
+  assert.equal(sparkBundledWithServer(loader("folia"), "1.21.4"), false);
+  assert.equal(sparkBundledWithServer(loader("fabric"), "1.21.4"), false);
+  assert.equal(sparkBundledWithServer(loader("vanilla"), "1.21.4"), false);
   // Unknown / empty versions never claim the bundle.
-  assert.equal(sparkBundledWithServer("paper", ""), false);
-  assert.equal(sparkBundledWithServer("paper", "not-a-version"), false);
-  assert.equal(sparkBundledWithServer("paper", null), false);
+  assert.equal(sparkBundledWithServer(loader("paper"), ""), false);
+  assert.equal(sparkBundledWithServer(loader("paper"), "not-a-version"), false);
+  assert.equal(sparkBundledWithServer(loader("paper"), null), false);
 });

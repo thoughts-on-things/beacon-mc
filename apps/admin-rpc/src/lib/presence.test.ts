@@ -11,8 +11,11 @@ import {
   __resetPresenceCacheForTests,
   defaultFetchOnline,
   getServerPresence,
-  parseListUuids,
 } from "./presence.js";
+import { getLoaderById, type ServerLoader } from "@beacon/shared/server-loader";
+import { parsePlayerList } from "./server/vanilla-control.js";
+
+const loader = (id: string): ServerLoader => getLoaderById(id)!;
 
 function onlineStatus(
   names: string[],
@@ -36,77 +39,47 @@ function onlineStatus(
   };
 }
 
-test("parseListUuids extracts names and uuids from Paper output", () => {
-  const reply =
-    "There are 2 of a max of 20 players online: Steve (8667ba71-b85a-4004-af54-457a9734eed7), Alex (069a79f4-44e9-4726-a5be-fca90e38aaf5)";
-  const players = parseListUuids(reply);
-  assert.equal(players.length, 2);
-  assert.equal(players[0]?.mcUsername, "Steve");
-  assert.equal(players[0]?.mcUuid, "8667ba71-b85a-4004-af54-457a9734eed7");
-  assert.equal(players[1]?.mcUsername, "Alex");
-});
-
-test("parseListUuids handles vanilla output without uuids", () => {
-  const reply = "There are 1 of a max of 20 players online: Steve";
-  const players = parseListUuids(reply);
-  assert.deepEqual(players, [{ mcUsername: "Steve", mcUuid: null }]);
-});
-
-test("parseListUuids keeps Floodgate-prefixed Bedrock players", () => {
-  const reply =
-    "There are 2 of a max of 20 players online: Steve (8667ba71-b85a-4004-af54-457a9734eed7), .BedrockAlex (00000000-0000-0000-0009-01f64f65c7c3)";
-  assert.deepEqual(parseListUuids(reply), [
-    { mcUsername: "Steve", mcUuid: "8667ba71-b85a-4004-af54-457a9734eed7" },
-    { mcUsername: ".BedrockAlex", mcUuid: "00000000-0000-0000-0009-01f64f65c7c3" },
-  ]);
-});
-
-test("parseListUuids returns empty when nobody online", () => {
-  assert.deepEqual(
-    parseListUuids("There are 0 of a max of 20 players online:"),
-    [],
-  );
-});
-
-test("defaultFetchOnline uses `list uuids` on a plugin loader", async () => {
-  let rconCalls = 0;
-  const sample = await defaultFetchOnline("plugin", {
-    rconList: async () => {
-      rconCalls += 1;
-      return "There are 1 of a max of 20 players online: Steve (8667ba71-b85a-4004-af54-457a9734eed7)";
+test("defaultFetchOnline asks the server for its UUID roster where the loader has one", async () => {
+  let rosterCalls = 0;
+  const sample = await defaultFetchOnline(loader("paper"), {
+    listPlayers: async () => {
+      rosterCalls += 1;
+      return parsePlayerList(
+        "There are 1 of a max of 20 players online: Steve (8667ba71-b85a-4004-af54-457a9734eed7)",
+      );
     },
     queryStatus: async () => {
-      throw new Error("status ping should not run when RCON answers");
+      throw new Error("status ping should not run when the server answers");
     },
   });
-  assert.equal(rconCalls, 1);
-  assert.equal(sample?.source, "rcon");
+  assert.equal(rosterCalls, 1);
+  assert.equal(sample?.source, "control");
   assert.equal(sample?.players[0]?.mcUsername, "Steve");
 });
 
-test("defaultFetchOnline skips `list uuids` on a non-plugin loader", async () => {
-  for (const kind of ["mod", "vanilla"] as const) {
-    let rconCalls = 0;
-    const sample = await defaultFetchOnline(kind, {
-      rconList: async () => {
-        rconCalls += 1;
-        return "";
+test("defaultFetchOnline skips the UUID roster on loaders without one", async () => {
+  for (const kind of ["fabric", "vanilla"] as const) {
+    let rosterCalls = 0;
+    const sample = await defaultFetchOnline(loader(kind), {
+      listPlayers: async () => {
+        rosterCalls += 1;
+        return parsePlayerList("");
       },
       queryStatus: async () => onlineStatus(["Steve", "Alex"]),
     });
-    assert.equal(rconCalls, 0, `${kind}: no list uuids issued`);
+    assert.equal(rosterCalls, 0, `${kind}: no roster asked for`);
     assert.equal(sample?.source, "status", `${kind}: degrades to status`);
     assert.equal(sample?.players.length, 2, `${kind}: roster still resolves`);
   }
 });
 
-test("defaultFetchOnline skips RCON while smart sleep is active", async () => {
-  let rconCalls = 0;
-  const sample = await defaultFetchOnline("plugin", {
+test("defaultFetchOnline leaves the server alone while smart sleep is active", async () => {
+  let rosterCalls = 0;
+  const sample = await defaultFetchOnline(loader("paper"), {
     isPaused: () => true,
-    rconList: async () => {
-      rconCalls += 1;
-      return "";
+    listPlayers: async () => {
+      rosterCalls += 1;
+      return parsePlayerList("");
     },
     queryStatus: async () => ({
       ...onlineStatus([]),
@@ -114,7 +87,7 @@ test("defaultFetchOnline skips RCON while smart sleep is active", async () => {
       sleeping: true,
     }),
   });
-  assert.equal(rconCalls, 0);
+  assert.equal(rosterCalls, 0);
   assert.equal(sample?.source, "status");
   assert.deepEqual(sample?.players, []);
 });
@@ -132,7 +105,7 @@ test("getServerPresence joins online players with approved users", async () => {
       bypassCache: true,
       fetchVitals: async () => null,
       fetchOnline: async () => ({
-        source: "rcon",
+        source: "control",
         players: [
           {
             mcUsername: "LuisPlayer",
@@ -143,7 +116,7 @@ test("getServerPresence joins online players with approved users", async () => {
       }),
     });
 
-    assert.equal(first.source, "rcon");
+    assert.equal(first.source, "control");
     assert.equal(first.online.length, 2);
     const luis = first.online.find((p) => p.mcUsername === "LuisPlayer");
     assert.ok(luis);
@@ -165,7 +138,7 @@ test("getServerPresence flips departed players to offline and surfaces them as r
       now: () => t0,
       fetchVitals: async () => null,
       fetchOnline: async () => ({
-        source: "rcon",
+        source: "control",
         players: [
           { mcUsername: "Steve", mcUuid: null },
           { mcUsername: "Alex", mcUuid: null },
@@ -179,7 +152,7 @@ test("getServerPresence flips departed players to offline and surfaces them as r
       now: () => t1,
       fetchVitals: async () => null,
       fetchOnline: async () => ({
-        source: "rcon",
+        source: "control",
         players: [{ mcUsername: "Steve", mcUuid: null }],
       }),
     });
@@ -199,7 +172,7 @@ test("getServerPresence marks all offline when the source is unreachable", async
       bypassCache: true,
       fetchVitals: async () => null,
       fetchOnline: async () => ({
-        source: "rcon",
+        source: "control",
         players: [{ mcUsername: "Steve", mcUuid: null }],
       }),
     });
@@ -218,13 +191,13 @@ test("getServerPresence marks all offline when the source is unreachable", async
   });
 });
 
-test("getServerPresence enriches online RCON players with live vitals", async () => {
+test("getServerPresence enriches online players with live vitals", async () => {
   await withTempDb(async (db) => {
     __resetPresenceCacheForTests();
     const presence = await getServerPresence(db, {
       bypassCache: true,
       fetchOnline: async () => ({
-        source: "rcon",
+        source: "control",
         players: [{ mcUsername: "Steve", mcUuid: null }],
       }),
       fetchVitals: async (name) =>

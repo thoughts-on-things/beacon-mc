@@ -212,6 +212,37 @@ audit/role checks.
   RCON `whitelist add <name>` through `admin-rpc`, which updates the in-memory
   list and file; we never hand-edit the file.
 
+### Server runtimes, capabilities and control
+
+Beacon does not assume one kind of Minecraft server. Two facts in
+`packages/shared/src/server-loader.ts` describe what the active server can do:
+
+- **Runtime** (`SERVER_RUNTIMES`): what runs the server and how Beacon manages
+  it. Today there is one, `itzg` (the itzg/minecraft-server image, configured
+  through env vars, managed over RCON). A runtime names its
+  `ServerControlProtocol`.
+- **Capabilities** (`ServerLoader.capabilities`): optional features a loader
+  has beyond vanilla, such as `tickMetrics` (Paper's `tps`/`mspt`),
+  `rosterUuids`, `bundledSpark` and `geyserCrossplay`. Callers gate on
+  `loaderSupports(loader, capability)`, never on a loader id or `kind`.
+
+Inside `admin-rpc`, everything that talks to the server goes through
+`apps/admin-rpc/src/lib/server/`, reached via `gameServer()`:
+
+- `control` (`ServerControl`) is the typed management surface: ping, online
+  players, allowlist, operators, bans, messages, saves. Mutations return a
+  `ChangeOutcome` (`changed` / `unchanged` / `rejected`) rather than reply
+  text, and an unreachable server rejects with `ServerUnavailableError`.
+- `console` (`GameConsole`) runs raw commands for what only a console can do
+  (the operator console, `data get`, Paper's tick commands, spark, custom chat
+  commands). `exclusive` holds it for a multi-command window.
+
+`vanilla-control.ts` implements `ServerControl` over vanilla commands on any
+console, and `rcon-console.ts` is the RCON transport. A runtime with another
+management protocol (the vanilla Management Protocol, say) adds a transport
+and a `ServerControl` implementation behind `connect()` without touching a
+caller.
+
 ### `admin-rpc` ↔ `web` (map data)
 
 - **Vantage output volume**: `admin-rpc` writes manifests and tiles under

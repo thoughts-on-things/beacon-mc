@@ -13,15 +13,17 @@ import type {
   LinkedPresenceUser,
 } from "@beacon/shared/server-presence";
 import type { MinecraftServerStatus } from "@beacon/shared/server-status";
+import { MC_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import {
-  MC_PLAYER_NAME_PATTERN,
-  MC_PLAYER_NAME_RE,
-} from "@thoughts-on-things/beacon-minecraft/mc-identity";
-import type { LoaderKind, ServerLoader } from "@beacon/shared/server-loader";
+  getLoaderById,
+  loaderSupports,
+  DEFAULT_LOADER_ID,
+  type ServerLoader,
+} from "@beacon/shared/server-loader";
 import type { DB } from "../db/client.js";
 import { queryMinecraftStatus } from "./minecraft-status.js";
 import { readPlayerVitals } from "./player-vitals.js";
-import { rconExec } from "./rcon.js";
+import { gameServer, type OnlinePlayers } from "./server/index.js";
 import { getLiveLoader } from "./live-container-env.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
 
@@ -29,7 +31,7 @@ const CACHE_TTL_MS = 5_000;
 const RECENT_LIMIT = 12;
 
 type OnlineSample = {
-  source: "rcon" | "status";
+  source: "control" | "status";
   players: { mcUsername: string; mcUuid: string | null }[];
 };
 
@@ -41,9 +43,9 @@ export type PresenceQueryOptions = {
   fetchVitals?: (name: string) => Promise<PlayerVitals | null>;
   now?: () => Date;
   bypassCache?: boolean;
-  // The live loader. Drives whether `defaultFetchOnline` issues the
-  // Paper-only `list uuids` command. Resolved from the live container
-  // when omitted; tests pass it (or a `fetchOnline`) explicitly.
+  // The live loader. Drives whether `defaultFetchOnline` asks the server
+  // for its roster with UUIDs. Resolved from the live container when
+  // omitted; tests pass it (or a `fetchOnline`) explicitly.
   loader?: ServerLoader;
 };
 
@@ -58,7 +60,7 @@ export async function getServerPresence(
   }
 
   // Resolve the live loader for the real path so `defaultFetchOnline`
-  // can skip `list uuids` on loaders that lack it. An explicit
+  // can skip the UUID roster on loaders that lack it. An explicit
   // `fetchOnline` bypasses `defaultFetchOnline` entirely, and an
   // explicit `loader` is honoured as-is: both skip the Docker probe.
   const resolved: PresenceQueryOptions =
@@ -80,9 +82,8 @@ async function computePresence(
   db: DB,
   opts: PresenceQueryOptions,
 ): Promise<ServerPresence> {
-  const loaderKind = opts.loader?.kind ?? "plugin";
-  const fetchOnline =
-    opts.fetchOnline ?? (() => defaultFetchOnline(loaderKind));
+  const loader = opts.loader ?? getLoaderById(DEFAULT_LOADER_ID)!;
+  const fetchOnline = opts.fetchOnline ?? (() => defaultFetchOnline(loader));
   const now = opts.now ? opts.now() : new Date();
   const checkedAt = now.toISOString();
 
@@ -127,11 +128,11 @@ async function computePresence(
     )
     .sort((a, b) => a.mcUsername.localeCompare(b.mcUsername));
 
-  // Live vitals come from `data get` over RCON, so they're only attainable
-  // when the online roster itself came from RCON: the status-ping fallback
-  // can't run commands. Each sample is best-effort: a failure leaves that
+  // Live vitals come from `data get` on the game console, so they're only
+  // attainable when the online roster itself came from the server: the
+  // status-ping fallback means it can't be asked. Each sample is best-effort: a failure leaves that
   // player's `vitals` null rather than failing the whole presence call.
-  if (sample?.source === "rcon" && online.length > 0) {
+  if (sample?.source === "control" && online.length > 0) {
     const fetchVitals = opts.fetchVitals ?? readPlayerVitals;
     for (const player of online) {
       player.vitals = await fetchVitals(player.mcUsername);
@@ -152,30 +153,34 @@ async function computePresence(
 // Injectable seams for `defaultFetchOnline`: real callers use the
 // module defaults; tests substitute spies to assert which path ran.
 export type FetchOnlineDeps = {
-  rconList?: () => Promise<string>;
+  listPlayers?: () => Promise<OnlinePlayers>;
   queryStatus?: () => Promise<MinecraftServerStatus>;
   isPaused?: () => boolean;
 };
 
-// Resolves the online roster. `list uuids` is a Paper(Bukkit-API) RCON
-// extension (only `plugin`-kind loaders implement it), so on vanilla
-// and the mod loaders this skips straight to the server-list-ping
-// fallback rather than issuing a command that errors. The ping path is
-// loader-agnostic; it yields `source: "status"` (no live vitals), the
-// presence roster's defined degraded state.
+// Resolves the online roster. The UUID roster is a loader capability
+// (`rosterUuids`), so on loaders without it this skips straight to the
+// server-list-ping fallback rather than asking for something that errors.
+// The ping path is loader-agnostic; it yields `source: "status"` (no live
+// vitals), the presence roster's defined degraded state.
 export async function defaultFetchOnline(
-  loaderKind: LoaderKind,
+  loader: ServerLoader,
   deps: FetchOnlineDeps = {},
 ): Promise<OnlineSample | null> {
-  const rconList = deps.rconList ?? (() => rconExec("list uuids"));
+  const listPlayers =
+    deps.listPlayers ?? (() => gameServer().control.players({ uuids: true }));
   const queryStatus = deps.queryStatus ?? queryMinecraftStatus;
   const paused = (deps.isPaused ?? isSmartSleepActive)();
 
-  if (loaderKind === "plugin" && !paused) {
+  if (loaderSupports(loader, "rosterUuids") && !paused) {
     try {
-      return { source: "rcon", players: parseListUuids(await rconList()) };
+      const { players } = await listPlayers();
+      return {
+        source: "control",
+        players: players.map((p) => ({ mcUsername: p.name, mcUuid: p.uuid })),
+      };
     } catch {
-      // Any RCON failure (down or auth) falls through to the status ping.
+      // Any failure (down or auth) falls through to the status ping.
     }
   }
   try {
@@ -195,42 +200,8 @@ export async function defaultFetchOnline(
   }
 }
 
-// One `list uuids` entry: `Name` or `Name (uuid)`. Names include
-// Floodgate-prefixed Bedrock players (e.g. `.Steve`).
-const LIST_ENTRY_RE = new RegExp(
-  String.raw`^(${MC_PLAYER_NAME_PATTERN})(?:\s*\(([0-9a-fA-F-]{32,36})\))?$`,
-);
-
-export function parseListUuids(reply: string): {
-  mcUsername: string;
-  mcUuid: string | null;
-}[] {
-  // Paper outputs `There are 2 of a max of 20 players online: Steve (uuid), Alex (uuid)`.
-  // Vanilla replies similarly. Some forks may omit the UUID parens.
-  const colon = reply.indexOf(":");
-  if (colon === -1) return [];
-  const tail = reply.slice(colon + 1).trim();
-  if (!tail) return [];
-  return tail
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .flatMap((part) => {
-      const match = part.match(LIST_ENTRY_RE);
-      if (!match) return [];
-      const [, name, rawUuid] = match;
-      return [{ mcUsername: name!, mcUuid: rawUuid ? normalizeUuid(rawUuid) : null }];
-    });
-}
-
 function isValidMcUsername(value: string): boolean {
   return MC_PLAYER_NAME_RE.test(value);
-}
-
-function normalizeUuid(raw: string): string {
-  const hex = raw.replace(/-/g, "").toLowerCase();
-  if (hex.length !== 32) return raw;
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function upsertOnline(

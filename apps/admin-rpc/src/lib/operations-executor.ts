@@ -142,6 +142,7 @@ import {
 import { modConfigEqual } from "@beacon/shared/mod-config";
 import { SIMPLE_VOICE_CHAT_PORT } from "@beacon/shared/voice-chat";
 import { BEDROCK_PORT } from "@beacon/shared/bedrock-crossplay";
+import type { ServerControl } from "./server/index.js";
 
 export type OperationContext = {
   operationId: string;
@@ -152,14 +153,10 @@ export type OperationContext = {
   // up the transition without an extra DB poll.
   phase: (label: string, progress?: number | null) => void;
   docker: DockerClient;
-  // Minimal RCON surface: `ping` confirms the server is up;
-  // `broadcast` sends a tellraw to every online player. We use tellraw
-  // (not `say`) because Paper logs `say` back into `latest.log`, which
-  // the chat ingester would then re-broadcast as a duplicate.
-  rcon: {
-    ping(): Promise<void>;
-    broadcast(message: string): Promise<void>;
-  };
+  // The slice of the server's management surface an operation needs: `ping`
+  // confirms Minecraft is back after a boot, `broadcast` warns players before
+  // a restart.
+  server: OperationServer;
   db: DB;
   // Test-injectable wall sleep. Handlers should call this instead of
   // raw `setTimeout` so unit tests can stub it.
@@ -169,6 +166,8 @@ export type OperationContext = {
   // managed-env row has been persisted.
   onManagedEnvApplied?: (event: ManagedEnvAppliedEvent) => Promise<void>;
 };
+
+export type OperationServer = Pick<ServerControl, "ping" | "broadcast">;
 
 export type OperationHandler = (
   ctx: OperationContext,
@@ -182,7 +181,7 @@ export type ManagedEnvAppliedEvent = {
 
 export type ExecutorDeps = {
   docker: DockerClient;
-  rcon: { ping(): Promise<void>; broadcast(message: string): Promise<void> };
+  server: OperationServer;
   handlers: Partial<Record<OperationKind, OperationHandler>>;
   onManagedEnvApplied?: (
     ctx: OperationContext,
@@ -353,7 +352,7 @@ export class OperationsExecutor {
         });
       },
       docker: this.deps.docker,
-      rcon: this.deps.rcon,
+      server: this.deps.server,
       db: this.db,
       sleep: (ms) => this.sleepInterruptibly(ms, signal),
       onManagedEnvApplied: onManagedEnvApplied
@@ -699,7 +698,7 @@ export async function assessVersionDowngrade(opts: {
 // every mod loader) store a world's level.dat and dimensions differently
 // (see worldStorageFamily). The hazard is DIRECTIONAL: switching a
 // Bukkit-written world to a vanilla-family loader boots straight into
-// "Overworld settings missing" and crash-loops until the recreate's RCON
+// "Overworld settings missing" and crash-loops until the recreate's server
 // check times out and rolls back — minutes wasted on a switch that can never
 // load this world. The reverse (vanilla/mod → Paper) is a supported,
 // automatic conversion, so it is NOT blocked (loaderSwitchNeedsWorldMigration
@@ -783,7 +782,7 @@ async function reconcileAllowlistAfterBoot(
     if (!summary) {
       ctx.log("warn", "allowlist reconcile slow; will finish on the next tick");
     } else if (!summary.serverReachable) {
-      ctx.log("info", "allowlist reconcile deferred (server not yet accepting RCON)");
+      ctx.log("info", "allowlist reconcile deferred (server not yet accepting commands)");
     } else {
       ctx.log(
         "info",
@@ -887,16 +886,25 @@ export async function runWarningPhase(
   await broadcastSafely(ctx, `[Admin] ${baseMessage} (now)`);
 }
 
+// The user-visible "Minecraft is back" check. Container health alone can be
+// `none` (an image without a healthcheck); answering a management ping is the
+// application-level confirmation.
+async function verifyServerResponding(ctx: OperationContext): Promise<void> {
+  ctx.phase("verifying-server", 0.9);
+  await ctx.server.ping();
+  ctx.log("info", "server ping ok: Minecraft is accepting commands");
+}
+
 async function broadcastSafely(
   ctx: OperationContext,
   message: string,
 ): Promise<void> {
   try {
-    await ctx.rcon.broadcast(message);
+    await ctx.server.broadcast({ text: message, color: "yellow", bold: true });
     ctx.log("info", `broadcast: ${message}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    // Warning broadcasts are best-effort: if RCON is down the
+    // Warning broadcasts are best-effort: if the server is down the
     // operation itself will catch it later. Don't fail the op just
     // because we couldn't message players.
     ctx.log("warn", `broadcast failed (continuing): ${msg}`);
@@ -971,12 +979,8 @@ export const lifecycleRestartHandler: OperationHandler = async (ctx) => {
     throw new Error("container unhealthy after restart");
   }
 
-  // 4. RCON is the user-visible "MC is back" check. Health alone can be
-  //    `none` (image without healthcheck): RCON ping is the
-  //    application-level confirmation.
-  ctx.phase("verifying-rcon", 0.9);
-  await ctx.rcon.ping();
-  ctx.log("info", "RCON ping ok: Minecraft is accepting commands");
+  // 4. The user-visible "MC is back" check.
+  await verifyServerResponding(ctx);
 
   await reconcileAllowlistAfterBoot(ctx);
 
@@ -1050,9 +1054,9 @@ export const lifecycleStopHandler: OperationHandler = async (ctx) => {
   };
 };
 
-// Starts a stopped Minecraft container and verifies it is accepting RCON
+// Starts a stopped Minecraft container and verifies it is accepting commands
 // commands. Idempotent: if the container is already running we still
-// run the healthcheck + RCON ping so the operation log includes a
+// run the healthcheck + server ping so the operation log includes a
 // confirmed "we checked" record.
 // Commit the recreate's desired state to the db: the active loadout's
 // write-through (if the edit changed anything it owns), the active pointer (on
@@ -1177,7 +1181,7 @@ async function resetAbandonedProperties(
 //      forward HostConfig + Networking (every network, with aliases)
 //      verbatim from the inspect via EndpointsConfig.
 //   7. Start the new container.
-//   8. Wait for healthy + RCON ping.
+//   8. Wait for healthy + server ping.
 //   9. Commit the desired state (commitDesiredState): the active loadout's
 //      write-through (the edit), the active pointer (on an activate), and the
 //      managed-env cache — only now, once the new container is verified
@@ -1869,7 +1873,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
         tail: string;
       };
 
-  // One create → start → healthcheck → RCON attempt on `image`. Never rolls
+  // One create → start → healthcheck → ping attempt on `image`. Never rolls
   // back itself: returns a structured outcome so the caller can self-heal once
   // before deciding to restore the previous container.
   const attemptBoot = async (image: string): Promise<AttemptOutcome> => {
@@ -1922,7 +1926,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     }
 
     // Stream the booting container's logs into the operation log across the
-    // healthcheck wait and the RCON verify, so the activity page shows real
+    // healthcheck wait and the server verify, so the activity page shows real
     // boot progress instead of a frozen `→ waiting-healthcheck`.
     return await withBootLogStream(ctx, containerName, async () => {
       let after: ContainerInspect;
@@ -1963,21 +1967,19 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
         };
       }
 
-      ctx.phase("verifying-rcon", 0.9);
       try {
-        await ctx.rcon.ping();
+        await verifyServerResponding(ctx);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         return {
           ok: false,
           booted: true,
-          logMsg: `new container never accepted RCON: ${msg}`,
-          publicMsg: `recreated container never accepted RCON: ${msg}`,
-          why: "RCON verification failed",
+          logMsg: `new container never answered the server ping: ${msg}`,
+          publicMsg: `recreated server never answered: ${msg}`,
+          why: "server verification failed",
           tail: await tailOrNote(),
         };
       }
-      ctx.log("info", "RCON ping ok: Minecraft is accepting commands");
       return { ok: true, after };
     });
   };
@@ -2006,7 +2008,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // Apply the pending policy immediately before boot and pin the coordinator
   // to it until Docker inspect observes the new mode. Its live-env cache can
   // still contain the old container for 30s; without this lease that stale
-  // tick could undo the marker while health/RCON verification is in progress.
+  // tick could undo the marker while health/server verification is in progress.
   const smartSleepPolicy = stageSmartSleepPolicy(newEnvMap, dataDir);
   let outcome: AttemptOutcome;
   try {
@@ -2099,7 +2101,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     );
     await rollbackToOld(outcome.why);
     smartSleepPolicy.cancel(liveEnv);
-    // Turn the opaque RCON/healthcheck error into an actionable one when the
+    // Turn the opaque ping/healthcheck error into an actionable one when the
     // boot log proves the world carries symlinks Minecraft won't load.
     const forbidden = outcome.tail
       ? detectForbiddenSymlinkFromLog(outcome.tail)
@@ -2427,9 +2429,7 @@ export const lifecycleStartHandler: OperationHandler = async (ctx) => {
     throw startFailure("container unhealthy after start", tail);
   }
 
-  ctx.phase("verifying-rcon", 0.9);
-  await ctx.rcon.ping();
-  ctx.log("info", "RCON ping ok: Minecraft is accepting commands");
+  await verifyServerResponding(ctx);
 
   await reconcileAllowlistAfterBoot(ctx);
 

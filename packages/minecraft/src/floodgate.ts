@@ -56,7 +56,7 @@ export function isFloodgateUuid(uuid: string): boolean {
  * The in-game name Floodgate gives a Bedrock player: the prefix plus the
  * gamertag truncated so the whole name fits Minecraft's 16 characters, with
  * spaces replaced by underscores. Any other character a gamertag can't put in
- * a Java name is dropped, so the result is always RCON-safe.
+ * a Java name is dropped, so the result is always safe in a command.
  */
 export function floodgatePlayerName(gamertag: string): string {
   const room = MAX_PLAYER_NAME_LENGTH - FLOODGATE_USERNAME_PREFIX.length;

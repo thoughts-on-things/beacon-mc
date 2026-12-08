@@ -96,7 +96,7 @@ import {
   parseServerModsSelection,
   serializeServerModsEnv,
 } from "@beacon/shared/server-mods-service";
-import { rconExecOrUnavailable, rconDisconnect } from "./lib/rcon.js";
+import { closeServerConnection, gameServer } from "./lib/server/index.js";
 import {
   adminExists,
   provisionAdminClaim,
@@ -152,7 +152,7 @@ const backupCreateHandler = makeBackupCreateHandler({
   dataDir: mcDataDir,
   backupsDir,
   worldCapturer,
-  rconCommand: rconExecOrUnavailable,
+  control: gameServer().control,
   listRemotes: () => getBackupRemotes(db),
   uploadRemote: s3UploadBackup,
   forgetResticWorlds,
@@ -252,24 +252,7 @@ function mapManagedEnvRefreshReason(
 
 const executor = new OperationsExecutor(db, {
   docker,
-  rcon: {
-    async ping() {
-      // `list` is a cheap read that confirms RCON is up and the server
-      // is accepting commands. Any RCON-up command would do.
-      await rconExecOrUnavailable("list");
-    },
-    async broadcast(message: string) {
-      // `tellraw @a` is intentional: `say` would be logged into
-      // `latest.log` and the chat ingester would then double-broadcast
-      // the warning into web chat. tellraw is silent in the log.
-      const payload = JSON.stringify({
-        text: message,
-        color: "yellow",
-        bold: true,
-      });
-      await rconExecOrUnavailable(`tellraw @a ${payload}`);
-    },
-  },
+  server: gameServer().control,
   onManagedEnvApplied: async (ctx, event) => {
     const reason = mapManagedEnvRefreshReason(event.previous, event.next);
     if (!reason) return;
@@ -819,7 +802,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     });
   });
 
-  await rconDisconnect();
+  await closeServerConnection();
 
   try {
     // drizzle's `better-sqlite3` driver exposes the underlying handle.

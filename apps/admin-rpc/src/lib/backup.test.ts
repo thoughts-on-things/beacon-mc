@@ -28,8 +28,12 @@ import {
   type SnapshotManifest,
 } from "@beacon/shared/snapshot-manifest";
 import type { BackupRemote } from "@beacon/shared/backup-remotes-service";
+import type { CommandRunner } from "./server/index.js";
+import { fakeServer } from "../test-support/fake-server.js";
 import type { OperationContext, OperationHandler } from "./operations-executor.js";
 import { writeWorldLevelDat } from "./level-dat-fixture.js";
+
+const consoleControl = (run: CommandRunner) => fakeServer(run).control;
 
 // ---- backupStamp / snapshotId ----
 
@@ -68,7 +72,7 @@ function harness(args: unknown = {}): Harness {
       logs.push({ level, message });
     },
     docker: {} as never,
-    rcon: {} as never,
+    server: {} as never,
     db: {} as never,
     sleep: async () => {},
   } as unknown as OperationContext;
@@ -231,7 +235,7 @@ test("listSnapshots returns an empty list for a missing directory", async () => 
 test("full snapshot runs save-off → flush → archive → save-on and writes a manifest", async () => {
   const { dataDir, backupsDir, cleanup } = tempDirs();
   try {
-    const rconCalls: string[] = [];
+    const commands: string[] = [];
     const archiver: BackupArchiver = async ({ outPath, paths }) => {
       assert.ok(paths.includes("world"));
       writeFileSync(outPath, "fake-world-archive");
@@ -240,16 +244,16 @@ test("full snapshot runs save-off → flush → archive → save-on and writes a
       dataDir,
       backupsDir,
       archiver,
-      rconCommand: async (cmd) => {
-        rconCalls.push(cmd);
+      control: consoleControl(async (cmd) => {
+        commands.push(cmd);
         return "ok";
-      },
+      }),
     });
 
     const { ctx, phases } = harness({ kind: "full", trigger: "manual" });
     const manifest = (await handler(ctx)) as SnapshotManifest;
 
-    assert.deepEqual(rconCalls, ["save-off", "save-all flush", "save-on"]);
+    assert.deepEqual(commands, ["save-off", "save-all flush", "save-on"]);
     assert.ok(phases.includes("archiving"));
     assert.ok(phases.includes("writing-manifest"));
     assert.equal(manifest.kind, "full");
@@ -278,7 +282,7 @@ test("full snapshot records the world's real version read from level.dat", async
       dataDir,
       backupsDir,
       archiver: async ({ outPath }) => writeFileSync(outPath, "fake"),
-      rconCommand: async () => "ok",
+      control: consoleControl(async () => "ok"),
     });
     const { ctx } = harness({ kind: "full", trigger: "manual" });
     const manifest = (await handler(ctx)) as SnapshotManifest;
@@ -308,7 +312,7 @@ test("full snapshot also archives config/ when it exists", async () => {
         archivedPaths = paths;
         writeFileSync(outPath, "x");
       },
-      rconCommand: async () => "ok",
+      control: consoleControl(async () => "ok"),
     });
     const manifest = (await handler(harness().ctx)) as SnapshotManifest;
     assert.deepEqual(archivedPaths.sort(), ["config", "world"]);
@@ -331,7 +335,7 @@ test("full snapshot forwards getExcludes to the archiver and records them on the
         writeFileSync(outPath, "x");
       },
       getExcludes: () => excludes,
-      rconCommand: async () => "ok",
+      control: consoleControl(async () => "ok"),
     });
     const manifest = (await handler(harness().ctx)) as SnapshotManifest;
     // The excludes reach tar…
@@ -347,23 +351,23 @@ test("full snapshot forwards getExcludes to the archiver and records them on the
 test("config snapshot skips the world entirely", async () => {
   const { dataDir, backupsDir, cleanup } = tempDirs();
   try {
-    const rconCalls: string[] = [];
+    const commands: string[] = [];
     const handler = makeBackupCreateHandler({
       dataDir,
       backupsDir,
       archiver: async () => {
         throw new Error("archiver must not run for a config snapshot");
       },
-      rconCommand: async (cmd) => {
-        rconCalls.push(cmd);
+      control: consoleControl(async (cmd) => {
+        commands.push(cmd);
         return "ok";
-      },
+      }),
     });
     const { ctx, phases } = harness({ kind: "config" });
     const manifest = (await handler(ctx)) as SnapshotManifest;
     assert.equal(manifest.kind, "config");
     assert.equal(manifest.world, null);
-    assert.deepEqual(rconCalls, [], "no save-dance for a config snapshot");
+    assert.deepEqual(commands, [], "no save-dance for a config snapshot");
     assert.ok(phases.includes("capturing-config"));
     assert.ok(existsSync(join(backupsDir, `${manifest.id}.snapshot.json`)));
   } finally {
@@ -371,22 +375,22 @@ test("config snapshot skips the world entirely", async () => {
   }
 });
 
-test("full snapshot archives directly when RCON is unreachable", async () => {
+test("full snapshot archives directly when the server is unreachable", async () => {
   const { dataDir, backupsDir, cleanup } = tempDirs();
   try {
-    const rconCalls: string[] = [];
+    const commands: string[] = [];
     const handler = makeBackupCreateHandler({
       dataDir,
       backupsDir,
       archiver: async ({ outPath }) => writeFileSync(outPath, "offline"),
-      rconCommand: async (cmd) => {
-        rconCalls.push(cmd);
+      control: consoleControl(async (cmd) => {
+        commands.push(cmd);
         throw new Error("connect ECONNREFUSED");
-      },
+      }),
     });
     const { ctx, logs } = harness();
     const manifest = (await handler(ctx)) as SnapshotManifest;
-    assert.deepEqual(rconCalls, ["save-off"]);
+    assert.deepEqual(commands, ["save-off"]);
     assert.equal(manifest.world!.sizeBytes, "offline".length);
     assert.ok(
       logs.some((l) => l.level === "warn" && /could not pause autosave/.test(l.message)),
@@ -415,20 +419,20 @@ test(
   const { dataDir, backupsDir, cleanup } = tempDirs();
   try {
     chmodSync(backupsDir, 0o555);
-    const rconCalls: string[] = [];
+    const commands: string[] = [];
     const handler = makeBackupCreateHandler({
       dataDir,
       backupsDir,
       archiver: async () => {
         throw new Error("archiver should not run");
       },
-      rconCommand: async (cmd) => {
-        rconCalls.push(cmd);
+      control: consoleControl(async (cmd) => {
+        commands.push(cmd);
         return "ok";
-      },
+      }),
     });
     await assert.rejects(handler(harness().ctx), /backups directory is not writable/);
-    assert.deepEqual(rconCalls, []);
+    assert.deepEqual(commands, []);
   } finally {
     chmodSync(backupsDir, 0o755);
     cleanup();
@@ -438,7 +442,7 @@ test(
 test("full snapshot restores autosave and fails cleanly when the archive fails", async () => {
   const { dataDir, backupsDir, cleanup } = tempDirs();
   try {
-    const rconCalls: string[] = [];
+    const commands: string[] = [];
     const handler = makeBackupCreateHandler({
       dataDir,
       backupsDir,
@@ -446,13 +450,13 @@ test("full snapshot restores autosave and fails cleanly when the archive fails",
         writeFileSync(outPath, "partial");
         throw new Error("disk full");
       },
-      rconCommand: async (cmd) => {
-        rconCalls.push(cmd);
+      control: consoleControl(async (cmd) => {
+        commands.push(cmd);
         return "ok";
-      },
+      }),
     });
     await assert.rejects(handler(harness().ctx), /snapshot archive failed: disk full/);
-    assert.deepEqual(rconCalls, ["save-off", "save-all flush", "save-on"]);
+    assert.deepEqual(commands, ["save-off", "save-all flush", "save-on"]);
     assert.deepEqual(await listSnapshots(backupsDir), [], "partial archive cleaned up");
   } finally {
     cleanup();
@@ -466,10 +470,10 @@ test("full snapshot surfaces a save-on failure after a successful archive", asyn
       dataDir,
       backupsDir,
       archiver: async ({ outPath }) => writeFileSync(outPath, "good"),
-      rconCommand: async (cmd) => {
-        if (cmd === "save-on") throw new Error("rcon dropped");
+      control: consoleControl(async (cmd) => {
+        if (cmd === "save-on") throw new Error("connection dropped");
         return "ok";
-      },
+      }),
     });
     await assert.rejects(handler(harness().ctx), /failed to re-enable autosave/);
   } finally {
@@ -485,7 +489,7 @@ test("full snapshot fails fast when the world directory is missing", async () =>
       dataDir,
       backupsDir,
       archiver: async () => {},
-      rconCommand: async () => "ok",
+      control: consoleControl(async () => "ok"),
     });
     await assert.rejects(handler(harness().ctx), /world directory not found/);
   } finally {
@@ -672,7 +676,7 @@ test("full snapshot prunes to the retention limit after writing", async () => {
       dataDir,
       backupsDir,
       archiver: async ({ outPath }) => writeFileSync(outPath, "x"),
-      rconCommand: async () => "ok",
+      control: consoleControl(async () => "ok"),
       getRetentionPolicy: () => keepLast(2),
     });
     const manifest = (await handler(harness().ctx)) as SnapshotManifest;

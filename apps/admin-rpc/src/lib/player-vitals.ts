@@ -1,7 +1,5 @@
 import type { PlayerVitals } from "@beacon/shared/server-presence";
-import { rconExec } from "./rcon.js";
-
-type RconExec = (command: string) => Promise<string>;
+import { gameServer, type CommandRunner } from "./server/index.js";
 
 // `data get entity <name> <path>` replies
 // "<Name> has the following entity data: <value>". Anything else: an empty
@@ -46,10 +44,10 @@ function stripNamespace(id: string): string {
 // blob) keeps every reply a single stable scalar, no SNBT parsing. The read
 // is all-or-nothing: unless every field parses it returns null, so callers
 // render "no vitals" rather than a partial card padded with zeros. A player
-// who is offline, gone, or hit by an RCON drop mid-sample yields null.
+// who is offline, gone, or hit by a dropped connection mid-sample yields null.
 export async function readPlayerVitals(
   name: string,
-  exec: RconExec = rconExec,
+  exec: CommandRunner = gameServer().console.run,
 ): Promise<PlayerVitals | null> {
   try {
     const health = parseNbtNumber(await exec(`data get entity ${name} Health`));

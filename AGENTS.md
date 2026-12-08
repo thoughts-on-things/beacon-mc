@@ -550,6 +550,14 @@ goes through `admin-rpc` with allowlist + role check + audit log. If a feature
 needs a new privileged operation, add the verb to `admin-rpc`, not the web app.
 Audit logging is not optional. See `ARCHITECTURE.md` for the full rationale.
 
+Inside `admin-rpc`, talk to the Minecraft server only through `gameServer()`
+(`src/lib/server/`): `control` for typed management (allowlist, ops, bans,
+players, messages, saves), `console` for raw commands. Never import the RCON
+transport directly, and gate optional features on `loaderSupports(loader,
+capability)` rather than loader ids. See "Server runtimes, capabilities and
+control" in `ARCHITECTURE.md`. Tests stub the server with
+`fakeServer(run)` from `src/test-support/fake-server.ts`.
+
 ---
 
 ## PR titles, PR bodies and docs feed beacon-mc.io

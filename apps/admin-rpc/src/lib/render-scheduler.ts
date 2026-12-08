@@ -19,7 +19,7 @@ import {
   setMapRenderStarted,
   setMapState,
 } from "./map-status.js";
-import { rconExecOrUnavailable } from "./rcon.js";
+import { gameServer, type ServerControl } from "./server/index.js";
 import { worldLastModifiedMs } from "./worlds-fs.js";
 
 export type RenderSchedulerHandle = { stop: () => Promise<void> };
@@ -30,11 +30,10 @@ export function startRenderScheduler(opts: {
   intervalMs: number;
   flushBeforeRender: boolean;
   // Injection points for tests.
-  exec?: (cmd: string) => Promise<string>;
+  control?: Pick<ServerControl, "save">;
   runPass: RenderPass;
   lastModified?: (dataDir: string, name: string) => Promise<number>;
 }): RenderSchedulerHandle {
-  const exec = opts.exec ?? rconExecOrUnavailable;
   const runPass = opts.runPass;
   const lastModified = opts.lastModified ?? worldLastModifiedMs;
 
@@ -66,7 +65,7 @@ export function startRenderScheduler(opts: {
       // server is offline there's nothing loaded to save.
       if (opts.flushBeforeRender) {
         try {
-          await exec("save-all");
+          await (opts.control ?? gameServer().control).save();
         } catch {
           // MC unreachable / no chunks loaded: render what's on disk.
         }

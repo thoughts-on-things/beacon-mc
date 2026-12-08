@@ -4,7 +4,7 @@ import { requireEnv } from "@beacon/shared/util";
 
 export type { WorldPulse };
 
-// Proxies the admin-rpc `GET /server/pulse` endpoint: `web` holds no RCON
+// Proxies the admin-rpc `GET /server/pulse` endpoint: `web` holds no server
 // credentials, so world telemetry comes back across the privilege boundary.
 // Mirrors `lib/presence.ts`: a network failure degrades to an explicit
 // `available: false` payload rather than throwing.

@@ -5,10 +5,11 @@
 // see a moving player by itself. It offers two sources: the save's own
 // `playerdata/*.dat` (last-known positions, including for people who logged
 // off months ago) and a host feed — a JSON document the privileged process
-// rewrites as often as it likes. admin-rpc is that process: it holds RCON, so
-// it already knows who is online and where they are standing, and it is the
-// only tier allowed to. The feed is deliberately the only source Beacon uses;
-// `vantage server` reads no player files unless asked, and Beacon never asks.
+// rewrites as often as it likes. admin-rpc is that process: it holds the game
+// console, so it already knows who is online and where they are standing,
+// and it is the only tier allowed to. The feed is deliberately the only
+// source Beacon uses; `vantage server` reads no player files unless asked,
+// and Beacon never asks.
 //
 // The same document serves every dimension's sidecar. Each one re-marks
 // players who are somewhere else as `foreign` against the dimension it
@@ -19,7 +20,7 @@
 // in the roster steer the sidecar's background bake at the people in it, so
 // the map is already warm where they are.
 //
-// Cost: five RCON commands per publish, whatever the player count. `execute
+// Cost: five console commands per publish, whatever the player count. `execute
 // as @a run data get entity @s <path>` fans one command out over everyone
 // online and answers with one `<name> has the following entity data: …` line
 // each, so the roster does not get more expensive as the server fills up.
@@ -27,10 +28,7 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { parseListUuids } from "./presence.js";
-import { rconExecOrUnavailable } from "./rcon.js";
-
-type RconExec = (command: string) => Promise<string>;
+import { gameServer, type OnlinePlayer, type ServerConnection } from "./server/index.js";
 
 // One player as the map should see them. Everything but the name and the
 // position is best-effort: a field that didn't parse is simply left out, and
@@ -58,7 +56,7 @@ const DATA_MARKER = " has the following entity data: ";
 // Spectators are excluded at the source rather than filtered afterwards:
 // deciding who appears on the map is the host's job (Vantage draws exactly
 // the roster it is handed), and a spectator is invisible in-game. Vanish
-// plugins are not detectable over vanilla RCON, so a vanished player still
+// plugins are not detectable through vanilla commands, so a vanished player still
 // shows — a server that runs one should turn live players off.
 const ROSTER_SELECTOR = "@a[gamemode=!spectator]";
 
@@ -118,10 +116,11 @@ function parseNbtScalar(value: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-// Assemble the roster from the five replies. Pure and exported so the
-// stitching — which is the part with edge cases — is testable without RCON.
+// Assemble the roster from who is online and the four entity replies. Pure
+// and exported so the stitching — which is the part with edge cases — is
+// testable without a server.
 export function buildRoster(replies: {
-  list: string;
+  online: readonly OnlinePlayer[];
   pos: string;
   rotation: string;
   dimension: string;
@@ -132,14 +131,11 @@ export function buildRoster(replies: {
   const dimensions = parseBatchedEntityData(replies.dimension);
   const healths = parseBatchedEntityData(replies.health);
 
-  // `list uuids` is the only source of stable identity. A name it doesn't
-  // cover (a fork without the command, a player who joined between the two
-  // replies) still makes the map: Vantage accepts a name-only entry and keys
-  // the player on it.
-  const uuids = new Map<string, string>();
-  for (const entry of parseListUuids(replies.list)) {
-    if (entry.mcUuid) uuids.set(entry.mcUsername.toLowerCase(), entry.mcUuid);
-  }
+  // The online list is the only source of stable identity, and of the
+  // player's real casing. A name it doesn't cover (a fork that reports no
+  // UUIDs, a player who joined between the two replies) still makes the map:
+  // Vantage accepts a name-only entry and keys the player on it.
+  const online = new Map(replies.online.map((player) => [player.name.toLowerCase(), player]));
 
   // Position is the one field a player cannot appear without, so the position
   // reply is what defines the roster. Whoever the selector excluded (a
@@ -151,11 +147,10 @@ export function buildRoster(replies: {
     const rotation = parseNbtNumberList(rotations.get(key) ?? "", 2);
     const dimensionValue = dimensions.get(key);
     const healthValue = healths.get(key);
+    const listed = online.get(key);
     players.push({
-      uuid: uuids.get(key) ?? null,
-      // `list uuids` preserves the player's real casing; the entity reply is
-      // the fallback when they weren't in it.
-      name: displayName(replies.list, key),
+      uuid: listed?.uuid ?? null,
+      name: listed?.name ?? key,
       x: position[0]!,
       y: position[1]!,
       z: position[2]!,
@@ -168,33 +163,27 @@ export function buildRoster(replies: {
   return players;
 }
 
-function displayName(listReply: string, key: string): string {
-  for (const entry of parseListUuids(listReply)) {
-    if (entry.mcUsername.toLowerCase() === key) return entry.mcUsername;
-  }
-  return key;
-}
-
 // Ask the server who is online and where.
 //
 // A fork that answers something unexpected degrades to a shorter roster (see
-// `buildRoster`), but an unreachable server rejects — `rconExecOrUnavailable`
-// throws `RconUnavailableError`. Callers must decide what that means for
+// `buildRoster`), but an unreachable server rejects with
+// `ServerUnavailableError`. Callers must decide what that means for
 // them: the supervisor publishes an empty roster, because a document marked
 // `source: "host"` that stops being refreshed would keep drawing offline
 // players at their last coordinates; the focus cadence simply skips a tick,
 // because its file is an advisory prebake hint with no such claim on it.
 export async function collectRoster(
-  exec: RconExec = rconExecOrUnavailable,
+  server: ServerConnection = gameServer(),
 ): Promise<RosterPlayer[]> {
-  const list = await exec("list uuids");
+  const { run } = server.console;
+  const { players: online } = await server.control.players({ uuids: true });
   const [pos, rotation, dimension, health] = await Promise.all([
-    exec(batched("Pos")),
-    exec(batched("Rotation")),
-    exec(batched("Dimension")),
-    exec(batched("Health")),
+    run(batched("Pos")),
+    run(batched("Rotation")),
+    run(batched("Dimension")),
+    run(batched("Health")),
   ]);
-  return buildRoster({ list, pos, rotation, dimension, health });
+  return buildRoster({ online, pos, rotation, dimension, health });
 }
 
 // The `players` array of Vantage's `players.json`, serialized on its own.

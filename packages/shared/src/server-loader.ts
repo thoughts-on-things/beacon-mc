@@ -1,18 +1,22 @@
 // Server loader registry: the single source of truth for which game
 // server "type" Beacon can run and everything that branches on it.
 //
-// itzg/minecraft-server picks a server flavour from the `TYPE` env var.
-// Beacon supports the subset below. Every loader-aware code path
-// (mod management, RCON telemetry, the loader-switch operation) reads
-// this registry instead of string-matching `TYPE`, so adding or
-// correcting a loader is a one-file change.
+// Every loader-aware code path (mod management, telemetry, the loader-switch
+// operation, feature gates) reads this registry instead of string-matching
+// `TYPE`, so adding or correcting a loader is a one-file change. Code asks a
+// loader what it *can do* (`loaderSupports`) rather than which loader it *is*:
+// a gate written as "has tick metrics" stays right when a new loader arrives,
+// one written as "is Paper or Purpur" silently goes wrong.
 //
-// `kind` is the load-bearing distinction:
+// `kind` is the load-bearing distinction for content and world storage:
 //   - "plugin" : Bukkit-API servers (the Paper family). Plugins live in
 //                 /data/plugins.
 //   - "mod"    : modded servers (Fabric / Quilt / Forge / NeoForge).
 //                 Mods live in /data/mods.
 //   - "vanilla": the stock server. No plugin/mod surface.
+//
+// `runtime` is how Beacon runs and reaches the server process (see
+// SERVER_RUNTIMES below).
 //
 // Note: Vantage is no longer installed *into* the MC server (as a plugin
 // or mod). admin-rpc embeds Vantage's CLI as a managed subprocess that
@@ -22,6 +26,46 @@
 import { parseMinecraftReleaseVersion } from "./minecraft-version.js";
 
 export type LoaderKind = "plugin" | "mod" | "vanilla";
+
+// ---- runtimes ----------------------------------------------------------------
+//
+// A runtime is the container image family a server runs in and the channel
+// admin-rpc manages it through. Today every loader runs on the
+// itzg/minecraft-server image, which is configured by environment variables
+// and managed over RCON; a server that isn't a Java jar (or isn't managed over
+// RCON) is a new runtime, not a new special case.
+
+export type ServerRuntimeId = "itzg";
+
+// How admin-rpc reaches a running server's console and management surface.
+export type ServerControlProtocol = "rcon";
+
+export type ServerRuntime = {
+  id: ServerRuntimeId;
+  label: string;
+  control: ServerControlProtocol;
+};
+
+export const SERVER_RUNTIMES: Readonly<Record<ServerRuntimeId, ServerRuntime>> = {
+  itzg: { id: "itzg", label: "itzg/minecraft-server", control: "rcon" },
+};
+
+// ---- capabilities ------------------------------------------------------------
+//
+// What a loader offers beyond the vanilla server, for feature gates:
+//   - "tickMetrics"     : the `tps` / `mspt` commands (Paper's Bukkit-API
+//                         extensions) behind the tick-health panels.
+//   - "rosterUuids"     : `list uuids` reports each online player's UUID, which
+//                         the presence roster and live vitals rely on.
+//   - "bundledSpark"    : the server jar ships the spark profiler (from
+//                         SPARK_BUNDLED_SINCE), so no plugin install is needed.
+//   - "geyserCrossplay" : Geyser + Floodgate's Spigot builds run here, so the
+//                         Bedrock crossplay toggle can be offered.
+export type LoaderCapability =
+  | "tickMetrics"
+  | "rosterUuids"
+  | "bundledSpark"
+  | "geyserCrossplay";
 
 export type LoaderId =
   | "vanilla"
@@ -60,6 +104,8 @@ export type ServerLoader = {
   // Directory under /data where this loader installs plugins/mods.
   // Null for vanilla.
   installDir: "plugins" | "mods" | null;
+  runtime: ServerRuntimeId;
+  capabilities: readonly LoaderCapability[];
 };
 
 // The loader a fresh `./data` boots when nothing overrides `TYPE`.
@@ -77,6 +123,8 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     facets: [],
     versionEnvKey: null,
     installDir: null,
+    runtime: "itzg",
+    capabilities: [],
   },
   {
     id: "paper",
@@ -86,6 +134,8 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     facets: ["paper", "spigot", "bukkit"],
     versionEnvKey: null,
     installDir: "plugins",
+    runtime: "itzg",
+    capabilities: ["tickMetrics", "rosterUuids", "bundledSpark", "geyserCrossplay"],
   },
   {
     id: "purpur",
@@ -95,6 +145,8 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     facets: ["purpur", "paper", "spigot", "bukkit"],
     versionEnvKey: null,
     installDir: "plugins",
+    runtime: "itzg",
+    capabilities: ["tickMetrics", "rosterUuids", "bundledSpark", "geyserCrossplay"],
   },
   {
     id: "folia",
@@ -106,6 +158,8 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     facets: ["folia"],
     versionEnvKey: null,
     installDir: "plugins",
+    runtime: "itzg",
+    capabilities: ["tickMetrics", "rosterUuids"],
   },
   {
     id: "fabric",
@@ -115,6 +169,8 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     facets: ["fabric"],
     versionEnvKey: "FABRIC_LOADER_VERSION",
     installDir: "mods",
+    runtime: "itzg",
+    capabilities: [],
   },
   {
     id: "quilt",
@@ -125,6 +181,8 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     facets: ["quilt", "fabric"],
     versionEnvKey: "QUILT_LOADER_VERSION",
     installDir: "mods",
+    runtime: "itzg",
+    capabilities: [],
   },
   {
     id: "forge",
@@ -134,6 +192,8 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     facets: ["forge"],
     versionEnvKey: "FORGE_VERSION",
     installDir: "mods",
+    runtime: "itzg",
+    capabilities: [],
   },
   {
     id: "neoforge",
@@ -143,8 +203,21 @@ export const SERVER_LOADERS: readonly ServerLoader[] = [
     facets: ["neoforge"],
     versionEnvKey: "NEOFORGE_VERSION",
     installDir: "mods",
+    runtime: "itzg",
+    capabilities: [],
   },
 ] as const;
+
+export function loaderSupports(
+  loader: ServerLoader,
+  capability: LoaderCapability,
+): boolean {
+  return loader.capabilities.includes(capability);
+}
+
+export function loaderRuntime(loader: ServerLoader): ServerRuntime {
+  return SERVER_RUNTIMES[loader.runtime];
+}
 
 const BY_ID = new Map<string, ServerLoader>(
   SERVER_LOADERS.map((l) => [l.id, l]),

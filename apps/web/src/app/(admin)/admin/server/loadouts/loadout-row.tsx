@@ -342,7 +342,7 @@ function ActivateLoadoutButton({
               <DialogDescription>
                 The server snapshots its current world, recreates the
                 container with this loadout&apos;s env + mods + world, then
-                verifies RCON before reporting success.
+                verifies the server answers before reporting success.
               </DialogDescription>
             </DialogHeader>
             {loaderChange ? (
@@ -498,7 +498,7 @@ export function ApplyLoadoutButton({
               <DialogTitle>Apply {name} to the server?</DialogTitle>
               <DialogDescription>
                 The server snapshots its world, recreates the container to match
-                this loadout&apos;s env + mods + world, then verifies RCON. If
+                this loadout&apos;s env + mods + world, then verifies the server. If
                 nothing differs, no recreate happens.
               </DialogDescription>
             </DialogHeader>

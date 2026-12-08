@@ -1,7 +1,7 @@
 // Argument tokenizing + typed value parsing for chat commands. Pure functions:
 // no I/O, fully unit-tested. The value parsers are the enforcement point for
 // the custom-command security model — a value only parses if it matches a
-// charset that is safe to splice into an RCON command as a single token.
+// charset that is safe to splice into a server command as a single token.
 
 import { SAFE_VALUE_RE } from "@beacon/shared/game-command-service";
 import { MC_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";

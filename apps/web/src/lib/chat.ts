@@ -46,7 +46,7 @@ export type SendChatResult = {
 };
 
 // Persist first, bridge second. If the bridge fails the message still
-// lives in the web room (failed RCON sends remain visible as failed in
+// lives in the web room (failed server sends remain visible as failed in
 // UI). The meta is updated in place so a page reload shows the same
 // bridge state every poller already does. Sanitize once so both the
 // persisted body and the in-game `tellraw` payload match exactly.

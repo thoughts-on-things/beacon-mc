@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // Kicks off a short spark CPU profile and relays the uploaded report link.
-// Admin-gated like the rest of /api/admin/*; `web` never touches RCON — it
+// Admin-gated like the rest of /api/admin/*; `web` never talks to the game server — it
 // relays the `spark.profile` verb, which runs start → wait → stop on admin-rpc
 // and so blocks for the profile window (kept short, clamped server-side).
 export async function POST(req: NextRequest): Promise<Response> {

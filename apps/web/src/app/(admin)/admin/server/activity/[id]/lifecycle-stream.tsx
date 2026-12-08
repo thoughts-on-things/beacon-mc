@@ -27,6 +27,7 @@ import {
   cancelScheduledOperation,
   type CancelOperationActionResult,
 } from "@/lib/actions/lifecycle";
+import { normalizeOperationPhase } from "@/lib/operation-labels";
 import { Badge } from "@thoughts-on-things/beacon-ui";
 import { Button } from "@thoughts-on-things/beacon-ui";
 import { StatusDot } from "@thoughts-on-things/beacon-ui";
@@ -85,11 +86,17 @@ const WARNING_PHASE: PhaseSpec = {
   icon: <Megaphone />,
 };
 
+const VERIFYING_PHASE: PhaseSpec = {
+  key: "verifying-server",
+  label: "Verifying server",
+  icon: <Plug />,
+};
+
 const PHASE_SCRIPTS: Record<string, PhaseSpec[]> = {
   "lifecycle.restart": [
     { key: "stopping", label: "Stopping", icon: <Power /> },
     { key: "waiting-healthcheck", label: "Booting", icon: <Server /> },
-    { key: "verifying-rcon", label: "Verifying RCON", icon: <Plug /> },
+    VERIFYING_PHASE,
     { key: "done", label: "Ready", icon: <ShieldCheck /> },
   ],
   "lifecycle.stop": [
@@ -100,7 +107,7 @@ const PHASE_SCRIPTS: Record<string, PhaseSpec[]> = {
   "lifecycle.start": [
     { key: "starting", label: "Starting", icon: <Power /> },
     { key: "waiting-healthcheck", label: "Booting", icon: <Server /> },
-    { key: "verifying-rcon", label: "Verifying RCON", icon: <Plug /> },
+    VERIFYING_PHASE,
     { key: "done", label: "Ready", icon: <ShieldCheck /> },
   ],
   "lifecycle.recreate": [
@@ -108,7 +115,7 @@ const PHASE_SCRIPTS: Record<string, PhaseSpec[]> = {
     { key: "removing", label: "Removing", icon: <PackageMinus /> },
     { key: "creating", label: "Recreating", icon: <Boxes /> },
     { key: "waiting-healthcheck", label: "Booting", icon: <Server /> },
-    { key: "verifying-rcon", label: "Verifying RCON", icon: <Plug /> },
+    VERIFYING_PHASE,
     { key: "done", label: "Ready", icon: <ShieldCheck /> },
   ],
   "mods.apply": [
@@ -121,7 +128,7 @@ const PHASE_SCRIPTS: Record<string, PhaseSpec[]> = {
     { key: "stopping", label: "Stopping", icon: <Power /> },
     { key: "creating", label: "Recreating", icon: <Boxes /> },
     { key: "waiting-healthcheck", label: "Booting", icon: <Server /> },
-    { key: "verifying-rcon", label: "Verifying RCON", icon: <Plug /> },
+    VERIFYING_PHASE,
     { key: "done", label: "Ready", icon: <ShieldCheck /> },
   ],
   "loadout.activate": [
@@ -131,7 +138,7 @@ const PHASE_SCRIPTS: Record<string, PhaseSpec[]> = {
     { key: "stopping", label: "Stopping", icon: <Power /> },
     { key: "creating", label: "Recreating", icon: <Boxes /> },
     { key: "waiting-healthcheck", label: "Booting", icon: <Server /> },
-    { key: "verifying-rcon", label: "Verifying RCON", icon: <Plug /> },
+    VERIFYING_PHASE,
     { key: "done", label: "Ready", icon: <ShieldCheck /> },
   ],
 };
@@ -517,7 +524,7 @@ function StreamStatusBadge({
 // True for log lines piped from the Minecraft container, which carry their
 // own `[HH:MM:SS …]:` header (Paper `[21:54:39 INFO]:` and vanilla/Fabric
 // `[21:54:39] [Server thread/INFO]:` both match). Beacon's own lines —
-// `→ stopping`, `created new container …`, `RCON ping ok: …` — never do.
+// `→ stopping`, `created new container …`, `server ping ok: …` — never do.
 // Purely cosmetic, so a miss just falls back to Beacon styling.
 function isServerLogLine(message: string): boolean {
   return /^\[\d{1,2}:\d{2}:\d{2}\b/.test(message);
@@ -596,7 +603,8 @@ function computeCurrentPhase(
     const warningIdx = phases.findIndex((p) => p.key === "warning");
     return warningIdx >= 0 ? warningIdx : 0;
   }
-  const idx = phases.findIndex((p) => p.key === op.phase);
+  const phase = normalizeOperationPhase(op.phase);
+  const idx = phases.findIndex((p) => p.key === phase);
   if (idx >= 0) return idx;
   return op.status === "running" ? 0 : -1;
 }

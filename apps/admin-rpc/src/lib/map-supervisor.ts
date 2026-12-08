@@ -23,7 +23,7 @@ import {
   setMapState,
   setMapVersion,
 } from "./map-status.js";
-import { rconExecOrUnavailable } from "./rcon.js";
+import { gameServer } from "./server/index.js";
 import { startRenderScheduler, type RenderSchedulerHandle } from "./render-scheduler.js";
 import { ensureVantageAssets } from "./vantage-assets.js";
 import { ensureVantageInstalled } from "./vantage-installer.js";
@@ -63,7 +63,7 @@ const FOCUS_INTERVAL_MS = 20_000;
 // How often the online roster is republished. The viewer interpolates
 // between snapshots, so this sets how far behind a walking player's model
 // runs — not how smoothly it moves. Two seconds keeps a sprinting player
-// within about a block of themselves while costing five RCON commands per
+// within about a block of themselves while costing five console commands per
 // tick regardless of how many people are online (see map-players.ts).
 const ROSTER_INTERVAL_MS = 2_000;
 
@@ -116,7 +116,7 @@ class MapSupervisor {
   // re-applies (see `startScheduledRosterWatch`).
   private rosterPaths: readonly string[] = [];
   // Invalidates in-flight cadence ticks across a config re-apply so an old
-  // tick that was awaiting RCON can't re-arm beside the new chain.
+  // tick that was awaiting the server can't re-arm beside the new chain.
   private cadenceEpoch = 0;
   // The one pending timer per cadence, so `stopEngines` can cancel them and
   // a chain that re-arms every two seconds doesn't accumulate handles.
@@ -396,7 +396,7 @@ class MapSupervisor {
           // Gentle `save-all` (not `flush`): schedules Paper's async chunk
           // writes without a main-thread stall. Best-effort — a paused or
           // offline server has nothing loaded to save.
-          rconExecOrUnavailable("save-all").then(() => undefined),
+          gameServer().control.save(),
         );
       }
       if (playersFile) this.startRosterCadence(() => [playersFile]);
@@ -485,7 +485,7 @@ class MapSupervisor {
 
   // Republishes the online roster for the map to draw. Same self-rearming
   // shape as the other cadences: the next tick is only scheduled once this
-  // one has finished, so a slow RCON round can never stack ticks.
+  // one has finished, so a slow server round can never stack ticks.
   private startRosterCadence(paths: () => readonly string[]): void {
     this.roster = createRosterPublisher();
     const publish = (players: readonly RosterPlayer[]) =>
@@ -562,7 +562,7 @@ class MapSupervisor {
   // startup, so a boot with players already online is warm (and populated)
   // right away.
   //
-  // Every cadence here is best-effort: RCON down, a paused server, an
+  // Every cadence here is best-effort: server down, a paused server, an
   // unwritable path all degrade to "the map keeps what it had". But they must
   // not fail *invisibly* — an unwritable path would otherwise retry silently
   // forever and the only symptom would be a map that mysteriously never

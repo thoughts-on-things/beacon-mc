@@ -11,6 +11,8 @@ import {
   rosterDocument,
   rosterPayload,
 } from "./map-players.js";
+import { parsePlayerList } from "./server/vanilla-control.js";
+import { fakeServer } from "../test-support/fake-server.js";
 
 const LIST =
   "There are 2 of a max of 20 players online: Steve (91c71e4a-146c-4788-bbb9-39002556a24e), Alex (2f1b1d84-3a1a-4b2a-9a2c-2b0a1c6d5e4f)";
@@ -57,7 +59,7 @@ test("parseNbtQuotedString unwraps a resource id", () => {
 
 test("buildRoster stitches the five replies into one roster", () => {
   const roster = buildRoster({
-    list: LIST,
+    online: parsePlayerList(LIST).players,
     pos: [
       "Steve has the following entity data: [383.22d, 70.0d, -206.15d]",
       "Alex has the following entity data: [-12.5d, 31.0d, 640.75d]",
@@ -106,7 +108,7 @@ test("buildRoster keeps a player whose optional fields didn't answer", () => {
   // Position is the only field a player cannot appear without; a dropped
   // rotation or health must not cost them their place on the map.
   const roster = buildRoster({
-    list: "There are 1 of a max of 20 players online: Steve",
+    online: parsePlayerList("There are 1 of a max of 20 players online: Steve").players,
     pos: "Steve has the following entity data: [0.0d, 64.0d, 0.0d]",
     rotation: "No entity was found",
     dimension: "",
@@ -130,7 +132,7 @@ test("buildRoster drops anyone the position reply didn't cover", () => {
   // The selector excludes spectators, so they appear in `list` but never in
   // the fanned-out queries — and must not be drawn from a stale guess.
   const roster = buildRoster({
-    list: LIST,
+    online: parsePlayerList(LIST).players,
     pos: "Steve has the following entity data: [0.0d, 64.0d, 0.0d]",
     rotation: "",
     dimension: "",
@@ -222,17 +224,19 @@ test("rosterPayload is byte-identical while nobody moves", () => {
 
 test("collectRoster costs a fixed five commands whatever the player count", async () => {
   const asked: string[] = [];
-  const roster = await collectRoster(async (command) => {
-    asked.push(command);
-    if (command === "list uuids") return LIST;
-    if (command.endsWith("Pos")) {
-      return [
-        "Steve has the following entity data: [1.0d, 64.0d, 2.0d]",
-        "Alex has the following entity data: [3.0d, 65.0d, 4.0d]",
-      ].join("\n");
-    }
-    return "No entity was found";
-  });
+  const roster = await collectRoster(
+    fakeServer(async (command) => {
+      asked.push(command);
+      if (command === "list uuids") return LIST;
+      if (command.endsWith("Pos")) {
+        return [
+          "Steve has the following entity data: [1.0d, 64.0d, 2.0d]",
+          "Alex has the following entity data: [3.0d, 65.0d, 4.0d]",
+        ].join("\n");
+      }
+      return "No entity was found";
+    }),
+  );
 
   assert.equal(roster.length, 2);
   assert.equal(asked.length, 5);
@@ -271,7 +275,7 @@ test("the publisher writes a changed roster and skips an unchanged one", async (
   assert.equal(await publisher.publish(paths, steve), false);
   assert.equal(wrote.length, 1);
 
-  // Steve logged off (or RCON stopped answering) — an emptied roster is a
+  // Steve logged off (or the server stopped answering) — an emptied roster is a
   // change and must reach the file.
   assert.equal(await publisher.publish(paths, []), true);
   assert.equal(await publisher.publish(paths, []), false);
@@ -280,15 +284,17 @@ test("the publisher writes a changed roster and skips an unchanged one", async (
 });
 
 test("an unreachable server blanks the roster instead of leaving it standing", async () => {
-  // `collectRoster` rejects when RCON is down. The supervisor's contract is
+  // `collectRoster` rejects when the server is down. The supervisor's contract is
   // that the published document still stops naming anyone: it is marked
   // `source: "host"`, so a viewer draws whatever is in it as live positions —
   // a stopped server must not leave the map showing where people were when
   // it went down.
   await assert.rejects(
-    collectRoster(async () => {
-      throw new Error("Minecraft server unreachable: ECONNREFUSED");
-    }),
+    collectRoster(
+      fakeServer(async () => {
+        throw new Error("Minecraft server unreachable: ECONNREFUSED");
+      }),
+    ),
     /unreachable/,
   );
 

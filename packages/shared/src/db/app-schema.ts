@@ -581,7 +581,7 @@ export const operations = sqliteTable(
     kind: text("kind", { enum: OPERATION_KINDS }).notNull(),
     status: text("status", { enum: OPERATION_STATUSES }).notNull(),
     // Short label for the current phase ("stopping", "waiting-healthcheck",
-    // "verifying-rcon", "done"). UI maps this to a friendly string so we
+    // "verifying-server", "done"). UI maps this to a friendly string so we
     // don't need a separate enum here: phases are handler-specific.
     phase: text("phase"),
     // 0..1 when known. `null` means "indeterminate": handlers can choose

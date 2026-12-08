@@ -13,7 +13,7 @@
 // code asserts "synced", and only once the server has confirmed the op.
 //
 // Honest state, never a false positive:
-//   - If RCON is unreachable we change nothing and retry next tick.
+//   - If the server is unreachable we change nothing and retry next tick.
 //   - We op by the already-verified profile (no Mojang round-trip), so there is
 //     no "invalid" state like the allowlist has — the op either lands or we
 //     retry "pending".
@@ -28,9 +28,14 @@
 
 import { eq } from "drizzle-orm";
 import { scheduledJobs, userProfile } from "@beacon/shared/db";
-import { RCON_SAFE_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
+import { COMMAND_SAFE_PLAYER_NAME_RE } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 import type { DB } from "../db/client.js";
-import { RconUnavailableError, rconExecOrUnavailable } from "./rcon.js";
+import {
+  converged,
+  gameServer,
+  ServerUnavailableError,
+  type ServerConnection,
+} from "./server/index.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
 import { normalizeUuid, readServerOps, type ServerOp } from "./ops-file.js";
 
@@ -38,18 +43,18 @@ const RECONCILE_JOB = "op_reconcile";
 // Steady-state cadence, matching the allowlist reconciler.
 const TICK_MS = 2 * 60 * 1000;
 // Post-boot tick, staggered a couple seconds after the allowlist reconciler's
-// 10s boot tick so the two don't hammer RCON in the same instant on startup.
+// 10s boot tick so the two don't hammer the server in the same instant on startup.
 const BOOT_TICK_MS = 12 * 1000;
 
-// Re-assert the username at the RCON injection boundary even though the profile
+// Re-assert the username at the command injection boundary even though the profile
 // write validated it — a malformed row must never reach the wire as
 // `op foo; stop`. Allows a Floodgate Bedrock name (`.Gamertag`); `op` resolves
 // it from the server's profile cache once that player has joined, and until
 // then the op stays pending and retries.
-const MC_USERNAME = RCON_SAFE_PLAYER_NAME_RE;
+const MC_USERNAME = COMMAND_SAFE_PLAYER_NAME_RE;
 
 export type OpReconcileSummary = {
-  // False when RCON was unreachable: we made no changes and will retry.
+  // False when the server was unreachable: we made no changes and will retry.
   serverReachable: boolean;
   intended: number;
   opped: number;
@@ -67,20 +72,22 @@ const EMPTY_UNREACHABLE: OpReconcileSummary = {
 
 export type OpReconcilerDeps = {
   db: DB;
-  // RCON command runner. Throws RconUnavailableError when the server is down.
-  rconExec?: (command: string) => Promise<string>;
+  // The server to converge. Defaults to the live connection.
+  server?: ServerConnection;
   // Reads the server's current op set (ops.json). `null` means "unknown".
   readOps?: () => ServerOp[] | null;
   now?: () => Date;
   log?: (level: "info" | "warn" | "error", message: string) => void;
 };
 
-type ResolvedDeps = Required<OpReconcilerDeps>;
+type ResolvedDeps = Required<Omit<OpReconcilerDeps, "server">> & {
+  operators: ServerConnection["control"]["operators"];
+};
 
 function resolveDeps(deps: OpReconcilerDeps): ResolvedDeps {
   return {
     db: deps.db,
-    rconExec: deps.rconExec ?? rconExecOrUnavailable,
+    operators: (deps.server ?? gameServer()).control.operators,
     readOps: deps.readOps ?? (() => readServerOps()),
     now: deps.now ?? (() => new Date()),
     log: deps.log ?? defaultLog,
@@ -109,7 +116,7 @@ type ProfileRow = {
 export async function reconcileOpsOnce(
   deps: OpReconcilerDeps,
 ): Promise<OpReconcileSummary> {
-  const { db, rconExec, readOps, now, log } = resolveDeps(deps);
+  const { db, operators, readOps, now, log } = resolveDeps(deps);
 
   // Intended operators: approved admins with a verified Minecraft identity who
   // haven't opted out. (Policy: only admins are eligible to be ops.)
@@ -176,8 +183,8 @@ export async function reconcileOpsOnce(
     }
 
     try {
-      const reply = await rconExec(`op ${name}`);
-      if (/server operator|nothing changed|already (?:is )?an? operator/i.test(reply)) {
+      const outcome = await operators.add(name);
+      if (converged(outcome)) {
         summary.added++;
         summary.opped++;
         recordOpState(db, row.userId, "synced", now());
@@ -185,10 +192,10 @@ export async function reconcileOpsOnce(
         // e.g. "That player does not exist" (never joined in online mode):
         // keep pending and retry on a later tick.
         recordOpState(db, row.userId, "pending", now());
-        log("warn", `op for "${name}" not confirmed: ${reply.trim()}`);
+        log("warn", `op for "${name}" not confirmed: ${outcome.message}`);
       }
     } catch (err) {
-      if (err instanceof RconUnavailableError) {
+      if (err instanceof ServerUnavailableError) {
         log("info", "server unreachable; deferring op reconcile to next tick");
         return { ...summary, serverReachable: false };
       }
@@ -220,14 +227,14 @@ export async function reconcileOpsOnce(
         // Never interpolate a malformed name onto the wire.
         if (!MC_USERNAME.test(op.name)) continue;
         try {
-          const reply = await rconExec(`deop ${op.name}`);
-          if (/no longer|not an operator|nothing changed/i.test(reply)) {
+          const outcome = await operators.remove(op.name);
+          if (converged(outcome)) {
             summary.removed++;
           } else {
-            log("warn", `deop for "${op.name}" not confirmed: ${reply.trim()}`);
+            log("warn", `deop for "${op.name}" not confirmed: ${outcome.message}`);
           }
         } catch (err) {
-          if (err instanceof RconUnavailableError) {
+          if (err instanceof ServerUnavailableError) {
             return { ...summary, serverReachable: false };
           }
           throw err;

@@ -13,11 +13,11 @@
 //   - Plugin family (Paper/Purpur/Folia): spark is NOT on that Modrinth
 //     project, so the loadout can't carry it. Paper/Purpur bundle it from
 //     1.21+, and otherwise it's a manual plugin — either way readiness is
-//     DETECTED LIVE over RCON (`/spark`), never read from the loadout.
+//     DETECTED LIVE through the server console (`/spark`), never read from the loadout.
 //   - Vanilla: no plugin or mod surface.
 //
 // `spark.get` reports readiness for the Performance card; `spark.profile` runs a
-// short CPU profile over RCON (start → wait → stop) on any loader that has spark
+// short CPU profile through the console (start → wait → stop) on any loader that has spark
 // present. Deep profiling stays with the in-game `/spark profiler` command.
 
 import {
@@ -53,7 +53,7 @@ import { defineVerb } from "./registry.js";
 import { getExecutor } from "../lib/operations-executor-singleton.js";
 import { getLiveContainerEnv } from "../lib/live-container-env.js";
 import { getModProvider } from "../lib/mod-providers.js";
-import { rconExecOrUnavailable, RconUnavailableError } from "../lib/rcon.js";
+import { gameServer, ServerUnavailableError } from "../lib/server/index.js";
 import {
   consoleReportWatcher,
   detectSparkInstalled,
@@ -151,20 +151,20 @@ export const get = defineVerb("spark.get", async (_args, ctx) => {
   // Plugin family (Paper/Purpur/Folia): spark isn't on the Modrinth `spark`
   // project, so the loadout's mod set can't carry it. Detect it live — it's
   // bundled on Paper/Purpur 1.21+, or a manual plugin otherwise.
-  const bundled = sparkBundledWithServer(loader.id, mcVersion);
+  const bundled = sparkBundledWithServer(loader, mcVersion);
   let present = false;
   let serverReachable = true;
   try {
-    present = await detectSparkInstalled(rconExecOrUnavailable);
+    present = await detectSparkInstalled(gameServer().console.run);
   } catch {
-    // RCON down (or any probe failure): we can't confirm — say so honestly
+    // Server down (or any probe failure): we can't confirm — say so honestly
     // rather than offer a broken install path.
     serverReachable = false;
   }
   const reason = present
     ? null
     : !serverReachable
-      ? "Start the server so Beacon can detect spark over RCON."
+      ? "Start the server so Beacon can detect spark."
       : bundled
         ? `spark ships with ${loader.label} on Minecraft ${mcVersion || "1.21+"}. If it isn't responding, your build may predate the bundle — add the spark plugin from spark.lucko.me.`
         : `spark isn't on this ${loader.label} server. It isn't published on Modrinth for ${loader.label}; install the spark plugin from spark.lucko.me (Paper/Purpur 1.21+ bundle it).`;
@@ -291,7 +291,7 @@ export const profile = defineVerb("spark.profile", async (args, ctx) => {
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   try {
     const result = await runSparkProfile({
-      exec: rconExecOrUnavailable,
+      exec: gameServer().console.run,
       sleep,
       durationSeconds,
       // spark uploads off-thread, so the stop reply rarely carries the link;
@@ -321,12 +321,12 @@ export const profile = defineVerb("spark.profile", async (args, ctx) => {
     }
     return { status: "ok", reportUrl: result.reportUrl, durationSeconds, detail: "" };
   } catch (err) {
-    if (err instanceof RconUnavailableError) {
+    if (err instanceof ServerUnavailableError) {
       return {
         status: "unavailable",
         reportUrl: null,
         durationSeconds,
-        detail: "The Minecraft server is unreachable over RCON.",
+        detail: "The Minecraft server is unreachable.",
       };
     }
     throw err;

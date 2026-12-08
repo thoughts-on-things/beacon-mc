@@ -14,7 +14,7 @@
 // actual state.
 //
 // Honest state, never a false positive:
-//   - If RCON is unreachable, we change nothing and retry next tick.
+//   - If the server is unreachable, we change nothing and retry next tick.
 //   - "synced" is written only when the name is confirmed present on the
 //     server allowlist.
 //   - "invalid" is written only when Mojang authoritatively has no such
@@ -39,7 +39,7 @@ import { eq } from "drizzle-orm";
 import { scheduledJobs, userProfile } from "@beacon/shared/db";
 import { getManagedEnv } from "@beacon/shared/managed-env-service";
 import {
-  RCON_SAFE_PLAYER_NAME_RE,
+  COMMAND_SAFE_PLAYER_NAME_RE,
   resolveMcIdentity,
   type McIdentityResult,
 } from "@thoughts-on-things/beacon-minecraft/mc-identity";
@@ -48,7 +48,15 @@ import {
   isFloodgateUuid,
 } from "@beacon/shared/bedrock-crossplay";
 import type { DB } from "../db/client.js";
-import { RconUnavailableError, rconExecOrUnavailable } from "./rcon.js";
+import {
+  converged,
+  gameServer,
+  ServerUnavailableError,
+  type ChangeOutcome,
+  type ServerConnection,
+} from "./server/index.js";
+import { createFloodgateAllowlist, type FloodgateAllowlist } from "./server/floodgate.js";
+import { isUnknownCommandReply } from "./server/vanilla-control.js";
 import { normalizeUuid } from "./ops-file.js";
 import { readServerWhitelist, type WhitelistEntry } from "./whitelist-file.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
@@ -68,7 +76,7 @@ const BOOT_TICK_MS = 10 * 1000;
 const INVALID_RECHECK_MS = 60 * 60 * 1000;
 
 export type ReconcileSummary = {
-  // False when RCON was unreachable: we made no changes and will retry.
+  // False when the server was unreachable: we made no changes and will retry.
   serverReachable: boolean;
   approved: number;
   synced: number;
@@ -90,8 +98,8 @@ const EMPTY_UNREACHABLE: ReconcileSummary = {
 
 export type ReconcilerDeps = {
   db: DB;
-  // RCON command runner. Throws RconUnavailableError when the server is down.
-  rconExec?: (command: string) => Promise<string>;
+  // The server to converge. Defaults to the live connection.
+  server?: ServerConnection;
   // Mojang resolver, injectable for tests.
   resolveIdentity?: (username: string) => Promise<McIdentityResult>;
   // Whether the server enforces Mojang auth. In offline mode any syntactically
@@ -103,12 +111,17 @@ export type ReconcilerDeps = {
   log?: (level: "info" | "warn" | "error", message: string) => void;
 };
 
-type ResolvedDeps = Required<ReconcilerDeps>;
+type ResolvedDeps = Required<Omit<ReconcilerDeps, "server">> & {
+  allowlist: ServerConnection["control"]["allowlist"];
+  floodgate: FloodgateAllowlist;
+};
 
 function resolveDeps(deps: ReconcilerDeps): ResolvedDeps {
+  const server = deps.server ?? gameServer();
   return {
     db: deps.db,
-    rconExec: deps.rconExec ?? rconExecOrUnavailable,
+    allowlist: server.control.allowlist,
+    floodgate: createFloodgateAllowlist(server.console.run),
     resolveIdentity:
       deps.resolveIdentity ?? ((u: string) => resolveMcIdentity(u)),
     isOnlineMode: deps.isOnlineMode ?? (() => readOnlineMode(deps.db)),
@@ -136,18 +149,6 @@ function readOnlineMode(db: DB): boolean {
   return raw.trim().toUpperCase() !== "FALSE";
 }
 
-// Paper replies "There are N whitelisted player(s): a, b, c" or
-// "There are no whitelisted players".
-export function parseWhitelistList(reply: string): string[] {
-  const colon = reply.indexOf(":");
-  if (colon < 0 || /no whitelisted/i.test(reply)) return [];
-  return reply
-    .slice(colon + 1)
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-}
-
 type ProfileRow = {
   userId: string;
   mcUsername: string | null;
@@ -163,16 +164,16 @@ type ProfileRow = {
 export async function reconcileAllowlistOnce(
   deps: ReconcilerDeps,
 ): Promise<ReconcileSummary> {
-  const { db, rconExec, resolveIdentity, isOnlineMode, readWhitelist, now, log } =
+  const { db, allowlist, floodgate, resolveIdentity, isOnlineMode, readWhitelist, now, log } =
     resolveDeps(deps);
 
   // 1. Read the live server allowlist. If the server is down, do nothing and
   //    leave every row as-is for the next tick.
   let serverNames: string[];
   try {
-    serverNames = parseWhitelistList(await rconExec("whitelist list"));
+    serverNames = await allowlist.list();
   } catch (err) {
-    if (err instanceof RconUnavailableError) {
+    if (err instanceof ServerUnavailableError) {
       log("info", "server unreachable; deferring reconcile to next tick");
       return EMPTY_UNREACHABLE;
     }
@@ -251,16 +252,16 @@ export async function reconcileAllowlistOnce(
     if (row.mcEdition === "bedrock") {
       await reconcileBedrockRow(row, name, serverExtras, floodgateOnServer, summary, {
         db,
-        rconExec,
+        floodgate,
         now,
         log,
       });
       continue;
     }
 
-    // Defense in depth: the name is interpolated into an RCON command below.
-    // It was validated when the profile was written, but a malformed row must
-    // never reach the wire as `whitelist add foo; stop`.
+    // A Java name must be a real Java name. It was validated when the profile
+    // was written; a malformed row is flagged here rather than sent to the
+    // server (whose control layer would refuse it anyway).
     if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) {
       summary.invalid++;
       recordState(db, row.userId, "invalid", "Invalid Minecraft username", now());
@@ -311,8 +312,8 @@ export async function reconcileAllowlistOnce(
     }
 
     // Push onto the server allowlist.
-    const reply = await rconExec(`whitelist add ${name}`);
-    if (/added|already/i.test(reply)) {
+    const outcome = await allowlist.add(name);
+    if (converged(outcome)) {
       summary.added++;
       summary.synced++;
       recordState(db, row.userId, "synced", null, now());
@@ -321,8 +322,8 @@ export async function reconcileAllowlistOnce(
       // name, or a transient hiccup). Keep pending and retry; record the reply
       // for diagnostics.
       summary.pending++;
-      recordState(db, row.userId, "pending", reply.trim() || null, now());
-      log("warn", `add for "${name}" not confirmed: ${reply.trim()}`);
+      recordState(db, row.userId, "pending", outcome.message || null, now());
+      log("warn", `add for "${name}" not confirmed: ${outcome.message}`);
     }
   }
 
@@ -342,8 +343,8 @@ export async function reconcileAllowlistOnce(
     }
     const original = serverExtras.get(lower);
     if (!original) continue;
-    const reply = await rconExec(`whitelist remove ${original}`);
-    if (/removed|not whitelisted/i.test(reply)) {
+    const outcome = await allowlist.remove(original);
+    if (converged(outcome)) {
       summary.removed++;
       serverExtras.delete(lower);
       recordState(
@@ -355,7 +356,7 @@ export async function reconcileAllowlistOnce(
       );
     } else {
       summary.pending++;
-      log("warn", `remove for "${original}" not confirmed: ${reply.trim()}`);
+      log("warn", `remove for "${original}" not confirmed: ${outcome.message}`);
     }
   }
 
@@ -372,14 +373,19 @@ export async function reconcileAllowlistOnce(
     );
   } else {
     for (const uuid of unclaimedFloodgate) {
-      const reply = await rconExec(`fwhitelist remove ${uuid}`);
-      if (/removed/i.test(reply)) summary.removed++;
-      else log("warn", `fwhitelist remove for ${uuid} not confirmed: ${reply.trim()}`);
+      const outcome = await floodgate.remove(uuid);
+      if (outcome.status === "changed") summary.removed++;
+      else log("warn", `fwhitelist remove for ${uuid} not confirmed: ${outcome.message}`);
     }
     for (const original of serverExtras.values()) {
-      const reply = await rconExec(removeCommand(original, bedrockByLower));
-      if (/removed/i.test(reply)) summary.removed++;
-      else log("warn", `remove for "${original}" not confirmed: ${reply.trim()}`);
+      // Never put a malformed name on the wire; leave it for an operator.
+      if (!COMMAND_SAFE_PLAYER_NAME_RE.test(original)) {
+        log("warn", `not removing malformed allowlist entry ${JSON.stringify(original)}`);
+        continue;
+      }
+      const outcome = await removeExtra(original, bedrockByLower, { allowlist, floodgate });
+      if (outcome.status === "changed") summary.removed++;
+      else log("warn", `remove for "${original}" not confirmed: ${outcome.message}`);
     }
   }
 
@@ -391,19 +397,18 @@ export async function reconcileAllowlistOnce(
 }
 
 // A Bedrock profile: confirmed by its Floodgate UUID in whitelist.json (or its
-// Floodgate name when the file is unreadable), added with `fwhitelist add
-// <uuid>`. No Mojang lookup: Mojang has no record of Bedrock players.
+// Floodgate name when the file is unreadable), added through Floodgate by
+// UUID. No Mojang lookup: Mojang has no record of Bedrock players.
 async function reconcileBedrockRow(
   row: ProfileRow,
   name: string,
   serverExtras: Map<string, string>,
   floodgateOnServer: Map<string, string> | null,
   summary: ReconcileSummary,
-  { db, rconExec, now, log }: Pick<ResolvedDeps, "db" | "rconExec" | "now" | "log">,
+  { db, floodgate, now, log }: Pick<ResolvedDeps, "db" | "floodgate" | "now" | "log">,
 ): Promise<void> {
   const uuid = (row.mcUuid as string).toLowerCase();
-  // RCON injection boundary: both values are interpolated into commands.
-  if (!RCON_SAFE_PLAYER_NAME_RE.test(name) || !isFloodgateUuid(uuid)) {
+  if (!COMMAND_SAFE_PLAYER_NAME_RE.test(name) || !isFloodgateUuid(uuid)) {
     summary.invalid++;
     recordState(db, row.userId, "invalid", "Invalid Bedrock identity", now());
     return;
@@ -423,35 +428,38 @@ async function reconcileBedrockRow(
     return;
   }
 
-  const reply = (await rconExec(`fwhitelist add ${uuid}`)).trim();
-  if (/added|already/i.test(reply)) {
+  const outcome = await floodgate.add(uuid);
+  if (converged(outcome)) {
     summary.added++;
     summary.synced++;
     recordState(db, row.userId, "synced", null, now());
     return;
   }
   summary.pending++;
-  const detail = /unknown|incomplete command/i.test(reply)
+  const detail = isUnknownCommandReply(outcome.message)
     ? "Bedrock crossplay is off on the server"
-    : reply || null;
+    : outcome.message || null;
   recordState(db, row.userId, "pending", detail, now());
-  if (reply) log("warn", `fwhitelist add for "${name}" not confirmed: ${reply}`);
+  if (outcome.message) {
+    log("warn", `fwhitelist add for "${name}" not confirmed: ${outcome.message}`);
+  }
 }
 
-// The command that takes an unwanted entry off the server list. A Floodgate
-// name can't be resolved by vanilla `whitelist remove`, so it goes through
-// Floodgate: by UUID when Beacon knows the player, else by gamertag.
-function removeCommand(
+// Takes an unwanted entry off the server list. A Floodgate name can't be
+// resolved by vanilla `whitelist remove`, so it goes through Floodgate: by
+// UUID when Beacon knows the player, else by gamertag.
+function removeExtra(
   original: string,
   bedrockByLower: Map<string, ProfileRow>,
-): string {
+  { allowlist, floodgate }: Pick<ResolvedDeps, "allowlist" | "floodgate">,
+): Promise<ChangeOutcome> {
   if (!original.startsWith(FLOODGATE_USERNAME_PREFIX)) {
-    return `whitelist remove ${original}`;
+    return allowlist.remove(original);
   }
   const known = bedrockByLower.get(original.toLowerCase());
   const uuid = known?.mcUuid?.toLowerCase();
-  if (uuid && isFloodgateUuid(uuid)) return `fwhitelist remove ${uuid}`;
-  return `fwhitelist remove ${original.slice(FLOODGATE_USERNAME_PREFIX.length)}`;
+  if (uuid && isFloodgateUuid(uuid)) return floodgate.remove(uuid);
+  return floodgate.remove(original.slice(FLOODGATE_USERNAME_PREFIX.length));
 }
 
 function recordState(

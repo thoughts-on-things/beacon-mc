@@ -1,13 +1,13 @@
 // The in-game command dispatcher — the chat-side counterpart of the RPC
 // router. For each prefixed chat line it: resolves the player to a Beacon
 // account, looks the command up, enforces the role gate, rate-limits, runs the
-// command, relays a reply over RCON, and writes an audit row. Identity and
+// command, replies to the player in-game, and writes an audit row. Identity and
 // authorization mirror `router.ts` exactly, so chat commands are governed by
 // the same spine as privileged RPC verbs.
 //
-// It runs in admin-rpc (the only service with RCON) and is invoked by the chat
-// ingester *after* its database transaction commits — never inside it — because
-// command effects do RCON I/O.
+// It runs in admin-rpc (the only service that talks to the game server) and is
+// invoked by the chat ingester *after* its database transaction commits — never
+// inside it — because command effects do server I/O.
 
 import { eq, sql } from "drizzle-orm";
 import { user, userProfile } from "@beacon/shared/db";
@@ -18,7 +18,12 @@ import {
 
 import { writeAudit } from "../audit.js";
 import { RateLimiter } from "../rate-limit.js";
-import { rconExecOrUnavailable, RconUnavailableError } from "../rcon.js";
+import {
+  gameServer,
+  ServerUnavailableError,
+  type ServerConnection,
+  type TextComponentObject,
+} from "../server/index.js";
 import type { DB } from "../../db/client.js";
 
 import { helpCommand } from "./builtins/help.js";
@@ -26,7 +31,6 @@ import { waypointCommand } from "./builtins/waypoint.js";
 import { buildCustomCommand } from "./custom-commands.js";
 import { readPlayerLocation } from "./player-location.js";
 import { GameCommandRegistry } from "./registry.js";
-import { tellrawTo } from "./reply.js";
 import { closestName } from "./suggest.js";
 import {
   roleAllows,
@@ -35,8 +39,6 @@ import {
   type GameCommandContext,
   type GameCommandRole,
   type GamePlayer,
-  type RconExec,
-  type TellrawPart,
 } from "./types.js";
 
 // The command vocabulary that ships with Beacon. Order matters: registered
@@ -82,7 +84,8 @@ const AUDIT_ARGS_MAX = 500;
 
 export type GameCommandRouterOptions = {
   db: DB;
-  exec?: RconExec;
+  /** Defaults to the live server connection. */
+  server?: ServerConnection;
   publicUrl?: string | null;
   rateLimiter?: RateLimiter;
   builtins?: readonly GameCommand[];
@@ -91,17 +94,21 @@ export type GameCommandRouterOptions = {
 
 export class GameCommandRouter {
   private readonly db: DB;
-  private readonly exec: RconExec;
+  private readonly injectedServer: ServerConnection | undefined;
   private readonly publicUrl: string | null;
   private readonly limiter: RateLimiter;
   private readonly builtins: readonly GameCommand[];
 
   constructor(opts: GameCommandRouterOptions) {
     this.db = opts.db;
-    this.exec = opts.exec ?? rconExecOrUnavailable;
+    this.injectedServer = opts.server;
     this.publicUrl = opts.publicUrl ?? process.env.PUBLIC_APP_URL ?? null;
     this.limiter = opts.rateLimiter ?? new RateLimiter(opts.now);
     this.builtins = opts.builtins ?? BUILTIN_COMMANDS;
+  }
+
+  private get server(): ServerConnection {
+    return this.injectedServer ?? gameServer();
   }
 
   // The prefix the chat ingester should divert, or null when commands are off.
@@ -231,13 +238,13 @@ export class GameCommandRouter {
       userId: caller.userId,
       role: caller.role,
       displayName: caller.displayName,
-      location: () => readPlayerLocation(caller.mcUsername, this.exec),
+      location: () => readPlayerLocation(caller.mcUsername, this.server.console.run),
     };
 
     return {
       db: this.db,
       player,
-      exec: this.exec,
+      runCommand: (command) => this.server.console.run(command),
       publicUrl: this.publicUrl,
       prefix,
       commands,
@@ -262,14 +269,14 @@ export class GameCommandRouter {
     return closestName(name, candidates);
   }
 
-  private async tell(player: string, parts: TellrawPart[]): Promise<void> {
+  private async tell(player: string, parts: TextComponentObject[]): Promise<void> {
     try {
-      await this.exec(tellrawTo(player, parts));
+      await this.server.control.tell(player, parts);
     } catch (err) {
-      // If RCON is down we simply can't notify; the command itself will also
-      // have failed. Anything else is unexpected — let it surface to the
+      // If the server is down we simply can't notify; the command itself will
+      // also have failed. Anything else is unexpected — let it surface to the
       // ingester's per-dispatch catch.
-      if (err instanceof RconUnavailableError) return;
+      if (err instanceof ServerUnavailableError) return;
       throw err;
     }
   }

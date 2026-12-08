@@ -26,7 +26,7 @@ export default async function ServerPerformancePage() {
           </>
         }
         title="Performance"
-        description="Live tick health, container resources, and persisted history — sampled from the server over RCON and the Docker socket."
+        description="Live tick health, container resources, and persisted history — sampled from the server itself and the Docker socket."
       />
       <PerformanceConsole data={data} />
     </section>

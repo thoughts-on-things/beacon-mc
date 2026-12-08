@@ -1,28 +1,14 @@
 // Core contract for Beacon's in-game chat commands. A command is the in-game
 // analogue of an RPC verb: it declares who may run it (minRole), is
 // rate-limited and audited by the dispatcher, validates its own arguments, and
-// runs in admin-rpc (the only service with RCON). The dispatcher owns
+// runs in admin-rpc (the only service that talks to the game server). The dispatcher owns
 // authorization, rate-limiting, and audit; a command owns its argument parsing
 // and its effect.
 
 import type { Role } from "@beacon/shared/db";
 import type { DB } from "../../db/client.js";
 import type { RateLimitSpec } from "../rate-limit.js";
-
-export type RconExec = (command: string) => Promise<string>;
-
-// A single Minecraft `tellraw` component. Loose by design — we only ever set a
-// handful of fields and JSON-encode the whole thing, which neutralises any
-// quotes/backslashes in interpolated text (the one injection surface on the
-// reply path).
-export type TellrawPart = {
-  text: string;
-  color?: string;
-  bold?: boolean;
-  underlined?: boolean;
-  clickEvent?: { action: "open_url"; value: string };
-  hoverEvent?: { action: "show_text"; contents: string };
-};
+import type { CommandRunner, TextComponentObject } from "../server/index.js";
 
 export type PlayerLocation = {
   x: number;
@@ -33,7 +19,7 @@ export type PlayerLocation = {
 };
 
 // The invoking player, resolved to a Beacon account. `location` lazily reads
-// the live position over RCON so commands that don't need coordinates pay
+// the live position from the server so commands that don't need coordinates pay
 // nothing for them.
 export type GamePlayer = {
   mcUsername: string;
@@ -58,14 +44,15 @@ export type CommandDescriptor = {
 export type GameCommandContext = {
   db: DB;
   player: GamePlayer;
-  exec: RconExec;
+  /** Runs a raw server command (custom command templates). */
+  runCommand: CommandRunner;
   publicUrl: string | null;
   // The active command prefix and the commands this player may run — populated
   // by the dispatcher so `!help` can introspect without touching the registry.
   prefix: string;
   commands: readonly CommandDescriptor[];
-  // tellraw the given components to the invoking player only.
-  reply: (parts: TellrawPart[]) => Promise<void>;
+  // Sends the given text components to the invoking player only.
+  reply: (parts: TextComponentObject[]) => Promise<void>;
 };
 
 export type CommandOutcome =

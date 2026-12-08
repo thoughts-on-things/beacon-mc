@@ -7,7 +7,7 @@ import {
   isFloodgateUuid,
   isValidXuid,
 } from "./floodgate.js";
-import { MC_PLAYER_NAME_RE, RCON_SAFE_PLAYER_NAME_RE } from "./mc-identity.js";
+import { MC_PLAYER_NAME_RE, COMMAND_SAFE_PLAYER_NAME_RE } from "./mc-identity.js";
 
 test("floodgateUuidFromXuid matches Floodgate's new UUID(0, xuid)", () => {
   assert.equal(
@@ -42,7 +42,7 @@ test("floodgatePlayerName prefixes, truncates to 16 and replaces spaces", () => 
   for (const tag of ["Steve", "Cool Gamer 42", "ABCDEFGHIJKLMNOPQR", "Ünïcode Tag"]) {
     const name = floodgatePlayerName(tag);
     assert.ok(name.length <= 16, name);
-    assert.match(name, RCON_SAFE_PLAYER_NAME_RE);
+    assert.match(name, COMMAND_SAFE_PLAYER_NAME_RE);
   }
   assert.match(floodgatePlayerName("Steve"), MC_PLAYER_NAME_RE);
 });

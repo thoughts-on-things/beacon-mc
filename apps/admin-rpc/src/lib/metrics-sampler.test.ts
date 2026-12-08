@@ -21,7 +21,7 @@ const RESOURCES: ContainerResources = {
 function deps(over: Partial<CollectDeps> = {}): CollectDeps {
   return {
     tpsSupported: true,
-    exec: async (cmd) =>
+    run: async (cmd) =>
       cmd === "tps"
         ? "TPS from last 1m, 5m, 15m: 20.0, 19.9, 19.8"
         : "Server tick times (avg/min/max) from last 5s: 8.0/3.0/30.0",
@@ -120,7 +120,7 @@ test("collectSample skips RCON when the loader has no tps support", async () => 
   const { sample } = await collectSample(
     deps({
       tpsSupported: false,
-      exec: async () => {
+      run: async () => {
         execCalls += 1;
         return "";
       },

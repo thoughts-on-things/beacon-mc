@@ -77,7 +77,7 @@ export function ServerStatusPill({
   const isOnline = status?.status === "online";
   const isOffline = status?.status === "offline" || failed;
   // Online but not answering Server List Pings: hidden from public lists and
-  // scanners, tracked by Beacon over RCON. Still a green "online" state — it's
+  // scanners, tracked by Beacon directly. Still a green "online" state — it's
   // up and joinable — just flagged as hidden.
   const isStealth = isOnline && Boolean(status?.stealth);
   const isSleeping = isOnline && Boolean(status?.sleeping);
@@ -205,7 +205,7 @@ export function ServerStatusPill({
         {isStealth ? (
           <p className="mt-3 rounded-block border border-border-strong bg-subtle/60 px-2.5 py-2 text-xs leading-relaxed text-text-secondary">
             Stealth mode is on, so the server isn&apos;t listed publicly and
-            won&apos;t answer scanners. Beacon still tracks it over RCON, and
+            won&apos;t answer scanners. Beacon still tracks it directly, and
             members can join directly.
           </p>
         ) : null}

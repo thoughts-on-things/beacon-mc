@@ -19,6 +19,7 @@
 // RCON and link the report.
 
 import { compareMinecraftReleaseVersions } from "./minecraft-version.js";
+import { loaderSupports, type ServerLoader } from "./server-loader.js";
 import { parseModrinthProjectsEnv } from "./server-mods-service.js";
 
 // The Modrinth slug for spark. NOTE: this Modrinth project publishes only the
@@ -35,13 +36,12 @@ export const SPARK_SLUG = "spark";
 export const SPARK_BUNDLED_SINCE = "1.21";
 
 // Whether spark ships with the server itself (Paper/Purpur 1.21+), so no plugin
-// or mod install is needed. `loaderId` is a `ServerLoader.id`; kept as a string
-// to avoid coupling this browser-safe module to the loader registry.
+// or mod install is needed.
 export function sparkBundledWithServer(
-  loaderId: string,
+  loader: ServerLoader,
   mcVersion: string | null | undefined,
 ): boolean {
-  if (loaderId !== "paper" && loaderId !== "purpur") return false;
+  if (!loaderSupports(loader, "bundledSpark")) return false;
   const cmp = compareMinecraftReleaseVersions(
     (mcVersion ?? "").trim(),
     SPARK_BUNDLED_SINCE,
