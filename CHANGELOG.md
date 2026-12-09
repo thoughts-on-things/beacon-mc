@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.85.3](https://github.com/thoughts-on-things/beacon-mc/compare/v0.85.2...v0.85.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **server:** grow the Minecraft heap on demand and return it when idle ([#24](https://github.com/thoughts-on-things/beacon-mc/issues/24)) ([eb2d1d8](https://github.com/thoughts-on-things/beacon-mc/commit/eb2d1d8dcb437f28264360dcbf41dfc7c8730dea))
+
+
+### Refactoring
+
+* manage servers through a protocol-neutral control layer, groundwork for Pumpkin ([#22](https://github.com/thoughts-on-things/beacon-mc/issues/22)) ([b201914](https://github.com/thoughts-on-things/beacon-mc/commit/b201914d9c565e7b863f91f25cb25783b3e88550))
+
+
+### Documentation
+
+* document crossplay and mods, and write PRs for the release notes ([#20](https://github.com/thoughts-on-things/beacon-mc/issues/20)) ([45ea5ea](https://github.com/thoughts-on-things/beacon-mc/commit/45ea5eab8e0c97880c05b3cc1860ee57fdd8f461))
+
 ## [0.85.2](https://github.com/thoughts-on-things/beacon-mc/compare/v0.85.1...v0.85.2) (2026-12-07)
 
 
