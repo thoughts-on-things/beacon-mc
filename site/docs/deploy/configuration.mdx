@@ -30,7 +30,8 @@ with `beacon restart`.
 | `BEACON_VERSION` | Pinned Beacon release (concrete version, never `latest`). |
 | `MC_IMAGE` | The `itzg/minecraft-server` image tag (e.g. `:java25`). |
 | `MC_VERSION` | The Minecraft release (e.g. `26.1.2`). |
-| `MC_MEMORY` | JVM heap for the server (e.g. `4G`). |
+| `MC_MEMORY` | Largest JVM heap for the server (e.g. `4G`). See [Sizing memory](#sizing-memory). |
+| `MC_INIT_MEMORY` | Heap the server starts with (default `1G`). |
 | `MC_CPU_LIMIT` | Optional CPU quota in cores; `0` = unlimited (default). See [Capping CPU](#capping-cpu). |
 | `MC_HOST_PORT` | Host TCP port published to players (default `25565`). |
 | `MC_VOICE_HOST_PORT` | Host UDP port for [voice chat](/docs/manage/voice-chat) (default `24454`). |
@@ -63,6 +64,12 @@ MC_MEMORY=6G
 ```sh
 beacon restart
 ```
+
+`MC_MEMORY` is a ceiling, not a reservation. The server starts with a 1 GB heap
+(`MC_INIT_MEMORY`), grows as players and chunks need it, and gives unused heap
+back to the host after about five quiet minutes, such as when smart sleep has
+paused an empty server. Set `MC_INIT_MEMORY` equal to `MC_MEMORY` if you'd
+rather reserve the whole heap at startup.
 
 ## Capping CPU
 

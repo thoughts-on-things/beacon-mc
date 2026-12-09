@@ -34,7 +34,7 @@ services:
       # harmless until crossplay is enabled; open MC_BEDROCK_HOST_PORT at the
       # host firewall when you turn it on (`beacon firewall`).
       - "${MC_BEDROCK_HOST_PORT:-19132}:19132/udp"
-    # Hard cap on host RAM. The JVM commits MEMORY (Xms=Xmx) up front and Paper
+    # Hard cap on host RAM. The JVM heap can grow to MEMORY and Paper
     # adds 1-2GB off-heap; this limit clears both so one beacon can't exhaust a
     # shared host. The CLI keeps MC_MEMORY_LIMIT in sync with MC_MEMORY on each
     # deploy (heap + max(2G, heap/2)) — raise it for heavy-plugin servers.
@@ -55,6 +55,12 @@ services:
       VERSION: ${MC_VERSION:?MC_VERSION must be set to an explicit Minecraft release, e.g. 26.1.2}
 
       MEMORY: ${MC_MEMORY:-4G}
+      # MEMORY is the heap ceiling. The heap starts at INIT_MEMORY and grows
+      # on demand, and G1's periodic collection hands unused heap back to the
+      # host once the server goes quiet (smart sleep pauses an empty server),
+      # so an idle beacon doesn't hold its whole heap.
+      INIT_MEMORY: ${MC_INIT_MEMORY:-1G}
+      JVM_XX_OPTS: "-XX:G1PeriodicGCInterval=300000"
       USE_AIKAR_FLAGS: "TRUE"
 
       ONLINE_MODE: "TRUE"

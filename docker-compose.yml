@@ -43,6 +43,12 @@ services:
       VERSION: ${MC_VERSION:?MC_VERSION must be set to an explicit Minecraft release, e.g. 26.3}
 
       MEMORY: ${MC_MEMORY:-12G}
+      # MEMORY is the heap ceiling. The heap starts at INIT_MEMORY and grows
+      # on demand, and G1's periodic collection hands unused heap back to the
+      # host once the server goes quiet (smart sleep pauses an empty server),
+      # so an idle beacon doesn't hold its whole heap.
+      INIT_MEMORY: ${MC_INIT_MEMORY:-1G}
+      JVM_XX_OPTS: "-XX:G1PeriodicGCInterval=300000"
       USE_AIKAR_FLAGS: "TRUE"
 
       ONLINE_MODE: "TRUE"

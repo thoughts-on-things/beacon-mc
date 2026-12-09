@@ -1,7 +1,7 @@
 // Memory sizing for beacon container limits.
 //
-// Why this exists: the Minecraft JVM commits its full heap up front (itzg sets
-// Xms=Xmx=MEMORY) while the native Vantage renderer can briefly consume a
+// Why this exists: the Minecraft JVM heap can grow to MEMORY (it starts at
+// INIT_MEMORY and returns unused heap when idle) while the native Vantage renderer can briefly consume a
 // substantial working set. These helpers turn configured budgets into
 // container limits with enough headroom for sibling processes.
 
