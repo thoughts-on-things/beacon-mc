@@ -7,14 +7,15 @@ import type {
   ServerPerformance,
   ServerTps,
 } from "@beacon/shared/server-performance";
+import { envArrayToMap } from "@beacon/shared/managed-env-service";
 import { minecraftMemoryLimit } from "@beacon/shared/memory";
 import { MINECRAFT_HEAP_ENV_KEYS } from "@beacon/shared/server-env-spec";
 import { gameServer, type CommandRunner } from "./server/index.js";
 import { readMspt, readTps } from "./server/tick-metrics.js";
-import { createDockerClient, parseInspect } from "./docker.js";
 import { queryMinecraftStatus } from "./minecraft-status.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
 import { liveLoaderSupports } from "./live-container-env.js";
+import { serverHost } from "./server-host/index.js";
 
 // "2G" / "4096M" / "2048" → bytes. itzg accepts a JVM-style size suffix
 // (G/M/K, case-insensitive); a bare number is megabytes per the image.
@@ -242,16 +243,15 @@ function formatMiB(bytes: number): string {
 
 export type PerformanceDeps = {
   run: CommandRunner;
-  containerName: string;
   // One inspect serves health, uptime, and the container env (itzg tuning
   // keys) — they all come off the same payload, so they're read together
   // rather than via two separate Docker calls.
-  inspect: (name: string) => Promise<{
+  inspect: () => Promise<{
     startedAt: string | null;
     health: ServerPerformance["containerHealth"];
     env: Record<string, string>;
   }>;
-  stats: (name: string) => Promise<ContainerResources>;
+  stats: () => Promise<ContainerResources>;
   pingMinecraft: () => Promise<boolean>;
   isPaused?: () => boolean;
   // Whether the console answers commands (false on Pumpkin), so `tps` and
@@ -287,43 +287,26 @@ export async function getServerPerformance(
 }
 
 function realDeps(): PerformanceDeps {
-  const containerName = process.env.MINECRAFT_CONTAINER ?? "minecraft";
-  const docker = createDockerClient();
+  const host = serverHost();
   return {
     run: gameServer().console.run,
     answersCommands: () => liveLoaderSupports("commandReplies"),
-    containerName,
-    async inspect(name) {
-      // Single inspect, three derived facts: health + uptime come off
-      // `State`, env off `Config`. Previously this was two inspect round
-      // trips (one parsed, one raw) for the same payload.
-      const raw = await docker.inspectRaw(name);
-      const parsed = parseInspect(raw);
+    // Single inspect, three derived facts: health, uptime and env.
+    async inspect() {
+      const server = await host.inspect();
       return {
-        startedAt: parsed.startedAt,
-        health: parsed.health,
-        env: envArrayToRecord(raw.Config?.Env),
+        startedAt: server.startedAt,
+        health: server.health,
+        env: envArrayToMap(server.env),
       };
     },
-    async stats(name) {
-      return docker.stats(name);
-    },
+    stats: () => host.stats(),
     async pingMinecraft() {
       const status = await queryMinecraftStatus();
       return status.status === "online";
     },
     isPaused: isSmartSleepActive,
   };
-}
-
-function envArrayToRecord(env: string[] | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const entry of env ?? []) {
-    const eq = entry.indexOf("=");
-    if (eq <= 0) continue;
-    out[entry.slice(0, eq)] = entry.slice(eq + 1);
-  }
-  return out;
 }
 
 const EMPTY_RESOURCES: ContainerResources = {
@@ -373,8 +356,8 @@ async function computeServerPerformance(
   let dockerAvailable = false;
   try {
     const [info, stats] = await Promise.all([
-      deps.inspect(deps.containerName),
-      deps.stats(deps.containerName),
+      deps.inspect(),
+      deps.stats(),
     ]);
     resources = stats;
     containerHealth = info.health;

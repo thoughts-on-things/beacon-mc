@@ -44,10 +44,6 @@ import {
   ledgerFromDeclaredEnv,
 } from "@beacon/shared/server-properties";
 import {
-  BEACON_MANAGED_CONTAINER_LABEL,
-  isBeaconManagedContainer,
-} from "@beacon/shared/docker-labels";
-import {
   classifyMinecraftVersionChange,
   compareMinecraftReleaseVersions,
   parseMinecraftReleaseVersion,
@@ -72,11 +68,6 @@ import {
 } from "@beacon/shared/server-loader";
 import { applyEnforcedEnv } from "@beacon/shared/server-env-spec";
 import { applySmartSleepRuntimeEnv } from "@beacon/shared/smart-sleep";
-import {
-  minecraftHeapForLimit,
-  minecraftMemoryLimit,
-  parseMemToMiB,
-} from "@beacon/shared/memory";
 import {
   ensureActiveLoadout,
   getActiveLoadoutId,
@@ -103,22 +94,13 @@ import {
 import { resolveCurseforgeContainerEnv } from "./curseforge-container-env.js";
 import { resolveCustomModsContainerEnv } from "./custom-mods-container-env.js";
 import { writePumpkinConfig } from "./pumpkin-config.js";
-import { applyRuntimeShape, resolveRuntimeImage } from "./runtime-container.js";
+import { resolveRuntimeImage } from "./runtime-container.js";
 import { applyBedrockCrossplayEnv } from "./bedrock-container-env.js";
 import { stageSmartSleepPolicy } from "./smart-sleep.js";
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import type { DB } from "../db/client.js";
-import {
-  getContainerHostProfile,
-  setContainerHostProfile,
-} from "@beacon/shared/container-profile-service";
-import { isDockerNotFoundError } from "./docker.js";
-import type {
-  ContainerInspect,
-  ContainerRawInspect,
-  DockerClient,
-} from "./docker.js";
+import type { ServerHost, ServerState } from "./server-host/index.js";
 import { startBootLogStream } from "./boot-log-stream.js";
 import { isValidWorldName, worldExistsOnDisk } from "./worlds-fs.js";
 import {
@@ -143,8 +125,6 @@ import {
   invalidateLiveContainerEnvCache,
 } from "./live-container-env.js";
 import { modConfigEqual } from "@beacon/shared/mod-config";
-import { SIMPLE_VOICE_CHAT_PORT } from "@beacon/shared/voice-chat";
-import { BEDROCK_PORT } from "@beacon/shared/bedrock-crossplay";
 import type { ServerControl } from "./server/index.js";
 
 export type OperationContext = {
@@ -155,7 +135,8 @@ export type OperationContext = {
   // Move to a new phase. Also emits a log entry so the SSE stream picks
   // up the transition without an extra DB poll.
   phase: (label: string, progress?: number | null) => void;
-  docker: DockerClient;
+  // Where the Minecraft server runs: every lifecycle call goes through it.
+  host: ServerHost;
   // The slice of the server's management surface an operation needs: `ping`
   // confirms Minecraft is back after a boot, `broadcast` warns players before
   // a restart.
@@ -183,7 +164,7 @@ export type ManagedEnvAppliedEvent = {
 };
 
 export type ExecutorDeps = {
-  docker: DockerClient;
+  host: ServerHost;
   server: OperationServer;
   handlers: Partial<Record<OperationKind, OperationHandler>>;
   onManagedEnvApplied?: (
@@ -354,7 +335,7 @@ export class OperationsExecutor {
           now: this.deps.now,
         });
       },
-      docker: this.deps.docker,
+      host: this.deps.host,
       server: this.deps.server,
       db: this.db,
       sleep: (ms) => this.sleepInterruptibly(ms, signal),
@@ -438,8 +419,6 @@ function parseArgs(json: string | null): unknown {
 }
 
 // ---- handlers ----
-
-const MINECRAFT_CONTAINER = process.env.MINECRAFT_CONTAINER ?? "minecraft";
 
 async function freshTargetWorldNameForDowngrade(
   incoming: Record<string, string>,
@@ -810,12 +789,10 @@ const HEALTHCHECK_TIMEOUT_MS = 3 * 60 * 1000;
 // throws into `wait`, and it's always torn down in the finally.
 async function withBootLogStream<T>(
   ctx: OperationContext,
-  containerName: string,
   wait: () => Promise<T>,
 ): Promise<T> {
   const stream = startBootLogStream({
-    docker: ctx.docker,
-    containerName,
+    logs: (query) => ctx.host.logs(query),
     sinceMs: Date.now(),
     emit: ({ level, text }) => ctx.log(level, text),
   });
@@ -824,6 +801,14 @@ async function withBootLogStream<T>(
   } finally {
     await stream.stop();
   }
+}
+
+// The server's last 50 log lines for a failure message. Degrades to a note so
+// a logs error never masks the real failure.
+function tailOrNote(ctx: OperationContext): Promise<string> {
+  return ctx.host
+    .logs({ lines: 50 })
+    .catch((err) => (err instanceof Error ? `<no logs: ${err.message}>` : "<no logs>"));
 }
 // Paper writes its save-on-exit during the docker stop grace window.
 // 60s covers a normal world; we pass `t=45` to docker.stop so SIGKILL
@@ -924,14 +909,12 @@ function formatSeconds(secs: number): string {
 }
 
 export const lifecycleRestartHandler: OperationHandler = async (ctx) => {
-  const containerName = MINECRAFT_CONTAINER;
-
   await runWarningPhase(ctx, (ctx.args ?? null) as WarningArgs | null, "restart");
 
   // 1. Snapshot pre-restart state for the audit trail.
   let before;
   try {
-    before = await ctx.docker.inspect(containerName);
+    before = await ctx.host.inspect();
     ctx.log(
       "info",
       `restarting '${before.name}' (image ${before.image}); previous start at ${before.startedAt ?? "?"}`,
@@ -946,23 +929,17 @@ export const lifecycleRestartHandler: OperationHandler = async (ctx) => {
   // 2. Issue the restart. docker handles stop + start atomically; we
   //    don't wait for the full healthcheck here.
   ctx.phase("stopping", 0.2);
-  await ctx.docker.restart(containerName, { timeoutSec: 30 });
+  await ctx.host.restart({ graceSec: 30 });
 
   // 3. Wait for the container to come back healthy. Paper takes
   //    30-90s on a warm world.
   ctx.phase("waiting-healthcheck", 0.5);
-  const after = await withBootLogStream(ctx, containerName, () =>
-    ctx.docker.waitForHealthy(containerName, {
-      timeoutMs: HEALTHCHECK_TIMEOUT_MS,
-    }),
+  const after = await withBootLogStream(ctx, () =>
+    ctx.host.waitForHealthy({ timeoutMs: HEALTHCHECK_TIMEOUT_MS }),
   );
 
   if (!after.running && after.state === "exited") {
-    const tail = await ctx.docker
-      .tailLogs(containerName, { lines: 50 })
-      .catch((err) =>
-        err instanceof Error ? `<no logs: ${err.message}>` : "<no logs>",
-      );
+    const tail = await tailOrNote(ctx);
     ctx.log(
       "error",
       `container exited (code=${after.exitCode}). last 50 lines:\n${tail}`,
@@ -970,11 +947,7 @@ export const lifecycleRestartHandler: OperationHandler = async (ctx) => {
     throw new Error(`container exited after restart (code=${after.exitCode})`);
   }
   if (after.health === "unhealthy") {
-    const tail = await ctx.docker
-      .tailLogs(containerName, { lines: 50 })
-      .catch((err) =>
-        err instanceof Error ? `<no logs: ${err.message}>` : "<no logs>",
-      );
+    const tail = await tailOrNote(ctx);
     ctx.log(
       "error",
       `container reported unhealthy after restart. last 50 lines:\n${tail}`,
@@ -1001,11 +974,9 @@ export const lifecycleRestartHandler: OperationHandler = async (ctx) => {
 // running after the grace window (likely stuck on save): we surface the
 // last 50 lines of output and let docker SIGKILL it.
 export const lifecycleStopHandler: OperationHandler = async (ctx) => {
-  const containerName = MINECRAFT_CONTAINER;
-
   let before;
   try {
-    before = await ctx.docker.inspect(containerName);
+    before = await ctx.host.inspect();
     ctx.log(
       "info",
       `stopping '${before.name}' (image ${before.image}); running=${before.running}`,
@@ -1029,18 +1000,12 @@ export const lifecycleStopHandler: OperationHandler = async (ctx) => {
   await runWarningPhase(ctx, (ctx.args ?? null) as WarningArgs | null, "stop");
 
   ctx.phase("stopping", 0.3);
-  await ctx.docker.stop(containerName, { timeoutSec: STOP_GRACE_SEC });
+  await ctx.host.stop({ graceSec: STOP_GRACE_SEC });
 
   ctx.phase("verifying-stop", 0.8);
-  const after = await ctx.docker.waitForStopped(containerName, {
-    timeoutMs: STOP_TIMEOUT_MS,
-  });
+  const after = await ctx.host.waitForStopped({ timeoutMs: STOP_TIMEOUT_MS });
   if (after.running) {
-    const tail = await ctx.docker
-      .tailLogs(containerName, { lines: 50 })
-      .catch((err) =>
-        err instanceof Error ? `<no logs: ${err.message}>` : "<no logs>",
-      );
+    const tail = await tailOrNote(ctx);
     ctx.log(
       "error",
       `container still running after stop grace. last 50 lines:\n${tail}`,
@@ -1204,7 +1169,6 @@ async function resetAbandonedProperties(
 // (Operations run serially, so nothing else writes these rows during this
 // window: if an out-of-band writer is ever added, revisit this.)
 export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
-  const containerName = MINECRAFT_CONTAINER;
   const args = (ctx.args ?? {}) as {
     envOverrides?: Record<string, string>;
     reason?: string | null;
@@ -1240,54 +1204,13 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
 
   await runWarningPhase(ctx, args, "recreate");
 
-  // Phase 1: snapshot existing container state — or, when the container is
-  // GONE (a manual `docker rm`, a half-finished teardown), synthesize its
-  // shape from the stored host profile so the recreate can MATERIALIZE it
-  // from declared state instead of dead-ending. First boot still belongs to
-  // compose: with no profile there is nothing trustworthy to build from.
+  // Phase 1: snapshot the current server — or, when it's gone, the definition
+  // the host remembered, so the recreate MATERIALIZES it from declared state.
   ctx.phase("inspecting", 0.05);
-  let oldRaw: ContainerRawInspect;
-  let materializing = false;
-  try {
-    oldRaw = await ctx.docker.inspectRaw(containerName);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const profile = isDockerNotFoundError(err)
-      ? getContainerHostProfile(ctx.db)
-      : null;
-    if (!profile) {
-      throw new Error(
-        `pre-recreate inspect failed: ${msg}` +
-          (isDockerNotFoundError(err)
-            ? "; no stored container profile to materialize from — bring the container up once (beacon deploy / docker compose up)"
-            : ""),
-      );
-    }
-    materializing = true;
-    ctx.log(
-      "warn",
-      `container '${containerName}' is missing; materializing it from the stored host profile (captured ${new Date(profile.capturedAt).toISOString()}) + the declared state`,
-    );
-    oldRaw = {
-      Id: "",
-      Name: `/${containerName}`,
-      Image: profile.image,
-      Config: {
-        Image: profile.image,
-        Env: profile.baseEnv,
-        Labels: profile.labels,
-        ...(profile.healthcheck ? { Healthcheck: profile.healthcheck } : {}),
-      },
-      HostConfig: profile.hostConfig,
-      NetworkSettings: {
-        Networks: profile.networks as NonNullable<
-          ContainerRawInspect["NetworkSettings"]
-        >["Networks"],
-      },
-    };
-  }
+  const current = await ctx.host.definition({ db: ctx.db, log: ctx.log });
+  const materializing = current.materialized;
   if (!materializing) {
-    ctx.log("info", `inspected '${oldRaw.Name}' (id=${oldRaw.Id.slice(0, 12)})`);
+    ctx.log("info", `inspected '${current.name}' (id=${current.id.slice(0, 12)})`);
   }
 
   // An empty patch is allowed: it's a pure reconcile of the active loadout to
@@ -1296,41 +1219,27 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // apply must not disconnect players. `lifecycle.restart` is the path to bounce
   // the server without an env change.
   const incoming = args.envOverrides ?? {};
-  const liveEnv = envArrayToMap(oldRaw.Config?.Env);
+  const liveEnv = envArrayToMap(current.env);
   const currentManaged = getManagedEnv(ctx.db);
   // Read before commitDesiredState rewrites it: the previous apply's
   // server.properties ledger, diffed against the new declared env to find
   // keys whose file values need their vanilla default written back.
   const previousPropertiesLedger = getAppliedPropertiesLedger(ctx.db);
 
-  // Capture the container's host-level shape (a real inspect only — never the
-  // synthesized one) so a future recreate can materialize the container if it
-  // goes missing. The base env keeps only entries outside Beacon's managed
-  // namespace: the compose control plane (EULA, RCON_*) and operator extras;
-  // everything else is derived from declared state at materialize time.
-  // The runtime the old container runs. A switch to another runtime reshapes
-  // the container (runtime-container.ts) instead of copying it forward.
+  // The runtime the old server runs. A switch to another runtime reshapes the
+  // server (runtime-container.ts) instead of copying it forward.
   const fromRuntime: ServerRuntimeId = resolveActiveLoader(liveEnv).runtime;
-  const previousProfile = getContainerHostProfile(ctx.db);
-  if (!materializing) {
-    const liveImage = oldRaw.Config?.Image ?? oldRaw.Image;
-    setContainerHostProfile(ctx.db, {
-      image: liveImage,
-      // Remembered while the server runs another runtime, so switching back
-      // to a Java loader returns to the operator's own itzg image.
-      javaImage: fromRuntime === "itzg" ? liveImage : previousProfile?.javaImage,
-      baseEnv: deriveContainerEnv(
-        oldRaw.Config?.Env ?? [],
-        {},
-        Object.keys(currentManaged),
-      ),
-      labels: (oldRaw.Config?.Labels as Record<string, string>) ?? {},
-      hostConfig: oldRaw.HostConfig ?? {},
-      networks: oldRaw.NetworkSettings?.Networks ?? {},
-      healthcheck: oldRaw.Config?.Healthcheck ?? null,
-      capturedAt: Date.now(),
-    });
-  }
+  // Remembered while the server runs another runtime, so switching back to a
+  // Java loader returns to the operator's own itzg image.
+  const javaImage =
+    fromRuntime === "itzg" && !materializing ? current.image : current.javaImage;
+  // Remember the live server's shape so a future recreate can materialize it
+  // if it goes missing (a no-op for a synthesized definition).
+  ctx.host.remember(current, {
+    db: ctx.db,
+    managedKeys: Object.keys(currentManaged),
+    javaImage,
+  });
 
   // Reject a bad request up front — protected (EULA/RCON_*), enforced
   // (whitelist/online-mode), or malformed keys in the *submitted delta* — before
@@ -1582,7 +1491,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // then skipped the recreate that would have removed it). The last-applied
   // cache keys ride along so previously-applied raw-editor keys are dropped
   // when no longer declared.
-  const oldEnv = oldRaw.Config?.Env ?? [];
+  const oldEnv = [...current.env];
   const derivedEnv = applySmartSleepRuntimeEnv(
     deriveContainerEnv(oldEnv, mergedManaged, Object.keys(currentManaged)),
     mergedManaged,
@@ -1633,7 +1542,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // explicit BEACON_JAVA_VERSION override, and pull the target BEFORE we stop
   // anything: a destructive recreate must never tear down a healthy container
   // for an image that turns out to be unavailable.
-  const currentImage = oldRaw.Config?.Image ?? oldRaw.Image;
+  const currentImage = current.image;
   const targetLoader = resolveActiveLoader(newEnvMap);
   const toRuntime = targetLoader.runtime;
   if (toRuntime !== fromRuntime) {
@@ -1651,7 +1560,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     fromRuntime,
     toRuntime,
     currentImage,
-    javaImage: getContainerHostProfile(ctx.db)?.javaImage,
+    javaImage,
     mcVersion: newEnvMap.VERSION,
     loaderKind: targetLoader.kind,
     override: newEnvMap[SERVER_JAVA_OVERRIDE_ENV_KEY],
@@ -1663,7 +1572,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     );
     let present = false;
     try {
-      present = await ctx.docker.imageExists(targetImage.image);
+      present = await ctx.host.imageAvailable(targetImage.image);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       ctx.log("warn", `could not check image presence: ${msg}; will pull`);
@@ -1671,15 +1580,15 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     if (!present) {
       ctx.phase("pulling-image", 0.15);
       try {
-        await ctx.docker.pull(targetImage.image);
+        await ctx.host.pullImage(targetImage.image);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         throw new Error(
           `failed to pull server image ${targetImage.image}: ${msg}; container left running`,
         );
       }
-      const pulled = await ctx.docker
-        .imageExists(targetImage.image)
+      const pulled = await ctx.host
+        .imageAvailable(targetImage.image)
         .catch(() => false);
       if (!pulled) {
         throw new Error(
@@ -1702,7 +1611,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   const liveContainerEnv = envArrayToMap(
     oldEnv.filter((entry) => !isBeaconInternalEnvKey(envEntryKey(entry))),
   );
-  const hostConfigNeedsRecreate = needsHostConfigRecreate(oldRaw, newEnv);
+  const hostConfigNeedsRecreate = ctx.host.needsReshape(current, newEnv);
   // Mod config is declared state the env comparison above is blind to: it lives
   // in the mods' own files, not the container env. A modConfig-only change still
   // has to rewrite those files (in the stopped window below) AND restart so the
@@ -1723,11 +1632,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // again. (An image revert already trips `targetImage.changed`; this covers
   // the env-and-image-match-but-label-missing case.) Scoped to the reconcile
   // path so operator edits/activations keep their existing no-op behavior.
-  const labelNeedsRestamp =
-    Boolean(args.reconcileToAppliedEnv) &&
-    !isBeaconManagedContainer(
-      oldRaw.Config?.Labels as Record<string, string> | undefined,
-    );
+  const labelNeedsRestamp = Boolean(args.reconcileToAppliedEnv) && !current.managed;
   if (
     !args.force &&
     !args.bypassLoadout &&
@@ -1764,7 +1669,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
       snapshotApplied: !args.bypassLoadout && !args.reconcileToAppliedEnv,
     });
     return {
-      containerId: oldRaw.Id,
+      containerId: current.id,
       image: currentImage,
       skipped: true,
       managedEnv: mergedManaged,
@@ -1774,8 +1679,8 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // Phase 2: stop old container. Nothing to stop when materializing.
   if (!materializing) {
     ctx.phase("stopping", 0.2);
-    await ctx.docker.stop(containerName, { timeoutSec: STOP_GRACE_SEC });
-    const stoppedInspect = await ctx.docker.waitForStopped(containerName, {
+    await ctx.host.stop({ graceSec: STOP_GRACE_SEC });
+    const stoppedInspect = await ctx.host.waitForStopped({
       timeoutMs: STOP_TIMEOUT_MS,
     });
     if (stoppedInspect.running) {
@@ -1834,55 +1739,14 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // below is the backstop if a link slips past.
   await sanitizeWorldForBoot(dataDir, targetWorldName, ctx.log);
 
-  // Phase 3: rename old container out of the way (materializing: none).
-  const oldRenamed = `${containerName}-pre-recreate-${Date.now()}`;
-  if (!materializing) {
-    ctx.phase("removing", 0.4);
-    await ctx.docker.rename(containerName, oldRenamed);
-    ctx.log("info", `renamed old container → '${oldRenamed}'`);
-  }
-
-  // Restore the previous container after a post-rename failure: tear
-  // down whatever holds the canonical name (a broken new container, if
-  // create got that far), rename the old back, and start it. Each step
-  // is independently caught so a partial failure still attempts the
-  // rest. Best-effort: if rollback itself can't finish, the operation
-  // still fails and the renamed old container is named in the error.
+  // Phase 3: park the old server (materializing: nothing to park). It stays
+  // parked until the new one is verified, so any failure can roll back to it.
+  if (!materializing) ctx.phase("removing", 0.4);
+  const replacement = await ctx.host.beginReplace(current, { log: ctx.log });
   const rollbackToOld = async (why: string): Promise<void> => {
-    if (materializing) {
-      // There is no previous container to restore — remove the broken new
-      // one so the next attempt starts clean.
-      ctx.log(
-        "warn",
-        `materialization failed (${why}); removing the new container, nothing to roll back to`,
-      );
-      await ctx.docker.remove(containerName, { force: true }).catch(() => {});
-      return;
-    }
-    ctx.log("warn", `rolling back to the previous container (${why})`);
-    await ctx.docker.remove(containerName, { force: true }).catch(() => {});
-    try {
-      await ctx.docker.rename(oldRenamed, containerName);
-      await ctx.docker.start(containerName);
-      invalidateLiveContainerEnvCache();
-      ctx.log("info", "rollback: previous container restored and started");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      ctx.log(
-        "error",
-        `rollback failed: ${msg}: previous container is '${oldRenamed}'`,
-      );
-    }
+    await replacement.rollback(why);
+    invalidateLiveContainerEnvCache();
   };
-
-  // Tail the boot log on a failed attempt; degrade to a note so a logs error
-  // never masks the real failure.
-  const tailOrNote = (): Promise<string> =>
-    ctx.docker
-      .tailLogs(containerName, { lines: 50 })
-      .catch((err) =>
-        err instanceof Error ? `<no logs: ${err.message}>` : "<no logs>",
-      );
 
   // A known-fatal boot signature (the server told us it needs a newer Java)
   // lets the healthcheck wait bail in seconds instead of riding out the whole
@@ -1895,7 +1759,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   };
 
   type AttemptOutcome =
-    | { ok: true; after: ContainerInspect }
+    | { ok: true; after: ServerState }
     | {
         ok: false;
         // True once the container owns the canonical name (a boot-stage
@@ -1913,29 +1777,9 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // before deciding to restore the previous container.
   const attemptBoot = async (image: string): Promise<AttemptOutcome> => {
     ctx.phase("creating", 0.5);
-    const createPayload = applyRuntimeShape(
-      buildRecreatePayload(oldRaw, newEnv, image),
-      fromRuntime,
-      toRuntime,
-    );
-    // Match the always-mapped compose UDP ports (voice chat, Bedrock) on the
-    // container itself. A beacon created before a compose port existed reuses
-    // its old HostConfig (or an older host profile), so without this it could
-    // enable the feature and open ufw yet still have no host binding — players
-    // would never connect until a manual recreate.
-    ensureUdpPortBinding(
-      createPayload,
-      SIMPLE_VOICE_CHAT_PORT,
-      readHostPort(process.env.MC_VOICE_HOST_PORT, SIMPLE_VOICE_CHAT_PORT),
-    );
-    ensureUdpPortBinding(
-      createPayload,
-      BEDROCK_PORT,
-      readHostPort(process.env.MC_BEDROCK_HOST_PORT, BEDROCK_PORT),
-    );
     let newId: string;
     try {
-      newId = await ctx.docker.create(containerName, createPayload);
+      newId = await replacement.create({ image, env: newEnv, fromRuntime, toRuntime });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return {
@@ -1951,7 +1795,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
 
     ctx.phase("waiting-healthcheck", 0.6);
     try {
-      await ctx.docker.start(containerName);
+      await ctx.host.start();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return {
@@ -1970,10 +1814,10 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     // Stream the booting container's logs into the operation log across the
     // healthcheck wait and the server verify, so the activity page shows real
     // boot progress instead of a frozen `→ waiting-healthcheck`.
-    return await withBootLogStream(ctx, containerName, async () => {
-      let after: ContainerInspect;
+    return await withBootLogStream(ctx, async () => {
+      let after: ServerState;
       try {
-        after = await ctx.docker.waitForHealthy(containerName, {
+        after = await ctx.host.waitForHealthy({
           timeoutMs: HEALTHCHECK_TIMEOUT_MS,
           fatalLogScan,
         });
@@ -1985,7 +1829,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
           logMsg: `new container did not become healthy: ${msg}`,
           publicMsg: `recreated container did not become healthy: ${msg}`,
           why: "healthcheck failed",
-          tail: await tailOrNote(),
+          tail: await tailOrNote(ctx),
         };
       }
       if (!after.running && after.state === "exited") {
@@ -1995,7 +1839,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
           logMsg: `new container exited (code=${after.exitCode})`,
           publicMsg: `recreated container exited (code=${after.exitCode})`,
           why: `new container exited (code=${after.exitCode})`,
-          tail: await tailOrNote(),
+          tail: await tailOrNote(ctx),
         };
       }
       if (after.health === "unhealthy") {
@@ -2005,7 +1849,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
           logMsg: "new container unhealthy",
           publicMsg: "recreated container unhealthy",
           why: "new container unhealthy",
-          tail: await tailOrNote(),
+          tail: await tailOrNote(ctx),
         };
       }
 
@@ -2019,7 +1863,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
           logMsg: `new container never answered the server ping: ${msg}`,
           publicMsg: `recreated server never answered: ${msg}`,
           why: "server verification failed",
-          tail: await tailOrNote(),
+          tail: await tailOrNote(ctx),
         };
       }
       return { ok: true, after };
@@ -2031,7 +1875,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // verified band, so a forward Minecraft release can land on a too-old JRE and
   // refuse to boot. When the boot log says exactly that, self-heal once: rewrite
   // the image to the Java major the server demands and retry, before giving up
-  // and rolling back. The previous container stays parked under oldRenamed the
+  // and rolling back. The previous container stays parked the
   // whole time, so a failed retry still restores it cleanly. Any boot failure
   // that owns the canonical name must roll back, or a restart-looping server can
   // strand the known-good container under its temporary pre-recreate name.
@@ -2069,12 +1913,12 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
       // Free the canonical name (tear down the failed attempt), then make sure
       // the healed image is local before recreating. The previous container is
       // still parked, so a pull failure here just falls through to rollback.
-      await ctx.docker.remove(containerName, { force: true }).catch(() => {});
+      await replacement.discardAttempt();
       let healReady = true;
       try {
-        if (!(await ctx.docker.imageExists(heal.image))) {
+        if (!(await ctx.host.imageAvailable(heal.image))) {
           ctx.phase("pulling-image", 0.55);
-          await ctx.docker.pull(heal.image);
+          await ctx.host.pullImage(heal.image);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -2108,7 +1952,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
           forbidden.entries.length > 0 ? ` (${forbidden.entries.join("; ")})` : ""
         } — sanitising the world and retrying once`,
       );
-      await ctx.docker.remove(containerName, { force: true }).catch(() => {});
+      await replacement.discardAttempt();
       try {
         const report = await sanitizeWorldSymlinks(
           worldScanRoots(dataDir, targetWorldName),
@@ -2192,14 +2036,8 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     }
   }
 
-  // Only remove the old container once the new one is verified healthy.
-  if (!materializing) {
-    await ctx.docker.remove(oldRenamed, { force: true }).catch((err) => {
-      const msg = err instanceof Error ? err.message : String(err);
-      ctx.log("warn", `couldn't remove old container '${oldRenamed}': ${msg}`);
-    });
-    ctx.log("info", `removed old container '${oldRenamed}'`);
-  }
+  // Only drop the parked server once the new one is verified healthy.
+  await replacement.commit();
 
   await reconcileAllowlistAfterBoot(ctx);
 
@@ -2212,201 +2050,10 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   };
 };
 
-// Build a docker create payload from the old container's raw inspect.
-// Keeps everything docker considers part of the container's identity
-// (Image, Labels, Healthcheck, Volumes, Network attachments) but swaps
-// the Env array.
-//
-// Docker create only attaches the first network from NetworkingConfig.
-// For multi-network setups (compose with multiple networks attached)
-// we'd need follow-up POST /networks/{id}/connect calls. For our
-// single-network compose setup, the first-network path is enough; if
-// that ever changes, expand here.
-function buildRecreatePayload(
-  raw: ContainerRawInspect,
-  newEnv: string[],
-  // The image the new container should run. The recreate handler resolves this
-  // (deriving the JRE from version+loader, honouring an override); callers that
-  // omit it keep the old container's image. Always set the explicit form from
-  // the handler so a Java-runtime swap actually lands.
-  image?: string,
-): Record<string, unknown> {
-  const networks = raw.NetworkSettings?.Networks ?? {};
-  const networkEntries = Object.entries(networks);
-  const networkingConfig =
-    networkEntries.length > 0
-      ? {
-          EndpointsConfig: Object.fromEntries(
-            networkEntries.map(([name, cfg]) => [
-              name,
-              { Aliases: cfg?.Aliases ?? undefined },
-            ]),
-          ),
-        }
-      : undefined;
-
-  // Docker's create body uses the same Config keys as inspect, but they
-  // are nested differently. We pass the whole Config back; docker
-  // ignores fields it doesn't recognise.
-  //
-  // Strip Beacon-internal pseudo-keys (BEACON_*): they ride the managed-env
-  // layer (persistence, loadouts, the settings form) but aren't real itzg env
-  // — e.g. BEACON_JAVA_VERSION is consumed to pick the image, not passed to
-  // the container. This is the single chokepoint where managed env becomes
-  // container env, so the strip lives here.
-  const containerEnv = newEnv.filter(
-    (entry) => !isBeaconInternalEnvKey(envEntryKey(entry)),
-  );
-  // Mark the container Beacon-managed (compose labels are carried forward so
-  // compose keeps tracking it). From here on its env/image are reconciled by
-  // recreate, not the compose spec — the CLI reads this label to keep
-  // `docker compose up` from recreating it back to .env values (which would
-  // silently revert the applied loadout).
-  const labels = {
-    ...((raw.Config?.Labels as Record<string, string> | undefined) ?? {}),
-    [BEACON_MANAGED_CONTAINER_LABEL]: "true",
-  };
-  return {
-    ...raw.Config,
-    Labels: labels,
-    Env: containerEnv,
-    Image: image ?? raw.Config?.Image ?? raw.Image,
-    HostConfig: reconcileMinecraftHostConfig(raw.HostConfig, containerEnv),
-    NetworkingConfig: networkingConfig,
-  };
-}
-
-// Ensure the create payload exposes + binds a UDP port that compose always
-// maps (Simple Voice Chat, Bedrock). Idempotent: a binding already present (a
-// fresh container Compose mapped, or a custom one the operator set) is left
-// untouched, so this only ever ADDS the port to a container that lacked it.
-// `hostPort` is the host side of the map (MC_VOICE_HOST_PORT,
-// MC_BEDROCK_HOST_PORT).
-export function ensureUdpPortBinding(
-  payload: Record<string, unknown>,
-  containerPort: number,
-  hostPort: number,
-): void {
-  const key = `${containerPort}/udp`;
-
-  const exposed = {
-    ...((payload.ExposedPorts as Record<string, unknown> | undefined) ?? {}),
-  };
-  if (!(key in exposed)) exposed[key] = {};
-  payload.ExposedPorts = exposed;
-
-  const hostConfig = {
-    ...((payload.HostConfig as Record<string, unknown> | undefined) ?? {}),
-  };
-  const bindings = {
-    ...((hostConfig.PortBindings as Record<string, unknown> | undefined) ?? {}),
-  };
-  if (!(key in bindings)) {
-    bindings[key] = [{ HostIp: "", HostPort: String(hostPort) }];
-  }
-  hostConfig.PortBindings = bindings;
-  payload.HostConfig = hostConfig;
-}
-
-function readHostPort(raw: string | undefined, fallback: number): number {
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535
-    ? parsed
-    : fallback;
-}
-
-function needsHostConfigRecreate(
-  raw: ContainerRawInspect,
-  newEnv: string[],
-): boolean {
-  const expected = desiredMinecraftMemoryLimitBytes(newEnv);
-  const current = numericHostConfigValue(raw.HostConfig, "Memory");
-  if (expected != null && current != null && current > 0 && current !== expected) {
-    return true;
-  }
-  // Opt-in CPU cap: a changed (positive) MC_CPU_LIMIT needs a recreate to take
-  // effect, even when the container env is otherwise unchanged.
-  const desiredCpu = desiredMinecraftCpuNanos();
-  if (desiredCpu != null) {
-    const currentCpu = numericHostConfigValue(raw.HostConfig, "NanoCpus") ?? 0;
-    if (currentCpu !== desiredCpu) return true;
-  }
-  return false;
-}
-
-function reconcileMinecraftHostConfig(
-  hostConfig: Record<string, unknown>,
-  newEnv: string[],
-): Record<string, unknown> {
-  let next: Record<string, unknown> = hostConfig;
-
-  // Memory: keep the container cap in lockstep with the declared heap, but
-  // only when a limit already exists — never impose one on an unlimited box.
-  const expected = desiredMinecraftMemoryLimitBytes(newEnv);
-  const current = numericHostConfigValue(hostConfig, "Memory");
-  if (expected != null && current != null && current > 0) {
-    next = { ...next, Memory: expected };
-    const memorySwap = numericHostConfigValue(hostConfig, "MemorySwap");
-    if (memorySwap != null && memorySwap > 0 && memorySwap < expected) {
-      next.MemorySwap = expected;
-    }
-    const reservation = numericHostConfigValue(hostConfig, "MemoryReservation");
-    if (reservation != null && reservation > expected) {
-      next.MemoryReservation = expected;
-    }
-  }
-
-  // CPU: opt-in NanoCpus cap from MC_CPU_LIMIT (in cores). Only ever SETS a
-  // positive cap — an unset/0 limit is left untouched, so the default path is
-  // a pure no-op and existing installs are unaffected until an operator opts
-  // in. Removing a cap entirely is a compose-side recreate (see docs).
-  const desiredCpu = desiredMinecraftCpuNanos();
-  if (desiredCpu != null) {
-    const currentCpu = numericHostConfigValue(next, "NanoCpus") ?? 0;
-    if (currentCpu !== desiredCpu) next = { ...next, NanoCpus: desiredCpu };
-  }
-
-  return next;
-}
-
-// Desired Minecraft container CPU quota in Docker NanoCpus (cores × 1e9), or
-// null to leave it unmanaged. Read from the compose-provided MC_CPU_LIMIT (in
-// whole/fractional cores); 0, unset, or garbage means "no Beacon-managed cap".
-function desiredMinecraftCpuNanos(): number | null {
-  const raw = (process.env.MC_CPU_LIMIT ?? "").trim();
-  if (!raw) return null;
-  const cpus = Number(raw);
-  if (!Number.isFinite(cpus) || cpus <= 0) return null;
-  return Math.round(cpus * 1e9);
-}
-
-function desiredMinecraftMemoryLimitBytes(newEnv: string[]): number | null {
-  const heap = minecraftHeapForLimit(
-    new Map(Object.entries(envArrayToMap(newEnv))),
-  );
-  const limitMiB = parseMemToMiB(minecraftMemoryLimit(heap));
-  if (limitMiB == null) return null;
-  return Math.ceil(limitMiB * 1024 * 1024);
-}
-
-function numericHostConfigValue(
-  hostConfig: Record<string, unknown>,
-  key: string,
-): number | null {
-  const value = hostConfig[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-// Re-exported so external callers (e.g. tests, future "preview env" UI)
-// can construct create payloads without re-implementing the merge logic.
-export const recreatePayload = buildRecreatePayload;
-
 export const lifecycleStartHandler: OperationHandler = async (ctx) => {
-  const containerName = MINECRAFT_CONTAINER;
-
   let before;
   try {
-    before = await ctx.docker.inspect(containerName);
+    before = await ctx.host.inspect();
     ctx.log(
       "info",
       `starting '${before.name}' (image ${before.image}); running=${before.running}`,
@@ -2437,21 +2084,15 @@ export const lifecycleStartHandler: OperationHandler = async (ctx) => {
   };
 
   ctx.phase("starting", 0.2);
-  await ctx.docker.start(containerName);
+  await ctx.host.start();
 
   ctx.phase("waiting-healthcheck", 0.5);
-  const after = await withBootLogStream(ctx, containerName, () =>
-    ctx.docker.waitForHealthy(containerName, {
-      timeoutMs: HEALTHCHECK_TIMEOUT_MS,
-    }),
+  const after = await withBootLogStream(ctx, () =>
+    ctx.host.waitForHealthy({ timeoutMs: HEALTHCHECK_TIMEOUT_MS }),
   );
 
   if (!after.running && after.state === "exited") {
-    const tail = await ctx.docker
-      .tailLogs(containerName, { lines: 50 })
-      .catch((err) =>
-        err instanceof Error ? `<no logs: ${err.message}>` : "<no logs>",
-      );
+    const tail = await tailOrNote(ctx);
     ctx.log(
       "error",
       `container exited during start (code=${after.exitCode}). last 50 lines:\n${tail}`,
@@ -2459,11 +2100,7 @@ export const lifecycleStartHandler: OperationHandler = async (ctx) => {
     throw startFailure(`container exited during start (code=${after.exitCode})`, tail);
   }
   if (after.health === "unhealthy") {
-    const tail = await ctx.docker
-      .tailLogs(containerName, { lines: 50 })
-      .catch((err) =>
-        err instanceof Error ? `<no logs: ${err.message}>` : "<no logs>",
-      );
+    const tail = await tailOrNote(ctx);
     ctx.log(
       "error",
       `container reported unhealthy. last 50 lines:\n${tail}`,

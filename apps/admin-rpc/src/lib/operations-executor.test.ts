@@ -27,8 +27,6 @@ import {
   lifecycleRestartHandler,
   lifecycleStartHandler,
   lifecycleStopHandler,
-  recreatePayload,
-  ensureUdpPortBinding,
   type OperationContext,
   type OperationHandler,
 } from "./operations-executor.js";
@@ -43,6 +41,7 @@ import {
   type ContainerRawInspect,
   type DockerClient,
 } from "./docker.js";
+import { DockerServerHost } from "./server-host/index.js";
 import {
   getLiveContainerEnv,
   invalidateLiveContainerEnvCache,
@@ -193,6 +192,13 @@ function makeRawInspect(
     Id: "abc123",
     Name: "/minecraft",
     Image: image,
+    State: {
+      Status: "running",
+      Running: true,
+      StartedAt: "2026-05-13T10:00:00.000Z",
+      ExitCode: 0,
+      Health: { Status: "healthy" },
+    },
     Config: {
       Image: image,
       Env: env,
@@ -227,6 +233,12 @@ const idleServer = {
 
 const mib = (value: number) => value * 1024 * 1024;
 
+// The real Docker server host over a fake Docker client, so these tests drive
+// the same host code production runs.
+function dockerHost(docker: DockerClient): DockerServerHost {
+  return new DockerServerHost({ docker, containerName: "minecraft" });
+}
+
 test("executor runs lifecycle.restart end-to-end and stamps succeeded", async () => {
   const { db, cleanup } = withDb();
   try {
@@ -237,7 +249,7 @@ test("executor runs lifecycle.restart end-to-end and stamps succeeded", async ()
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
@@ -287,7 +299,7 @@ test("executor rejects second restart while one is already running", async () =>
       await release$;
     };
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.restart": longHandler },
     });
@@ -326,7 +338,7 @@ test("executor marks failed when handler throws and captures the message", async
       throw new Error("kaboom");
     };
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.restart": boom },
     });
@@ -376,7 +388,7 @@ test("lifecycleRestartHandler captures last 50 lines + exit code when container 
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
@@ -424,7 +436,7 @@ test("lifecycleRestartHandler treats unhealthy as failure and tails logs", async
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
@@ -447,7 +459,7 @@ test("lifecycleRestartHandler fails when the server ping rejects even if health 
   const { db, cleanup } = withDb();
   try {
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: {
         async ping() {
           throw new Error("connect ECONNREFUSED");
@@ -485,7 +497,7 @@ test("recoverInterrupted fails orphaned running rows on boot before any new work
     startOperation(db, orphan.id);
 
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
@@ -521,7 +533,7 @@ test("runWarningPhase broadcasts a countdown and sleeps until the deadline", asy
       },
     };
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server,
       sleep: async (ms) => {
         sleeps.push(ms);
@@ -574,7 +586,7 @@ test("runWarningPhase is skipped entirely when delaySeconds is missing or 0", as
       },
     };
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server,
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
     });
@@ -609,7 +621,7 @@ test("runWarningPhase tolerates broadcast failures without aborting the op", asy
       },
     };
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server,
       sleep: async () => {},
       handlers: { "lifecycle.restart": lifecycleRestartHandler },
@@ -649,7 +661,7 @@ test("executor cancel aborts a warning-phase operation before docker restart", a
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       sleep: async () => {
         sleepEntered();
@@ -704,7 +716,7 @@ test("lifecycleStopHandler stops a running container and records exit code", asy
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.stop": lifecycleStopHandler },
     });
@@ -738,28 +750,20 @@ test("lifecycleStopHandler stops a running container and records exit code", asy
 test("lifecycleStopHandler is idempotent when the container is already stopped", async () => {
   const { db, cleanup } = withDb();
   try {
-    const stoppedInspect: ContainerInspect = {
-      id: "abc",
-      name: "minecraft",
-      status: "exited",
-      state: "exited",
-      running: false,
-      startedAt: null,
-      health: "none",
-      exitCode: 0,
-      image: "itzg/minecraft-server:java25",
-    };
     let stopCalled = 0;
     const docker = makeFakeDocker({
-      async inspect() {
-        return stoppedInspect;
+      async inspectRaw() {
+        return {
+          ...makeRawInspect([]),
+          State: { Status: "exited", Running: false, ExitCode: 0 },
+        };
       },
       async stop() {
         stopCalled += 1;
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.stop": lifecycleStopHandler },
     });
@@ -804,7 +808,7 @@ test("lifecycleStopHandler fails when the container is still running after grace
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.stop": lifecycleStopHandler },
     });
@@ -836,7 +840,7 @@ test("lifecycleStartHandler boots a stopped container and verifies the server an
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.start": lifecycleStartHandler },
     });
@@ -888,7 +892,7 @@ test("lifecycleStartHandler fails when container exits during boot", async () =>
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.start": lifecycleStartHandler },
     });
@@ -934,7 +938,7 @@ test("lifecycleRecreateHandler stops, renames, creates, starts, and persists man
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1011,7 +1015,7 @@ test("lifecycleRecreateHandler runs managed-env hook after persisting LEVEL", as
       };
     } = {};
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
       onManagedEnvApplied: async (ctx, event) => {
@@ -1071,7 +1075,7 @@ test("lifecycleRecreateHandler swaps the JRE image for a modded loader and pulls
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1118,7 +1122,7 @@ test("lifecycleRecreateHandler applies a Java override, persists it, but strips 
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1166,7 +1170,7 @@ test("lifecycleRecreateHandler rejects a malformed Java override", async () => {
   const { db, cleanup } = withDb();
   try {
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1191,7 +1195,7 @@ test("lifecycleRecreateHandler rejects protected env keys", async () => {
   const { db, cleanup } = withDb();
   try {
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1242,7 +1246,7 @@ test("lifecycleRecreateHandler blocks known Minecraft version downgrades before 
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1299,7 +1303,7 @@ test("lifecycleRecreateHandler allows a downgrade when LEVEL targets a fresh wor
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1364,7 +1368,7 @@ test("lifecycleRecreateHandler still blocks downgrades when target LEVEL exists 
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1418,7 +1422,7 @@ test("lifecycleRecreateHandler rolls back when create fails: old container is pr
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1486,7 +1490,7 @@ test("lifecycleRecreateHandler rolls back when the new container boots unhealthy
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1566,7 +1570,7 @@ test("lifecycleRecreateHandler allows an explicit downgrade bypass and rolls bac
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: {
         ...idleServer,
         async ping() {
@@ -1669,7 +1673,7 @@ test("lifecycleRecreateHandler self-heals a too-old JRE: bumps the image and boo
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1733,7 +1737,7 @@ test("lifecycleRecreateHandler moves a 26.x switch onto java25 before stopping t
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1818,7 +1822,7 @@ test("lifecycleRecreateHandler self-heals once, then rolls back when the bumped 
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1903,7 +1907,7 @@ test("lifecycleRecreateHandler does NOT self-heal when an explicit Java override
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -1973,7 +1977,7 @@ test("lifecycleRecreateHandler writes a server-config edit through to the active
       env: { TYPE: "PAPER", VERSION: "1.21.4", DIFFICULTY: "normal", MOTD: "Hi" },
     });
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2039,7 +2043,7 @@ test("lifecycleRecreateHandler reconcileToAppliedEnv re-applies the cache, re-st
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2134,7 +2138,7 @@ test("lifecycleRecreateHandler reconcileToAppliedEnv re-stamps a lost label even
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2171,7 +2175,7 @@ test("lifecycleRecreateHandler invalidates the live-container-env cache so a fre
     await getLiveContainerEnv(async () => ({ DIFFICULTY: "normal" }));
 
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2259,7 +2263,7 @@ test("lifecycleRecreateHandler skips the recreate when the desired env already m
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2329,7 +2333,7 @@ test("lifecycleRecreateHandler recreates when only the Minecraft memory cap is s
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2373,7 +2377,7 @@ test("lifecycleRecreateHandler activateLoadoutId derives from the target and mov
       { id: () => "lo_b", now: () => 2 },
     );
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2428,11 +2432,11 @@ test("lifecycleRecreateHandler does NOT move the pointer when an activate boots 
       image: "itzg/minecraft-server:java25",
     };
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker({
+      host: dockerHost(makeFakeDocker({
         async waitForHealthy() {
           return unhealthy;
         },
-      }),
+      })),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2462,11 +2466,11 @@ test("lifecycleRecreateHandler does NOT write the edit through when the recreate
       { TYPE: "PAPER", VERSION: "1.21.4", DIFFICULTY: "normal" },
     );
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker({
+      host: dockerHost(makeFakeDocker({
         async create() {
           throw new Error("disk full");
         },
-      }),
+      })),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2496,7 +2500,7 @@ test("lifecycleRecreateHandler bypassLoadout applies the env authoritatively wit
       { TYPE: "PAPER", VERSION: "1.21.4", DIFFICULTY: "normal" },
     );
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2549,7 +2553,7 @@ test("lifecycleRecreateHandler clearing a setting removes the env var from the n
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2619,7 +2623,7 @@ test("lifecycleRecreateHandler loadout switch removes keys the new loadout doesn
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2679,7 +2683,7 @@ test("lifecycleRecreateHandler drops stale world-generation env on a world switc
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2722,7 +2726,7 @@ test("lifecycleRecreateHandler captures the container host profile on every recr
       { TYPE: "PAPER", VERSION: "1.21.4" },
     );
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker({
+      host: dockerHost(makeFakeDocker({
         async inspectRaw() {
           return makeRawInspect([
             "TYPE=PAPER",
@@ -2732,7 +2736,7 @@ test("lifecycleRecreateHandler captures the container host profile on every recr
             "PATH=/usr/bin",
           ]);
         },
-      }),
+      })),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2806,7 +2810,7 @@ test("lifecycleRecreateHandler materializes a missing container from the profile
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2843,11 +2847,11 @@ test("lifecycleRecreateHandler fails clearly when the container is missing and n
   const { db, cleanup } = withDb();
   try {
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker({
+      host: dockerHost(makeFakeDocker({
         async inspectRaw() {
           throw notFoundError();
         },
-      }),
+      })),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2876,7 +2880,7 @@ test("lifecycleRecreateHandler snapshots the applied loadout for player surfaces
       { TYPE: "PAPER", VERSION: "1.21.4", MOTD: "Hi" },
     );
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -2949,7 +2953,7 @@ test("lifecycleRecreateHandler resets abandoned server.properties keys to vanill
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3008,7 +3012,7 @@ test("lifecycleRecreateHandler self-heals missing TYPE/VERSION pins from live st
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3048,7 +3052,7 @@ test("lifecycleRecreateHandler downgrade guard reads the active loadout's VERSIO
       { TYPE: "PAPER", VERSION: "1.20.1", DIFFICULTY: "normal" },
     );
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3170,7 +3174,7 @@ test("lifecycleRecreateHandler blocks a cross-format loader switch onto an exist
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3227,7 +3231,7 @@ test("lifecycleRecreateHandler allows a cross-format loader switch with the bypa
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3284,7 +3288,7 @@ test("lifecycleRecreateHandler allows a same-family loader switch on an existing
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3340,7 +3344,7 @@ test("lifecycleRecreateHandler allows the supported vanilla→Bukkit conversion 
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3365,176 +3369,6 @@ test("lifecycleRecreateHandler allows the supported vanilla→Bukkit conversion 
   }
 });
 
-test("recreatePayload preserves HostConfig + Image but swaps Env", () => {
-  const raw: ContainerRawInspect = {
-    Id: "abc",
-    Name: "/minecraft",
-    Image: "itzg/minecraft-server:java25",
-    Config: {
-      Image: "itzg/minecraft-server:java25",
-      Env: ["VERSION=1.21.4", "EULA=TRUE", "TYPE=PAPER"],
-      Labels: { "x.label": "y" },
-    },
-    HostConfig: {
-      Binds: ["./data:/data"],
-      RestartPolicy: { Name: "unless-stopped" },
-    },
-    NetworkSettings: { Networks: { mc_default: { Aliases: ["minecraft"] } } },
-  };
-  const payload = recreatePayload(raw, ["VERSION=1.21.5", "EULA=TRUE", "TYPE=PAPER"]);
-  assert.equal((payload as { Image: string }).Image, "itzg/minecraft-server:java25");
-  assert.deepEqual((payload as { Env: string[] }).Env, [
-    "VERSION=1.21.5",
-    "EULA=TRUE",
-    "TYPE=PAPER",
-  ]);
-  const networkingConfig = (payload as { NetworkingConfig?: { EndpointsConfig: Record<string, unknown> } })
-    .NetworkingConfig;
-  assert.ok(networkingConfig);
-  assert.ok(networkingConfig.EndpointsConfig["mc_default"]);
-  assert.deepEqual(
-    (payload as { HostConfig: Record<string, unknown> }).HostConfig
-      .RestartPolicy,
-    { Name: "unless-stopped" },
-  );
-});
-
-test("ensureUdpPortBinding adds the udp port to a container that lacks it", () => {
-  // A beacon created before the compose voice port existed: only the TCP game
-  // port is bound.
-  const payload: Record<string, unknown> = {
-    ExposedPorts: { "25565/tcp": {} },
-    HostConfig: {
-      PortBindings: { "25565/tcp": [{ HostIp: "", HostPort: "25565" }] },
-      RestartPolicy: { Name: "unless-stopped" },
-    },
-  };
-  ensureUdpPortBinding(payload, 24454, 24454);
-
-  assert.deepEqual(payload.ExposedPorts, {
-    "25565/tcp": {},
-    "24454/udp": {},
-  });
-  const hostConfig = payload.HostConfig as Record<string, unknown>;
-  assert.deepEqual(hostConfig.PortBindings, {
-    "25565/tcp": [{ HostIp: "", HostPort: "25565" }],
-    "24454/udp": [{ HostIp: "", HostPort: "24454" }],
-  });
-  // Untouched HostConfig fields survive.
-  assert.deepEqual(hostConfig.RestartPolicy, { Name: "unless-stopped" });
-});
-
-test("ensureUdpPortBinding preserves an existing voice binding", () => {
-  // A fresh container Compose already mapped the port (custom host port).
-  const payload: Record<string, unknown> = {
-    ExposedPorts: { "24454/udp": {} },
-    HostConfig: {
-      PortBindings: { "24454/udp": [{ HostIp: "", HostPort: "24460" }] },
-    },
-  };
-  ensureUdpPortBinding(payload, 24454, 24454);
-  const hostConfig = payload.HostConfig as Record<string, unknown>;
-  // Not overwritten with the default host port.
-  assert.deepEqual(hostConfig.PortBindings, {
-    "24454/udp": [{ HostIp: "", HostPort: "24460" }],
-  });
-});
-
-test("ensureUdpPortBinding binds voice and Bedrock side by side", () => {
-  const payload: Record<string, unknown> = {};
-  ensureUdpPortBinding(payload, 24454, 24454);
-  ensureUdpPortBinding(payload, 19132, 19140);
-  assert.deepEqual(payload.ExposedPorts, { "24454/udp": {}, "19132/udp": {} });
-  assert.deepEqual((payload.HostConfig as Record<string, unknown>).PortBindings, {
-    "24454/udp": [{ HostIp: "", HostPort: "24454" }],
-    "19132/udp": [{ HostIp: "", HostPort: "19140" }],
-  });
-});
-
-test("ensureUdpPortBinding handles a payload with no port maps yet", () => {
-  const payload: Record<string, unknown> = {};
-  ensureUdpPortBinding(payload, 24454, 24454);
-  assert.deepEqual(payload.ExposedPorts, { "24454/udp": {} });
-  assert.deepEqual((payload.HostConfig as Record<string, unknown>).PortBindings, {
-    "24454/udp": [{ HostIp: "", HostPort: "24454" }],
-  });
-});
-
-test("recreatePayload resizes an existing Minecraft memory cap from MEMORY overrides", () => {
-  const raw: ContainerRawInspect = {
-    Id: "abc",
-    Name: "/minecraft",
-    Image: "itzg/minecraft-server:java25",
-    Config: {
-      Image: "itzg/minecraft-server:java25",
-      Env: ["VERSION=1.21.4", "EULA=TRUE", "TYPE=PAPER", "MEMORY=8G"],
-    },
-    HostConfig: {
-      Memory: mib(12 * 1024),
-      MemorySwap: mib(12 * 1024),
-      MemoryReservation: mib(20 * 1024),
-      RestartPolicy: { Name: "unless-stopped" },
-    },
-    NetworkSettings: { Networks: { mc_default: { Aliases: ["minecraft"] } } },
-  };
-
-  const payload = recreatePayload(raw, [
-    "VERSION=1.21.4",
-    "EULA=TRUE",
-    "TYPE=PAPER",
-    "MEMORY=8G",
-    "MAX_MEMORY=12G",
-  ]);
-
-  const hostConfig = (payload as { HostConfig: Record<string, unknown> }).HostConfig;
-  assert.equal(hostConfig.Memory, mib(18 * 1024));
-  assert.equal(hostConfig.MemorySwap, mib(18 * 1024));
-  assert.equal(hostConfig.MemoryReservation, mib(18 * 1024));
-  assert.deepEqual(hostConfig.RestartPolicy, { Name: "unless-stopped" });
-});
-
-test("recreatePayload applies an opt-in MC_CPU_LIMIT to NanoCpus", () => {
-  const prev = process.env.MC_CPU_LIMIT;
-  process.env.MC_CPU_LIMIT = "3";
-  try {
-    const env = ["VERSION=1.21.4", "EULA=TRUE", "TYPE=PAPER", "MEMORY=8G"];
-    const raw = makeRawInspect(env, { Memory: mib(12 * 1024) });
-    const payload = recreatePayload(raw, env);
-    const hostConfig = (payload as { HostConfig: Record<string, unknown> }).HostConfig;
-    assert.equal(hostConfig.NanoCpus, 3_000_000_000);
-    // Memory is still reconciled alongside the new CPU cap.
-    assert.equal(hostConfig.Memory, mib(12 * 1024));
-    assert.deepEqual(hostConfig.RestartPolicy, { Name: "unless-stopped" });
-  } finally {
-    if (prev === undefined) delete process.env.MC_CPU_LIMIT;
-    else process.env.MC_CPU_LIMIT = prev;
-  }
-});
-
-test("recreatePayload leaves NanoCpus unmanaged when MC_CPU_LIMIT is unset or 0", () => {
-  const prev = process.env.MC_CPU_LIMIT;
-  const env = ["VERSION=1.21.4", "EULA=TRUE", "TYPE=PAPER", "MEMORY=8G"];
-  try {
-    // 0 / empty: opt-out — never imposes a cap on an uncapped container.
-    for (const value of ["0", ""]) {
-      process.env.MC_CPU_LIMIT = value;
-      const raw = makeRawInspect(env, { Memory: mib(12 * 1024) });
-      const payload = recreatePayload(raw, env);
-      const hostConfig = (payload as { HostConfig: Record<string, unknown> }).HostConfig;
-      assert.equal(hostConfig.NanoCpus, undefined);
-    }
-    // Entirely unset: a cap already on the container is carried forward as-is.
-    delete process.env.MC_CPU_LIMIT;
-    const raw = makeRawInspect(env, { Memory: mib(12 * 1024), NanoCpus: 2_000_000_000 });
-    const payload = recreatePayload(raw, env);
-    const hostConfig = (payload as { HostConfig: Record<string, unknown> }).HostConfig;
-    assert.equal(hostConfig.NanoCpus, 2_000_000_000);
-  } finally {
-    if (prev === undefined) delete process.env.MC_CPU_LIMIT;
-    else process.env.MC_CPU_LIMIT = prev;
-  }
-});
-
 test("executor reports `alreadyRunning` includes the running op so UI can navigate to it", async () => {
   const { db, cleanup } = withDb();
   try {
@@ -3547,7 +3381,7 @@ test("executor reports `alreadyRunning` includes the running op so UI can naviga
       await blocked;
     };
     const exec = new OperationsExecutor(db, {
-      docker: makeFakeDocker(),
+      host: dockerHost(makeFakeDocker()),
       server: idleServer,
       handlers: { "lifecycle.restart": slow },
     });
@@ -3693,7 +3527,7 @@ test("lifecycleRecreateHandler allows a downgrade onto a world recorded at the r
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3737,7 +3571,7 @@ test("lifecycleRecreateHandler records the booted world's version after a health
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3885,7 +3719,7 @@ test("lifecycleRecreateHandler refuses an un-bypassable downgrade even WITH the 
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });
@@ -3947,7 +3781,7 @@ test("lifecycleRecreateHandler boots a version change when the world on disk is 
       },
     });
     const exec = new OperationsExecutor(db, {
-      docker,
+      host: dockerHost(docker),
       server: idleServer,
       handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
     });

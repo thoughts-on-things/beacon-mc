@@ -52,7 +52,7 @@ import { getExecutor } from "../lib/operations-executor-singleton.js";
 import { getLiveContainerEnv } from "../lib/live-container-env.js";
 import { getModProvider } from "../lib/mod-providers.js";
 import { resolveVoiceClientMod } from "../lib/voice-client-mod.js";
-import { createDockerClient } from "../lib/docker.js";
+import { hostPortFor, serverHost } from "../lib/server-host/index.js";
 import { buildVoiceDiagnostics } from "../lib/voice-diagnostics.js";
 
 type VoiceContext = {
@@ -381,7 +381,6 @@ export const diagnose = defineVerb("voice.diagnose", async (_args, ctx) => {
   const pluginApplied = hasSimpleVoiceChat(appliedMods);
   const pluginDesired = hasSimpleVoiceChat(cx.desiredMods);
 
-  const containerName = process.env.MINECRAFT_CONTAINER ?? "minecraft";
   const internalPort = SIMPLE_VOICE_CHAT_PORT;
 
   let dockerAvailable = true;
@@ -389,14 +388,12 @@ export const diagnose = defineVerb("voice.diagnose", async (_args, ctx) => {
   let publishedPort: number | null = null;
   let logText = "";
   try {
-    const docker = createDockerClient();
-    const raw = await docker.inspectRaw(containerName);
-    containerRunning = raw.State?.Running ?? false;
-    publishedPort = readPublishedUdpPort(raw.HostConfig, internalPort);
+    const host = serverHost();
+    const server = await host.inspect();
+    containerRunning = server.running;
+    publishedPort = hostPortFor(server, "udp", internalPort);
     if (containerRunning) {
-      logText = await docker
-        .tailLogs(containerName, { lines: 1200 })
-        .catch(() => "");
+      logText = await host.logs({ lines: 1200 }).catch(() => "");
     }
   } catch {
     // Docker socket unreachable (e.g. dev outside compose) or container gone —
@@ -427,22 +424,6 @@ export const diagnose = defineVerb("voice.diagnose", async (_args, ctx) => {
     logText,
   });
 });
-
-// Pulls the host-side port from the container's `<internal>/udp` binding, or
-// null when the container doesn't publish the voice port at all.
-function readPublishedUdpPort(
-  hostConfig: Record<string, unknown>,
-  internalPort: number,
-): number | null {
-  const bindings = hostConfig?.PortBindings as
-    | Record<string, Array<{ HostPort?: string }> | undefined>
-    | undefined;
-  const hostPort = bindings?.[`${internalPort}/udp`]?.[0]?.HostPort;
-  const parsed = Number(hostPort);
-  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535
-    ? parsed
-    : null;
-}
 
 // Reads the managed `voicechat-server.properties` from the same data dir the
 // recreate writes it to. Plugins live under `plugins/`, mods under `config/`;

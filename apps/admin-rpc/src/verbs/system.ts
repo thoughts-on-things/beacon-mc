@@ -14,6 +14,7 @@ import {
   getFilesystemUsage,
 } from "../lib/disk-usage.js";
 import { createDockerClient } from "../lib/docker.js";
+import { serverHost } from "../lib/server-host/index.js";
 import { getServerPerformance } from "../lib/server-performance.js";
 import { queryMetrics } from "../lib/metrics-store.js";
 import { getLiveLoader } from "../lib/live-container-env.js";
@@ -149,18 +150,10 @@ export const applyUpgrade = defineVerb(
 // resolved env. Used by the admin UI to render "current value" vs
 // "managed override" so admins can see drift between `.env` and the
 // running container, and what would change on a `lifecycle.recreate`.
-//
-// The docker client is created on-demand here instead of using a
-// long-lived singleton because this verb is rarely called and the
-// underlying socket-backed client is cheap to construct. If a hot path
-// ever needs it, hoist into a module-level instance.
 export const managedEnv = defineVerb("system.managedEnv", async (_args, ctx) => {
   const overrides = getManagedEnv(ctx.db);
-  const containerName = process.env.MINECRAFT_CONTAINER ?? "minecraft";
   try {
-    const docker = createDockerClient();
-    const raw = await docker.inspectRaw(containerName);
-    const containerEnv = envArrayToMap(raw.Config?.Env);
+    const containerEnv = envArrayToMap((await serverHost().inspect()).env);
     return {
       overrides,
       containerEnv,

@@ -9,7 +9,7 @@
 // Best-effort by design: a transient Docker read error never disturbs the
 // boot wait, and we never throw out of the pump. The handler's own failure
 // path still dumps a consolidated tail on its own.
-import type { DockerClient } from "./docker.js";
+import type { ServerHost } from "./server-host/index.js";
 
 export type BootLogLine = { tsMs: number; text: string };
 
@@ -58,8 +58,7 @@ export type BootLogEmit = (line: {
 }) => void;
 
 export type BootLogStreamDeps = {
-  docker: Pick<DockerClient, "tailLogs">;
-  containerName: string;
+  logs: ServerHost["logs"];
   // Wall-clock at which the booting container was (re)started. We only forward
   // lines newer than this so a recreate doesn't replay the previous boot.
   sinceMs: number;
@@ -118,7 +117,7 @@ export function startBootLogStream(deps: BootLogStreamDeps): BootLogStream {
   const pump = async (): Promise<void> => {
     while (!stopped) {
       try {
-        const text = await deps.docker.tailLogs(deps.containerName, {
+        const text = await deps.logs({
           sinceUnixSec: cursorSec,
           timestamps: true,
         });
@@ -153,7 +152,7 @@ export function startBootLogStream(deps: BootLogStreamDeps): BootLogStream {
           }
         }
       } catch {
-        // Best-effort: a transient docker read shouldn't disturb the boot
+        // Best-effort: a transient log read shouldn't disturb the boot
         // wait. Retry on the next tick.
       }
       if (stopped) break;

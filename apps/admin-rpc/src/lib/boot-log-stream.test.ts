@@ -62,17 +62,15 @@ test("classifyMinecraftLogLevel reads the bracketed level header only", () => {
   assert.equal(classifyMinecraftLogLevel("\tat java.base/...(Thread.java)"), "info");
 });
 
-// Drives the pump with a scripted docker client and a real (tiny) sleep so the
+// Drives the pump with a scripted log source and a real (tiny) sleep so the
 // loop yields between polls. Each test starts the stream, lets it churn the
 // scripted windows, then stops and asserts on what was forwarded.
-function fakeDocker(windows: string[]) {
+function scriptedLogs(windows: string[]) {
   let call = 0;
-  return {
-    tailLogs: async () => {
-      const out = windows[call] ?? "";
-      call += 1;
-      return out;
-    },
+  return async () => {
+    const out = windows[call] ?? "";
+    call += 1;
+    return out;
   };
 }
 
@@ -88,13 +86,12 @@ test("startBootLogStream forwards each new line once and maps levels", async () 
 
   const collected: { level: string; text: string }[] = [];
   const stream = startBootLogStream({
-    docker: fakeDocker([
+    logs: scriptedLogs([
       `${lineA}\n${lineB}\n`,
       // Second poll repeats A+B (deduped) and adds C.
       `${lineA}\n${lineB}\n${lineC}\n`,
       "",
     ]),
-    containerName: "minecraft",
     sinceMs: base,
     emit: (l) => collected.push(l),
     sleep: () => tick(1),
@@ -120,8 +117,7 @@ test("startBootLogStream caps the live stream and notes truncation", async () =>
 
   const collected: { level: string; text: string }[] = [];
   const stream = startBootLogStream({
-    docker: fakeDocker([window, ""]),
-    containerName: "minecraft",
+    logs: scriptedLogs([window, ""]),
     sinceMs: base,
     emit: (l) => collected.push(l),
     sleep: () => tick(1),
@@ -138,7 +134,7 @@ test("startBootLogStream caps the live stream and notes truncation", async () =>
   assert.match(collected[2]!.text, /live server log truncated after 2 lines/);
 });
 
-test("startBootLogStream survives a docker read error and keeps polling", async () => {
+test("startBootLogStream survives a log read error and keeps polling", async () => {
   const base = 1_700_000_000_000;
   const iso = (offset: number) => new Date(base + offset).toISOString();
   const good = `${iso(1_000)} [21:00:00 INFO]: recovered\n`;
@@ -146,14 +142,11 @@ test("startBootLogStream survives a docker read error and keeps polling", async 
   let call = 0;
   const collected: { level: string; text: string }[] = [];
   const stream = startBootLogStream({
-    docker: {
-      tailLogs: async () => {
-        call += 1;
-        if (call === 1) throw new Error("docker hiccup");
-        return call === 2 ? good : "";
-      },
+    logs: async () => {
+      call += 1;
+      if (call === 1) throw new Error("log read hiccup");
+      return call === 2 ? good : "";
     },
-    containerName: "minecraft",
     sinceMs: base,
     emit: (l) => collected.push(l),
     sleep: () => tick(1),
