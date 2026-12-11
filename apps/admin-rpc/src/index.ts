@@ -20,7 +20,7 @@ import { startSummaryScheduler } from "./lib/summary-scheduler.js";
 import { queryMinecraftStatus } from "./lib/minecraft-status.js";
 import { getServerPresence } from "./lib/presence.js";
 import { getWorldPulse } from "./lib/world-pulse.js";
-import { createDockerClient } from "./lib/docker.js";
+import { serverHost } from "./lib/server-host/index.js";
 import {
   OperationsExecutor,
   lifecycleRecreateHandler,
@@ -130,7 +130,6 @@ const registry = buildRegistry();
 // Recover first so orphaned `running` rows from a prior process are
 // marked failed; otherwise a crashed restart could block all future
 // restarts forever.
-const docker = createDockerClient();
 const mcDataDir = process.env.DATA_DIR ?? "/mc-data";
 const backupsDir = process.env.BACKUPS_DIR ?? "/backups";
 // World-storage engine. restic (dedup + incremental + encrypted) when the
@@ -251,7 +250,7 @@ function mapManagedEnvRefreshReason(
 }
 
 const executor = new OperationsExecutor(db, {
-  docker,
+  host: serverHost(),
   server: gameServer().control,
   onManagedEnvApplied: async (ctx, event) => {
     const reason = mapManagedEnvRefreshReason(event.previous, event.next);

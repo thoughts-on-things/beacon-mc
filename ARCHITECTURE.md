@@ -289,8 +289,8 @@ reference follows a loader switch. Behind it, one connection per protocol:
 MSMP listens on port 25585 inside the compose network only; its secret is
 generated into `pumpkin.toml` and never leaves the data directory. Because
 MSMP keys lists by UUID, `msmp-control.ts` resolves a name to its Mojang UUID
-before adding it. The stdin console attaches to the container over the Docker
-socket and types the command; the server answers in `latest.log`, not to the
+before adding it. The stdin console types the command into the server's stdin
+through the server host (below); the server answers in `latest.log`, not to the
 caller, which is what `commandReplies` gates (live map positions, player
 vitals, the entity scan, the console's `/help` harvest).
 
@@ -327,11 +327,28 @@ profile so switching back restores it.
   must turn the Beacon toggle off to revoke the stable public endpoint.
 - **No direct RCON.** `web` always goes through `admin-rpc`.
 
+**Where the server runs.** How admin-rpc *talks* to the server (above) is
+separate from where the server *runs*. Every lifecycle call (start, stop,
+restart, health waits, logs, stats, stdin, and the recreate's park → create →
+verify → commit or roll back) goes through one `ServerHost`, reached via
+`serverHost()` in `apps/admin-rpc/src/lib/server-host/`. The operations
+executor and the verbs never name the mechanism. `BEACON_SERVER_HOST` picks
+the host (default `docker`):
+
+| Host | The server is | Replacing it |
+| --- | --- | --- |
+| `docker` | the sibling `minecraft` container, over the Docker socket | rename the old container aside, create the new one from its shape (ports, mounts, networks, limits) plus the new env, remove the old one once healthy |
+
+The Docker host also remembers the container's shape (the container profile)
+so a recreate can rebuild a container that was removed by hand. Stack-level
+work (self-upgrade, the host fleet view) still talks to Docker directly: it
+manages Beacon's own containers, not the Minecraft server.
+
 ### `admin-rpc` ↔ host
 
 - **Docker socket** (`/var/run/docker.sock`, read-write): bind-mounted into
-  `admin-rpc` only. Used to `restart`/`stop`/`start` the `minecraft`
-  container by name and to read `inspect`/`stats` for the UI.
+  `admin-rpc` only. The Docker server host uses it to drive the `minecraft`
+  container; self-upgrade uses it for Beacon's own containers.
 - **Backups dir** (`./backups`, read-write): bind-mounted into `admin-rpc`
   for the snapshot UI/RPC flow.
 

@@ -20,7 +20,7 @@ import type { ContainerResources } from "@beacon/shared/server-performance";
 import { loaderSupports } from "@beacon/shared/server-loader";
 import { gameServer, type CommandRunner } from "./server/index.js";
 import { readMspt, readTps } from "./server/tick-metrics.js";
-import { createDockerClient } from "./docker.js";
+import { serverHost } from "./server-host/index.js";
 import { queryMinecraftStatus } from "./minecraft-status.js";
 import { getLiveLoader } from "./live-container-env.js";
 import { collectEntityLoad, ensureEntityObjective } from "./entity-load.js";
@@ -205,7 +205,6 @@ export function startMetricsSampler(
   const now = opts.now ?? (() => Date.now());
   const onError = opts.onError ?? defaultOnError;
   const intervalMs = resolveIntervalMs(opts.intervalMs);
-  const containerName = process.env.MINECRAFT_CONTAINER ?? "minecraft";
 
   let stopped = false;
   let running = false; // overlap guard: skip a tick if the previous is slow
@@ -225,7 +224,7 @@ export function startMetricsSampler(
       const { sample, net, cpu } = await collectSample({
         tpsSupported: loader.tpsSupported,
         run,
-        stats: () => createDockerClient().stats(containerName),
+        stats: () => serverHost().stats(),
         ping: realPing,
         now: now(),
         prevNet,

@@ -236,7 +236,6 @@ function makeDeps(overrides: Partial<PerformanceDeps> = {}): PerformanceDeps {
       cmd === "tps"
         ? "TPS from last 1m, 5m, 15m: 20.0, 20.0, 20.0"
         : MSPT_REPLY,
-    containerName: "minecraft",
     inspect: async () => ({
       startedAt: new Date(Date.now() - 3_600_000).toISOString(),
       health: "healthy",

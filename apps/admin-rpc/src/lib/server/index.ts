@@ -23,7 +23,8 @@ import { ServerUnavailableError } from "./errors.js";
 import { createMsmpClient } from "./msmp-client.js";
 import { createMsmpControl } from "./msmp-control.js";
 import { createRconConsole } from "./rcon-console.js";
-import { createStdinConsole, dockerStdinWriter } from "./stdin-console.js";
+import { serverHost } from "../server-host/index.js";
+import { createStdinConsole } from "./stdin-console.js";
 import { createVanillaControl } from "./vanilla-control.js";
 
 export type ServerConnection = {
@@ -50,9 +51,7 @@ function connect(protocol: ServerControlProtocol): ServerConnection {
         }
         return { url: `ws://${host}:${PUMPKIN_MANAGEMENT_PORT}/`, secret };
       });
-      const console = createStdinConsole(
-        dockerStdinWriter({ containerName: process.env.MINECRAFT_CONTAINER ?? "minecraft" }),
-      );
+      const console = createStdinConsole((line) => serverHost().writeStdin(line));
       return {
         console: { ...console, close: async () => { await client.close(); } },
         control: createMsmpControl(client),

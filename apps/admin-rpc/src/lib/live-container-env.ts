@@ -5,19 +5,15 @@ import {
   type LoaderCapability,
   type ServerLoader,
 } from "@beacon/shared/server-loader";
-import { createDockerClient } from "./docker.js";
+import { serverHost } from "./server-host/index.js";
 
 const CACHE_TTL_MS = 30_000;
 let cache: { env: Record<string, string>; at: number } | null = null;
 
-// The real inspect: hit the docker socket and read the MC container's env.
-// Split out so unit tests can drive the cache without a live daemon.
+// The real inspect: ask the server host for the running server's env.
+// Split out so unit tests can drive the cache without a live server.
 async function inspectContainerEnv(): Promise<Record<string, string>> {
-  const docker = createDockerClient();
-  const raw = await docker.inspectRaw(
-    process.env.MINECRAFT_CONTAINER ?? "minecraft",
-  );
-  return envArrayToMap(raw.Config?.Env);
+  return envArrayToMap((await serverHost().inspect()).env);
 }
 
 // The live Minecraft container's resolved env. `TYPE`/`VERSION` and the

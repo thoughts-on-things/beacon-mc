@@ -40,7 +40,6 @@
 // cap until the drift clears, then resets.
 
 import { scheduledJobs } from "@beacon/shared/db";
-import { isBeaconManagedContainer } from "@beacon/shared/docker-labels";
 import { computeOutOfBandEnvDrift } from "@beacon/shared/loadouts";
 import {
   envArrayToMap,
@@ -48,7 +47,7 @@ import {
 } from "@beacon/shared/managed-env-service";
 
 import type { DB } from "../db/client.js";
-import { createDockerClient } from "./docker.js";
+import { serverHost } from "./server-host/index.js";
 import { getExecutor } from "./operations-executor-singleton.js";
 import type { EnqueueResult } from "./operations-executor.js";
 import { upgradeStatusView } from "./upgrade.js";
@@ -97,7 +96,7 @@ export type ServerConfigReconcilerDeps = {
   enqueueReconcile?: () => EnqueueResult;
   // One atomic inspect of the Minecraft container: running-state, whether it
   // carries the `sh.beacon.managed` label, and resolved env — or null when the
-  // container is missing / unreadable. Default hits the docker socket directly
+  // container is missing / unreadable. Default asks the server host directly
   // (a fresh read, deliberately not the 30s live-env cache, so a just-reverted
   // container is detected promptly).
   inspectContainer?: () => Promise<{
@@ -131,17 +130,12 @@ async function defaultInspect(): Promise<{
   managed: boolean;
   env: Record<string, string>;
 } | null> {
-  const docker = createDockerClient();
   try {
-    const raw = await docker.inspectRaw(
-      process.env.MINECRAFT_CONTAINER ?? "minecraft",
-    );
+    const server = await serverHost().inspect();
     return {
-      running: raw.State?.Running === true,
-      managed: isBeaconManagedContainer(
-        raw.Config?.Labels as Record<string, string> | undefined,
-      ),
-      env: envArrayToMap(raw.Config?.Env),
+      running: server.running,
+      managed: server.managed,
+      env: envArrayToMap(server.env),
     };
   } catch {
     return null;
