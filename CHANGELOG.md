@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.86.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.85.3...v0.86.0) (2026-12-11)
+
+
+### Features
+
+* run your server on Pumpkin, the Rust Minecraft server (experimental) ([#23](https://github.com/thoughts-on-things/beacon-mc/issues/23)) ([3b7daac](https://github.com/thoughts-on-things/beacon-mc/commit/3b7daac0065f87998355b6f3073ed031f36c7a7e))
+
 ## [0.85.3](https://github.com/thoughts-on-things/beacon-mc/compare/v0.85.2...v0.85.3) (2026-12-09)
 
 
