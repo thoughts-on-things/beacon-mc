@@ -14,6 +14,7 @@ import { readMspt, readTps } from "./server/tick-metrics.js";
 import { createDockerClient, parseInspect } from "./docker.js";
 import { queryMinecraftStatus } from "./minecraft-status.js";
 import { isSmartSleepActive } from "./smart-sleep.js";
+import { liveLoaderSupports } from "./live-container-env.js";
 
 // "2G" / "4096M" / "2048" → bytes. itzg accepts a JVM-style size suffix
 // (G/M/K, case-insensitive); a bare number is megabytes per the image.
@@ -253,6 +254,9 @@ export type PerformanceDeps = {
   stats: (name: string) => Promise<ContainerResources>;
   pingMinecraft: () => Promise<boolean>;
   isPaused?: () => boolean;
+  // Whether the console answers commands (false on Pumpkin), so `tps` and
+  // `mspt` are worth asking. Defaults to true.
+  answersCommands?: () => Promise<boolean>;
 };
 
 const CACHE_TTL_MS = 5_000;
@@ -287,6 +291,7 @@ function realDeps(): PerformanceDeps {
   const docker = createDockerClient();
   return {
     run: gameServer().console.run,
+    answersCommands: () => liveLoaderSupports("commandReplies"),
     containerName,
     async inspect(name) {
       // Single inspect, three derived facts: health + uptime come off
@@ -351,7 +356,7 @@ async function computeServerPerformance(
   let tps: ServerTps | null = null;
   let mspt: ServerMspt | null = null;
   let consoleAvailable = false;
-  if (!sleeping) {
+  if (!sleeping && ((await deps.answersCommands?.()) ?? true)) {
     try {
       tps = await readTps(deps.run);
       mspt = await readMspt(deps.run);

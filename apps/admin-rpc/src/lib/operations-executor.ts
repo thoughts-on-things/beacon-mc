@@ -60,12 +60,13 @@ import {
   detectRequiredJavaFromLog,
   isBeaconInternalEnvKey,
   planJavaSelfHeal,
-  resolveServerImage,
   SERVER_JAVA_OVERRIDE_ENV_KEY,
 } from "@beacon/shared/java-runtime";
 import {
+  loaderRuntime,
   loaderSwitchNeedsWorldMigration,
   resolveActiveLoader,
+  type ServerRuntimeId,
   worldStorageFamily,
   type ServerLoader,
 } from "@beacon/shared/server-loader";
@@ -101,6 +102,8 @@ import {
 } from "@beacon/shared/server-mods-service";
 import { resolveCurseforgeContainerEnv } from "./curseforge-container-env.js";
 import { resolveCustomModsContainerEnv } from "./custom-mods-container-env.js";
+import { writePumpkinConfig } from "./pumpkin-config.js";
+import { applyRuntimeShape, resolveRuntimeImage } from "./runtime-container.js";
 import { applyBedrockCrossplayEnv } from "./bedrock-container-env.js";
 import { stageSmartSleepPolicy } from "./smart-sleep.js";
 import { existsSync, promises as fs } from "node:fs";
@@ -1305,9 +1308,17 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // goes missing. The base env keeps only entries outside Beacon's managed
   // namespace: the compose control plane (EULA, RCON_*) and operator extras;
   // everything else is derived from declared state at materialize time.
+  // The runtime the old container runs. A switch to another runtime reshapes
+  // the container (runtime-container.ts) instead of copying it forward.
+  const fromRuntime: ServerRuntimeId = resolveActiveLoader(liveEnv).runtime;
+  const previousProfile = getContainerHostProfile(ctx.db);
   if (!materializing) {
+    const liveImage = oldRaw.Config?.Image ?? oldRaw.Image;
     setContainerHostProfile(ctx.db, {
-      image: oldRaw.Config?.Image ?? oldRaw.Image,
+      image: liveImage,
+      // Remembered while the server runs another runtime, so switching back
+      // to a Java loader returns to the operator's own itzg image.
+      javaImage: fromRuntime === "itzg" ? liveImage : previousProfile?.javaImage,
       baseEnv: deriveContainerEnv(
         oldRaw.Config?.Env ?? [],
         {},
@@ -1623,10 +1634,26 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // anything: a destructive recreate must never tear down a healthy container
   // for an image that turns out to be unavailable.
   const currentImage = oldRaw.Config?.Image ?? oldRaw.Image;
-  const targetImage = resolveServerImage({
+  const targetLoader = resolveActiveLoader(newEnvMap);
+  const toRuntime = targetLoader.runtime;
+  if (toRuntime !== fromRuntime) {
+    ctx.log("info", `server runtime: ${fromRuntime} → ${toRuntime}`);
+  }
+  // A runtime that serves one Minecraft version can't be asked for another:
+  // the image would boot its own version and the declared one would lie.
+  const fixedVersion = loaderRuntime(targetLoader).fixedMinecraftVersion;
+  if (fixedVersion && newEnvMap.VERSION !== fixedVersion) {
+    throw new Error(
+      `${targetLoader.label} runs Minecraft ${fixedVersion} only, not ${newEnvMap.VERSION || "an unset version"}.`,
+    );
+  }
+  const targetImage = resolveRuntimeImage({
+    fromRuntime,
+    toRuntime,
     currentImage,
+    javaImage: getContainerHostProfile(ctx.db)?.javaImage,
     mcVersion: newEnvMap.VERSION,
-    loaderKind: resolveActiveLoader(newEnvMap).kind,
+    loaderKind: targetLoader.kind,
     override: newEnvMap[SERVER_JAVA_OVERRIDE_ENV_KEY],
   });
   if (targetImage.changed) {
@@ -1756,9 +1783,16 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     }
   }
 
-  // The server is down and hasn't re-read its config: write vanilla defaults
-  // back for properties whose managing env key left the declared set.
-  await resetAbandonedProperties(ctx, previousPropertiesLedger, mergedManaged);
+  // The server is down and hasn't re-read its config. itzg: write vanilla
+  // defaults back for properties whose managing env key left the declared set
+  // (the entrypoint writes the rest from env on boot). Pumpkin reads no env, so
+  // its whole config is written here.
+  if (toRuntime === "pumpkin") {
+    const written = await writePumpkinConfig(dataDir, newEnvMap);
+    ctx.log("info", `wrote server config: ${written}`);
+  } else {
+    await resetAbandonedProperties(ctx, previousPropertiesLedger, mergedManaged);
+  }
 
   // Reconcile managed mod config while the server is stopped: the built-in
   // feature specs (Simple Voice Chat's networking keys) for mods in the
@@ -1830,6 +1864,7 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     try {
       await ctx.docker.rename(oldRenamed, containerName);
       await ctx.docker.start(containerName);
+      invalidateLiveContainerEnvCache();
       ctx.log("info", "rollback: previous container restored and started");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -1878,7 +1913,11 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // before deciding to restore the previous container.
   const attemptBoot = async (image: string): Promise<AttemptOutcome> => {
     ctx.phase("creating", 0.5);
-    const createPayload = buildRecreatePayload(oldRaw, newEnv, image);
+    const createPayload = applyRuntimeShape(
+      buildRecreatePayload(oldRaw, newEnv, image),
+      fromRuntime,
+      toRuntime,
+    );
     // Match the always-mapped compose UDP ports (voice chat, Bedrock) on the
     // container itself. A beacon created before a compose port existed reuses
     // its old HostConfig (or an older host profile), so without this it could
@@ -1924,6 +1963,9 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
         tail: "",
       };
     }
+    // The server answering from here on is the new container: drop the cached
+    // live env so the verify below reaches it over its own runtime's protocol.
+    invalidateLiveContainerEnvCache();
 
     // Stream the booting container's logs into the operation log across the
     // healthcheck wait and the server verify, so the activity page shows real

@@ -218,13 +218,20 @@ Beacon does not assume one kind of Minecraft server. Two facts in
 `packages/shared/src/server-loader.ts` describe what the active server can do:
 
 - **Runtime** (`SERVER_RUNTIMES`): what runs the server and how Beacon manages
-  it. Today there is one, `itzg` (the itzg/minecraft-server image, configured
-  through env vars, managed over RCON). A runtime names its
-  `ServerControlProtocol`.
-- **Capabilities** (`ServerLoader.capabilities`): optional features a loader
-  has beyond vanilla, such as `tickMetrics` (Paper's `tps`/`mspt`),
-  `rosterUuids`, `bundledSpark` and `geyserCrossplay`. Callers gate on
-  `loaderSupports(loader, capability)`, never on a loader id or `kind`.
+  it. A runtime names its `ServerControlProtocol`, the capabilities every
+  loader on it gets, and a `fixedMinecraftVersion` when it can't pick one.
+  - `itzg`: the itzg/minecraft-server image every Java loader runs on,
+    configured through env vars, managed over RCON.
+  - `pumpkin` (experimental): the [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin)
+    server written in Rust, pinned by `PUMPKIN_RELEASE`. It is configured
+    through `pumpkin.toml` and managed over the vanilla Management Protocol
+    (MSMP). Each release serves exactly one Minecraft version.
+- **Capabilities** (`LoaderCapability`): optional features, granted per runtime
+  (`commandReplies`, `smartSleep`, `catalogMods`) or per loader
+  (`tickMetrics`, `rosterUuids`, `bundledSpark`, `geyserCrossplay`). Callers
+  gate on `loaderSupports(loader, capability)`, never on a loader id or `kind`;
+  background cadences in admin-rpc use `liveLoaderSupports(capability)` so a
+  loader switch turns them on or off without a restart.
 
 Inside `admin-rpc`, everything that talks to the server goes through
 `apps/admin-rpc/src/lib/server/`, reached via `gameServer()`:
@@ -237,11 +244,32 @@ Inside `admin-rpc`, everything that talks to the server goes through
   (the operator console, `data get`, Paper's tick commands, spark, custom chat
   commands). `exclusive` holds it for a multi-command window.
 
-`vanilla-control.ts` implements `ServerControl` over vanilla commands on any
-console, and `rcon-console.ts` is the RCON transport. A runtime with another
-management protocol (the vanilla Management Protocol, say) adds a transport
-and a `ServerControl` implementation behind `connect()` without touching a
-caller.
+`gameServer()` resolves the live runtime on every call, so a long-lived
+reference follows a loader switch. Behind it, one connection per protocol:
+
+| Protocol | `control` | `console` |
+| --- | --- | --- |
+| `rcon` | `vanilla-control.ts` (vanilla commands) | `rcon-console.ts` |
+| `msmp` | `msmp-control.ts` over `msmp-client.ts` | `stdin-console.ts` |
+
+MSMP listens on port 25585 inside the compose network only; its secret is
+generated into `pumpkin.toml` and never leaves the data directory. Because
+MSMP keys lists by UUID, `msmp-control.ts` resolves a name to its Mojang UUID
+before adding it. The stdin console attaches to the container over the Docker
+socket and types the command; the server answers in `latest.log`, not to the
+caller, which is what `commandReplies` gates (live map positions, player
+vitals, the entity scan, the console's `/help` harvest).
+
+**Switching runtimes.** A recreate that crosses runtimes can't carry the old
+container's shape forward, so `runtime-container.ts` holds the difference:
+image, entrypoint, user, healthcheck, and where `./data` mounts (`/data` for
+itzg, `/pumpkin` for Pumpkin). Its itzg row mirrors the `minecraft` service in
+`docker-compose.yml`; keep them in sync. On the Pumpkin side,
+`pumpkin-config.ts` writes Beacon's settings and invariants (allowlist on,
+online mode, no query or native Bedrock listener, the MSMP listener) into
+`pumpkin.toml` in the stopped window, the way the itzg entrypoint writes
+`server.properties`. The last itzg image is remembered in the container
+profile so switching back restores it.
 
 ### `admin-rpc` ↔ `web` (map data)
 

@@ -5,6 +5,7 @@ import { useFormStatus } from "react-dom";
 import { AlertTriangle, ArrowRight, Cpu, Loader2 } from "lucide-react";
 
 import { classifyMinecraftVersionChange } from "@beacon/shared/minecraft-version";
+import { loaderRuntime, resolveActiveLoader } from "@beacon/shared/server-loader";
 
 import {
   startRecreate,
@@ -48,6 +49,17 @@ export interface VersionCardModel {
   // shares the single-flight queue with restart/stop/start so we
   // pre-disable the button to match the backend behavior.
   operationInFlight: boolean;
+  // Set when the server's runtime serves one Minecraft version (Pumpkin), so
+  // there is nothing to change it to.
+  fixedVersion: { loaderLabel: string; version: string } | null;
+}
+
+export function fixedMinecraftVersion(
+  env: Record<string, string>,
+): VersionCardModel["fixedVersion"] {
+  const loader = resolveActiveLoader(env);
+  const version = loaderRuntime(loader).fixedMinecraftVersion;
+  return version ? { loaderLabel: loader.label, version } : null;
 }
 
 export function VersionCard({ model }: { model: VersionCardModel }) {
@@ -60,7 +72,9 @@ export function VersionCard({ model }: { model: VersionCardModel }) {
   const [allowUnsafeVersionDowngrade, setAllowUnsafeVersionDowngrade] =
     React.useState(false);
 
-  const disabledReason = !model.containerAvailable
+  const disabledReason = model.fixedVersion
+    ? `${model.fixedVersion.loaderLabel} runs Minecraft ${model.fixedVersion.version} only`
+    : !model.containerAvailable
     ? "Cannot read container: admin-rpc may be offline"
     : model.operationInFlight
       ? "Another operation is already running"

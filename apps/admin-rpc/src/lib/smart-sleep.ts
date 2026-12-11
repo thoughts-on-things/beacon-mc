@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import {
-  smartSleepMode,
+  smartSleepModeOf,
   smartSleepSeconds,
   type SmartSleepMode,
 } from "@beacon/shared/smart-sleep";
@@ -53,7 +53,7 @@ function configureNativeInference(
   env: Readonly<Record<string, string | undefined>>,
 ): { mode: SmartSleepMode; seconds: number } {
   const seconds = smartSleepSeconds(env);
-  const mode = smartSleepMode(env.VERSION, seconds);
+  const mode = smartSleepModeOf(env);
   const key = `${mode}:${env.VERSION?.trim() ?? ""}:${seconds}`;
   if (key !== nativePolicyKey) {
     nativePolicyKey = key;
@@ -113,7 +113,7 @@ export function reconcileSmartSleepMarker(
   env: Readonly<Record<string, string | undefined>>,
   root = dataDir(),
 ): SmartSleepMode {
-  const liveMode = smartSleepMode(env.VERSION, smartSleepSeconds(env));
+  const liveMode = smartSleepModeOf(env);
   const pending = pendingPolicies.get(root);
   if (pending) {
     if (Date.now() >= pending.expiresAt || liveMode === pending.mode) {
@@ -142,7 +142,7 @@ export function stageSmartSleepPolicy(
   const snapshot = { ...env };
   const pending: PendingPolicy = {
     env: snapshot,
-    mode: smartSleepMode(snapshot.VERSION, smartSleepSeconds(snapshot)),
+    mode: smartSleepModeOf(snapshot),
     expiresAt: Date.now() + PENDING_POLICY_TTL_MS,
   };
   pendingPolicies.set(root, pending);
@@ -161,7 +161,7 @@ function applySmartSleepMarker(
   root: string,
 ): SmartSleepMode {
   const seconds = smartSleepSeconds(env);
-  const mode = smartSleepMode(env.VERSION, seconds);
+  const mode = smartSleepModeOf(env);
   configureNativeInference(env);
   const skip = marker(".skip-pause", root);
   const current = readMarker(skip);
@@ -212,7 +212,7 @@ export function startSmartSleepCoordinator(options: {
       const env = await liveEnv();
       const mode = reconcileSmartSleepMarker(env);
       if (mode !== lastMode) {
-        const liveMode = smartSleepMode(env.VERSION, smartSleepSeconds(env));
+        const liveMode = smartSleepModeOf(env);
         const detail = mode === liveMode
           ? `${smartSleepSeconds(env)}s; Minecraft ${env.VERSION ?? "unknown"}`
           : "pending container recreate";

@@ -14,7 +14,7 @@
 //     project, so the loadout can't carry it. Paper/Purpur bundle it from
 //     1.21+, and otherwise it's a manual plugin — either way readiness is
 //     DETECTED LIVE through the server console (`/spark`), never read from the loadout.
-//   - Vanilla: no plugin or mod surface.
+//   - Vanilla and native servers (Pumpkin): no Java plugin or mod surface.
 //
 // `spark.get` reports readiness for the Performance card; `spark.profile` runs a
 // short CPU profile through the console (start → wait → stop) on any loader that has spark
@@ -38,6 +38,7 @@ import {
 import { getManagedEnv } from "@beacon/shared/managed-env-service";
 import { parseMinecraftReleaseVersion } from "@beacon/shared/minecraft-version";
 import {
+  javaExtensionBlocker,
   resolveActiveLoader,
   type ServerLoader,
 } from "@beacon/shared/server-loader";
@@ -110,8 +111,9 @@ async function resolveSparkContext(ctx: {
 export const get = defineVerb("spark.get", async (_args, ctx) => {
   const { loader, active, desiredMods, appliedMods, mcVersion } =
     await resolveSparkContext(ctx);
+  const unsupported = javaExtensionBlocker(loader, "profile with spark");
   const base = {
-    compatible: loader.kind !== "vanilla",
+    compatible: unsupported === null,
     loaderId: loader.id,
     loaderLabel: loader.label,
     loaderKind: loader.kind,
@@ -119,7 +121,7 @@ export const get = defineVerb("spark.get", async (_args, ctx) => {
     operationInFlight: getExecutor().isRunning(),
   };
 
-  if (loader.kind === "vanilla") {
+  if (unsupported) {
     return {
       ...base,
       delivery: "none" as const,
@@ -128,8 +130,7 @@ export const get = defineVerb("spark.get", async (_args, ctx) => {
       ready: false,
       applied: false,
       serverReachable: true,
-      reason:
-        "Vanilla has no plugin or mod surface. Switch to Paper or a mod loader to profile with spark.",
+      reason: unsupported,
     };
   }
 
@@ -190,7 +191,7 @@ export const setEnabled = defineVerb("spark.setEnabled", async (args, ctx) => {
     throw new Error(
       cx.loader.kind === "plugin"
         ? `spark can't be added through Beacon on ${cx.loader.label}: it isn't published on Modrinth for ${cx.loader.label}. Paper/Purpur 1.21+ bundle it; otherwise install the spark plugin from spark.lucko.me.`
-        : "spark needs a mod loader to be added through Beacon; Vanilla has no plugin or mod surface.",
+        : `spark needs a mod loader to be added through Beacon; ${cx.loader.label} has no Java mod surface.`,
     );
   }
   const mcVersion = requireExplicitMcVersion(cx.mcVersion);
@@ -278,13 +279,13 @@ export const profile = defineVerb("spark.profile", async (args, ctx) => {
   const { loader } = await resolveSparkContext(ctx);
   const durationSeconds = clampSparkProfileSeconds(args.durationSeconds);
 
-  if (loader.kind === "vanilla") {
+  const unsupported = javaExtensionBlocker(loader, "run spark");
+  if (unsupported) {
     return {
       status: "unsupported-loader",
       reportUrl: null,
       durationSeconds,
-      detail:
-        "Vanilla has no plugin or mod surface. Switch to Paper or a mod loader to run spark.",
+      detail: unsupported,
     };
   }
 

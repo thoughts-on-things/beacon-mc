@@ -10,6 +10,7 @@ import { getManagedEnv } from "@beacon/shared/managed-env-service";
 import { resolveActiveWorldName } from "@beacon/shared/worlds-service";
 
 import { readWorldVersionForLevel } from "./level-dat.js";
+import { liveLoaderSupports } from "./live-container-env.js";
 import { collectFocusPoints, writeFocusFile } from "./map-focus.js";
 import {
   collectRoster,
@@ -494,6 +495,12 @@ class MapSupervisor {
       // replaced to force the first write to a new one.
       (this.roster ?? createRosterPublisher()).publish(paths(), players);
     this.startCadence("roster", ROSTER_INTERVAL_MS, true, async () => {
+      // Positions are `data get` replies. A server that can't answer a
+      // command (Pumpkin) has no live roster to offer, only an empty one.
+      if (!(await liveLoaderSupports("commandReplies"))) {
+        await publish([]);
+        return;
+      }
       let players: readonly RosterPlayer[];
       try {
         players = await collectRoster();
@@ -553,6 +560,7 @@ class MapSupervisor {
 
   private startFocusCadence(focusFile: string, tileChunks: number): void {
     this.startCadence("focus", FOCUS_INTERVAL_MS, true, async () => {
+      if (!(await liveLoaderSupports("commandReplies"))) return;
       await writeFocusFile(focusFile, await collectFocusPoints({ tileChunks }));
     });
   }

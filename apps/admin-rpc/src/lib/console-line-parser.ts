@@ -12,11 +12,12 @@ export type ParsedConsoleLine = {
   message: string;
 };
 
-// `[HH:MM:SS] [<thread>/LEVEL]: <body>`. The thread name carries spaces,
-// hyphens, digits, `#`. A line that doesn't match (continuation lines, stack
-// trace frames) is kept verbatim at info level — operators want those too.
+// `[HH:MM:SS] [<thread>/LEVEL]: <body>` (Paper; the thread name carries
+// spaces, hyphens, digits, `#`) or `[LEVEL] <body>` (Pumpkin). A line that
+// doesn't match (continuation lines, stack trace frames) is kept verbatim at
+// info level — operators want those too.
 const LOG_PREFIX =
-  /^\[\d{2}:\d{2}:\d{2}\]\s+\[[^\]]*\/(INFO|WARN|WARNING|ERROR|SEVERE|FATAL|DEBUG|TRACE)\]:?\s?(.*)$/;
+  /^(?:\[\d{2}:\d{2}:\d{2}\]\s+\[[^\]]*\/|\[)(INFO|WARN|WARNING|ERROR|SEVERE|FATAL|DEBUG|TRACE)\]:?\s?(.*)$/;
 
 export function parseConsoleLine(rawLine: string): ParsedConsoleLine | null {
   const line = rawLine.replace(/\r$/, "");

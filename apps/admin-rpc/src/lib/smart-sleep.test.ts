@@ -174,3 +174,17 @@ test("concurrent RCON wakes share one lease and one network knock", async () => 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a runtime without smart sleep (Pumpkin) is disabled and never inferred asleep", () => {
+  const dir = tempDir();
+  try {
+    const env = { TYPE: "PUMPKIN", VERSION: "26.3", PAUSE_WHEN_EMPTY_SECONDS: "1" };
+    assert.equal(reconcileSmartSleepMarker(env, dir), "disabled");
+    resetSmartSleepInference();
+    assert.equal(observeSmartSleepPlayerCount(env, 0, 0), false);
+    assert.equal(observeSmartSleepPlayerCount(env, 0, 60_000), false);
+  } finally {
+    resetSmartSleepInference();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

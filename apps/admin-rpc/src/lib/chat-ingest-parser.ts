@@ -1,6 +1,6 @@
 import { MC_PLAYER_NAME_PATTERN } from "@thoughts-on-things/beacon-minecraft/mc-identity";
 
-// Pure parser for Paper's `logs/latest.log` lines. Returns a structured
+// Pure parser for `logs/latest.log` lines (Paper's format, and Pumpkin's). Returns a structured
 // event for the line shapes we care about and `null` for everything else
 // (startup spam, plugin chatter, errors). All driver logic: file I/O,
 // dedupe, rotation handling: lives in chat-ingest.ts.
@@ -11,18 +11,31 @@ import { MC_PLAYER_NAME_PATTERN } from "@thoughts-on-things/beacon-minecraft/mc-
 // Java names and Floodgate-prefixed Bedrock names (e.g. ".Steve").
 const MC_USERNAME = MC_PLAYER_NAME_PATTERN;
 
-// Strip the leading `[HH:MM:SS] [<thread>/INFO]:` prefix that Paper writes on
-// every log line. The thread name carries spaces, hyphens, digits, and `#` —
-// player chat lands on `Async Chat Thread - #1`, not `Server thread`. Returns
-// null when the line isn't an INFO line; anything non-INFO (WARN/ERROR/DEBUG)
-// is skipped.
-const LOG_PREFIX = new RegExp(
-  String.raw`^\[\d{2}:\d{2}:\d{2}\]\s+\[[^\]]+\/INFO\]:\s?(?<body>.*)$`,
-);
+// The two log dialects, told apart by their INFO prefix:
+//   - Paper writes `[HH:MM:SS] [<thread>/INFO]: `, where the thread name
+//     carries spaces, hyphens, digits, and `#` (player chat lands on
+//     `Async Chat Thread - #1`, not `Server thread`), and logs chat as
+//     `<Name> message`.
+//   - Pumpkin writes a bare `[INFO] ` and logs chat as `<chat> Name: message`.
+// A line that isn't INFO (WARN/ERROR/DEBUG) is skipped.
+const DIALECTS = [
+  {
+    prefix: /^\[\d{2}:\d{2}:\d{2}\]\s+\[[^\]]+\/INFO\]:\s?(?<body>.*)$/,
+    chat: new RegExp(String.raw`^<(?<name>${MC_USERNAME})>\s+(?<body>.*)$`),
+  },
+  {
+    prefix: /^\[INFO\]\s(?<body>.*)$/,
+    chat: new RegExp(String.raw`^<chat>\s(?<name>${MC_USERNAME}):\s(?<body>.*)$`),
+  },
+] as const;
 
-const CHAT_LINE = new RegExp(
-  String.raw`^<(?<name>${MC_USERNAME})>\s+(?<body>.*)$`,
-);
+function infoLine(line: string): { dialect: (typeof DIALECTS)[number]; body: string } | null {
+  for (const dialect of DIALECTS) {
+    const match = dialect.prefix.exec(line);
+    if (match) return { dialect, body: (match.groups!.body ?? "").trim() };
+  }
+  return null;
+}
 
 const SERVER_BROADCAST = /^\[(?:Server|Rcon)\]\s+(?<body>.+)$/;
 
@@ -120,12 +133,11 @@ export type ParsedChatEvent =
 
 export function parseLogLine(rawLine: string): ParsedChatEvent | null {
   const line = rawLine.replace(/\r$/, "");
-  const prefix = LOG_PREFIX.exec(line);
-  if (!prefix) return null;
-  const body = (prefix.groups!.body ?? "").trim();
-  if (!body) return null;
+  const info = infoLine(line);
+  if (!info?.body) return null;
+  const { dialect, body } = info;
 
-  const chat = CHAT_LINE.exec(body);
+  const chat = dialect.chat.exec(body);
   if (chat) {
     const text = chat.groups!.body!.trim();
     if (!text) return null;

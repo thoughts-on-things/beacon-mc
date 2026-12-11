@@ -12,6 +12,7 @@ import {
   SERVER_LOADERS,
   getLoaderById,
   getLoaderByType,
+  loaderRuntime,
   loaderSwitchNeedsWorldMigration,
   type ServerLoader,
 } from "@beacon/shared/server-loader";
@@ -64,5 +65,9 @@ export function loaderChangeConsequences(change: LoaderChange): string[] {
   out.push(
     "Blocks or items added by the previous loader's mods may fail to load; affected chunks can error or revert.",
   );
+  const runtime = loaderRuntime(to);
+  if (runtime.caveat && runtime.id !== loaderRuntime(from).id) {
+    out.push(runtime.caveat);
+  }
   return out;
 }

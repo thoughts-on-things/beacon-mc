@@ -130,9 +130,14 @@ async function computePresence(
 
   // Live vitals come from `data get` on the game console, so they're only
   // attainable when the online roster itself came from the server: the
-  // status-ping fallback means it can't be asked. Each sample is best-effort: a failure leaves that
+  // status-ping fallback means it can't be asked, and neither can a server
+  // whose console doesn't answer (Pumpkin). Each sample is best-effort: a failure leaves that
   // player's `vitals` null rather than failing the whole presence call.
-  if (sample?.source === "control" && online.length > 0) {
+  if (
+    sample?.source === "control" &&
+    online.length > 0 &&
+    loaderSupports(loader, "commandReplies")
+  ) {
     const fetchVitals = opts.fetchVitals ?? readPlayerVitals;
     for (const player of online) {
       player.vitals = await fetchVitals(player.mcUsername);

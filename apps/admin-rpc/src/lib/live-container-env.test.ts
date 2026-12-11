@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   getLiveContainerEnv,
+  getLiveLoader,
   invalidateLiveContainerEnvCache,
 } from "./live-container-env.js";
 
@@ -42,4 +43,15 @@ test("getLiveContainerEnv never caches a failed inspect", async () => {
   assert.deepEqual(await getLiveContainerEnv(failing), {});
   assert.deepEqual(await getLiveContainerEnv(failing), {});
   assert.equal(calls, 2);
+});
+
+test("getLiveLoader keeps the last known loader when an inspect fails", async () => {
+  invalidateLiveContainerEnvCache();
+  assert.equal((await getLiveLoader(async () => ({ TYPE: "PUMPKIN" }))).id, "pumpkin");
+  invalidateLiveContainerEnvCache();
+  const failing = async (): Promise<Record<string, string>> => {
+    throw new Error("docker socket unavailable");
+  };
+  // Not the default loader: a blip must not route a Pumpkin server to RCON.
+  assert.equal((await getLiveLoader(failing)).id, "pumpkin");
 });

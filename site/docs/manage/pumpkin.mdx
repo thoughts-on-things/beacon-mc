@@ -1,0 +1,63 @@
+---
+title: Pumpkin (experimental)
+description: Run your world on Pumpkin, a fast Minecraft server written in Rust. What works in Beacon today, what doesn't yet, and how to switch back.
+---
+
+[Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) is a Minecraft Java server
+written from scratch in Rust. It aims to be fast and light on memory, and it is
+still early: it doesn't implement all of vanilla yet. Beacon can run it as one
+more loader, with the same allowlist, invites, chat bridge and dashboard.
+
+<Callout type="warn" title="Experimental">
+  Pumpkin is pre-1.0. Expect missing gameplay and the occasional crash. Beacon
+  takes a safety snapshot when the loader changes; take your own from
+  **Snapshots** too before switching a world you care about.
+</Callout>
+
+## Switch to Pumpkin
+
+Open `beacon admin` → **Server → Loadouts**, edit a loadout, pick **Pumpkin (experimental)** as
+the loader, and apply it. Beacon swaps the server's container for Pumpkin's
+image, writes `pumpkin.toml` from your settings, and keeps the world.
+
+Each Pumpkin release plays exactly one Minecraft version, so the version
+follows the loader: Beacon pins it for you and the **Change version** button
+stays off. Players need that same Java version to join.
+
+A world from Paper, Purpur or Folia can't move to Pumpkin as-is (the same rule
+as moving it to vanilla or a mod loader), so Beacon asks for a fresh world in
+that case. Vanilla and mod-loader worlds carry over.
+
+## What works
+
+- Allowlist, operators, bans and invites, kept in step with the dashboard.
+- The live console. Commands are sent and their output shows up in the live
+  log, rather than as a reply under the command.
+- The chat bridge: chat, joins and leaves.
+- Who's online, broadcasts, saves and the live map's terrain.
+- Your settings: MOTD, max players, view and simulation distance, difficulty,
+  game mode, hardcore, spawn protection, seed and world name.
+
+## Not yet
+
+- **Plugins and mods.** Pumpkin doesn't load Java plugins or mods, so the
+  catalog, spark and proximity voice chat are off. Pumpkin has its own
+  WebAssembly plugins: put `.wasm` files in the server's `plugins/` folder
+  and restart.
+- **Live map player markers, player vitals and tick health.** These read
+  answers back from the server console, which Pumpkin's doesn't give.
+- **Smart sleep.** The server stays awake when it's empty.
+- **Bedrock.** Crossplay is a Paper feature, and Pumpkin's own Bedrock
+  listener stays off because it would skip Beacon's Xbox sign-in.
+
+## The management secret
+
+Beacon talks to Pumpkin over its management protocol with a secret it
+generates into `pumpkin.toml`. The port only listens inside Beacon's own
+network, but the file lives in the data folder, so the secret is in your
+snapshots and offsite copies too. Treat those like the server itself.
+
+## Switch back
+
+Edit the loadout again and pick any other loader. Beacon restores the Java
+server image it ran before, and the world comes with it.

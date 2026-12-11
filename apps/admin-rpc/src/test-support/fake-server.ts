@@ -10,7 +10,7 @@ import {
 } from "../lib/server/index.js";
 
 export function fakeServer(run: CommandRunner): ServerConnection {
-  return consoleConnection("rcon", {
+  return consoleConnection({
     run,
     exclusive: (fn) => fn(run),
     close: async () => {},

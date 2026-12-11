@@ -169,3 +169,23 @@ test("chat with leading [Server] inside angle-brackets is still chat", () => {
     body: "[Server] should I do this?",
   });
 });
+
+test("reads Pumpkin's log dialect", () => {
+  assert.deepEqual(parse("[INFO] <chat> Steve: hello there"), {
+    kind: "chat",
+    mcUsername: "Steve",
+    body: "hello there",
+  });
+  assert.deepEqual(parse("[INFO] Steve joined the game"), {
+    kind: "join",
+    mcUsername: "Steve",
+    body: "Steve joined the game",
+  });
+  assert.deepEqual(parse("[INFO] Steve left the game"), {
+    kind: "leave",
+    mcUsername: "Steve",
+    body: "Steve left the game",
+  });
+  assert.equal(parse("[WARN] <chat> Steve: not info"), null);
+  assert.equal(parse("[INFO] Starting worlds"), null);
+});

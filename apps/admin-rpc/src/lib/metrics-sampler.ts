@@ -218,7 +218,9 @@ export function startMetricsSampler(
     running = true;
     try {
       const paused = isSmartSleepActive();
-      const loader = paused ? { tpsSupported: false } : await safeLoader();
+      const loader = paused
+        ? { tpsSupported: false, repliesSupported: false }
+        : await safeLoader();
       const { run } = gameServer().console;
       const { sample, net, cpu } = await collectSample({
         tpsSupported: loader.tpsSupported,
@@ -240,7 +242,7 @@ export function startMetricsSampler(
       // deeper (entityScanShouldRun) — that also means no scoreboard writes, so
       // there's nothing to silence on a skipped cycle.
       if (
-        !paused &&
+        loader.repliesSupported &&
         ticks % METRIC_ENTITY_SAMPLE_EVERY === 0 &&
         entityScanShouldRun(sample.msptAvg)
       ) {
@@ -291,12 +293,16 @@ export function startMetricsSampler(
   };
 }
 
-async function safeLoader(): Promise<{ tpsSupported: boolean }> {
+async function safeLoader(): Promise<{ tpsSupported: boolean; repliesSupported: boolean }> {
   try {
     const loader = await getLiveLoader();
-    return { tpsSupported: loaderSupports(loader, "tickMetrics") };
+    return {
+      tpsSupported: loaderSupports(loader, "tickMetrics"),
+      // The entity scan reads scoreboard replies off the console.
+      repliesSupported: loaderSupports(loader, "commandReplies"),
+    };
   } catch {
-    return { tpsSupported: false };
+    return { tpsSupported: false, repliesSupported: false };
   }
 }
 

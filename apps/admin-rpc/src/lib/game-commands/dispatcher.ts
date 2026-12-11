@@ -30,6 +30,7 @@ import { helpCommand } from "./builtins/help.js";
 import { waypointCommand } from "./builtins/waypoint.js";
 import { buildCustomCommand } from "./custom-commands.js";
 import { readPlayerLocation } from "./player-location.js";
+import { liveLoaderSupports } from "../live-container-env.js";
 import { GameCommandRegistry } from "./registry.js";
 import { closestName } from "./suggest.js";
 import {
@@ -238,7 +239,12 @@ export class GameCommandRouter {
       userId: caller.userId,
       role: caller.role,
       displayName: caller.displayName,
-      location: () => readPlayerLocation(caller.mcUsername, this.server.console.run),
+      // Read off `data get` replies, which a console that doesn't answer
+      // (Pumpkin) can't give: no location rather than a command in its log.
+      location: async () =>
+        (await liveLoaderSupports("commandReplies"))
+          ? readPlayerLocation(caller.mcUsername, this.server.console.run)
+          : null,
     };
 
     return {
