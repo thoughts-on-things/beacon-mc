@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Archive,
   Cpu,
+  FileCode2,
   Gamepad2,
   Globe,
   Globe2,
@@ -98,6 +99,7 @@ function buildGroups(updateAvailable: boolean): NavGroup[] {
       items: [
         { href: "/admin/atlas", label: "Atlas", icon: Globe },
         { href: "/admin/settings", label: "Onboarding", icon: ListChecks },
+        { href: "/admin/config", label: "Config as code", icon: FileCode2 },
         { href: "/admin/updates", label: "Updates", icon: Rocket, badge: updateAvailable },
       ],
     },

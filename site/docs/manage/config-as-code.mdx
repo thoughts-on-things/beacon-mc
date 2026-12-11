@@ -1,0 +1,315 @@
+---
+title: Configuration as Code
+description: Keep your beacon's loadouts, backups, map and chat settings in a beacon.yaml file, review changes in pull requests, and apply them from CI.
+---
+
+A `beacon.yaml` file describes how your beacon is set up: which loadout it runs
+and what is in it, the backup schedule, the map renderer and the chat
+announcer. Commit the file to git and every change gets a review, a history and
+an easy rollback. `beacon config plan` shows what a change would do before it
+happens, and `beacon config apply` makes it so.
+
+The beacon itself is the state. There is no state file, lock or backend to set
+up: plan reads the live settings through the dashboard's API and diffs them
+against the file, and apply writes through the same checks, backups and audit
+log as a dashboard edit.
+
+## Move to config as code in four steps
+
+You don't need to write anything by hand. Export what the beacon runs today,
+commit it, then lock the sections you want git to own.
+
+1. **Create an API token.** Open `beacon admin` → **Config as code** →
+   **API tokens** and create one. It acts as you, so only admins can create
+   one, and it's shown once. **Plan and apply** tokens can change the beacon;
+   **Read-only** tokens can only export and plan, which is all a pull request
+   check needs.
+2. **Export the current configuration.**
+
+   ```sh
+   export BEACON_API_TOKEN=bcn_...
+   beacon config export          # writes beacon.yaml
+   ```
+
+   On the beacon's own host, `beacon config` reads `PUBLIC_APP_URL` from the
+   beacon's `.env`. Anywhere else, also set `BEACON_URL=https://mc.example.com`.
+3. **Check it round-trips.** `beacon config plan` should print
+   `No changes.` Commit `beacon.yaml`.
+4. **Lock sections to the file.** List them under `manage:` and apply:
+
+   ```yaml
+   manage: [loadouts, backups]
+   ```
+
+   ```sh
+   beacon config apply
+   ```
+
+   From now on the dashboard shows those pages as **Managed in beacon.yaml** and
+   refuses edits to them, so a dashboard change can't be silently reverted by
+   the next apply. `beacon config export --manage` writes a file that locks
+   every section it exports.
+
+   Managing `loadouts` also locks everything that edits the active loadout from
+   the dashboard: mods, the loader, voice chat, Bedrock crossplay, the spark
+   profiler toggle, switching worlds, and restarts that change server settings. Restoring a
+   snapshot is the exception: it's recovery, so it's allowed, and the next plan
+   shows the restored loadout as drift. Apply the file to put it back, or update
+   the file to keep what you restored.
+
+## What a beacon.yaml looks like
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/thoughts-on-things/beacon-mc/main/schemas/beacon.v1.json
+apiVersion: beacon-mc.io/v1
+kind: Beacon
+metadata:
+  name: survival
+manage: [loadouts, backups]
+spec:
+  loadouts:
+    active: survival
+    items:
+      - name: survival
+        worldName: world
+        env:
+          TYPE: FABRIC
+          VERSION: "26.3"
+          MEMORY: 6G
+        mods: [lithium, chunky, "curseforge:jei:5101366"]
+  backups:
+    schedule:
+      enabled: true
+      frequency: 6h
+      keepDaily: 7
+      keepWeekly: 4
+      offsiteEnabled: true
+      offsiteFrequency: daily
+    announce:
+      enabled: true
+      startMessage: Backing up the world, expect a short lag spike.
+  chat:
+    announcer:
+      enabled: true
+      intervalMinutes: 30
+      message: Join our Discord at example.com/discord
+```
+
+The first line points editors at the JSON Schema, so VS Code (with the YAML
+extension), JetBrains IDEs and Neovim complete keys and flag typos as you type.
+`beacon config schema` prints the same schema for CI linters.
+
+### Sections
+
+| Section | What it holds | Applying a change |
+| --- | --- | --- |
+| `loadouts` | Saved loadouts (server env, world, mods, client pack) and which one is `active` | Editing the active loadout, or switching `active`, takes a backup and restarts the server. Other loadouts are saved without a restart. |
+| `backups` | The snapshot `schedule` and retention, in-game `announce` messages, and `capture` options | Takes effect immediately |
+| `map` | Map renderer settings: mode, dimensions, render quality and schedule | Takes effect immediately |
+| `chat` | The in-game chat `announcer` | Takes effect immediately |
+
+Mods are `[provider:]slug[:versionId]`: a bare slug is Modrinth, and a version id
+pins an exact file. See [Mods](/docs/manage/mods) for how mods are resolved and
+cached.
+
+### What a file changes, and what it leaves alone
+
+- **A section you leave out is never read or changed.** Start with one section
+  and add more later.
+- **Settings are merged.** In `backups`, `map` and `chat`, a key you leave out
+  keeps its current value. Set it explicitly to change it.
+- **Loadouts are matched by name.** A loadout in the file is created or
+  updated; a loadout that isn't listed is left as it is. Delete loadouts in the
+  dashboard.
+- **People stay in the dashboard.** Players, invites, roles, the allowlist,
+  snapshots themselves and the Atlas listing aren't part of `beacon.yaml`.
+  They're data that changes as people join and play, not configuration.
+
+## Plan and apply
+
+```sh
+beacon config validate        # schema check, offline
+beacon config plan            # what would change; changes nothing
+beacon config apply           # shows the plan, asks, then applies
+```
+
+A plan lists each section that would change:
+
+```
+loadouts
+  ~ items.survival.env.MEMORY: "4G" → "6G"
+  · Server: MEMORY "4G" → "6G"
+  · Applies loadout "survival": takes a backup, then restarts the Minecraft server.
+
+backups
+  ~ schedule.frequency: "daily" → "6h"
+  ~ announce.startMessage: "" → "Backing up the world, expect a short lag spike."
+
+Plan: 3 changes in 2 sections. Applying restarts the Minecraft server (after a backup).
+```
+
+`apply` writes settings first and the loadout last, then follows the server
+restart until the server is back up (`--no-wait` returns once it has started).
+In CI, pass `--yes` to skip the prompt.
+
+Apply sends the plan it showed you along with the file. If the beacon changed
+in between, for example someone edited a setting that isn't locked, the beacon
+refuses with "The beacon changed since this plan was made" instead of applying
+something nobody reviewed. Run it again to see the new plan.
+
+If a write fails part-way, the error names the sections that were already
+applied. Fix the problem and apply again: those sections plan as no changes.
+
+Every change an apply makes is in the dashboard's **Audit log** under the
+token's owner, marked **via beacon.yaml** with the token's name, so a CI apply
+and a person's edit are easy to tell apart.
+
+| Flag | Commands | What it does |
+| --- | --- | --- |
+| `-f, --file <path>` | validate, plan, apply | Use another file (default `beacon.yaml`) |
+| `--url <url>` | export, plan, apply | The beacon's URL. Defaults to `BEACON_URL`, then `PUBLIC_APP_URL` from `.env` |
+| `--detailed-exitcode` | plan | Exit `2` when there are changes, `0` when there are none, `1` on error |
+| `--json`, `--markdown` | plan | Machine-readable output, or Markdown for pull request comments |
+| `--yes` | apply | Apply without a prompt (required when not on a terminal) |
+| `--source <text>` | apply | Where the file lives, shown on managed pages. Defaults to the repository file URL in GitHub Actions and GitLab CI |
+| `--sections <list>`, `--manage`, `-o -` | export | Export some sections, lock what you export, or print to stdout |
+
+Keep the token in `BEACON_API_TOKEN` rather than `--token`: command-line flags
+are visible to other users of the machine.
+
+## Secrets and references
+
+A string value can pull in text from an environment variable or another file. Use it for values you don't want in the repository, or text that's easier to keep in its own file:
+
+```yaml
+spec:
+  chat:
+    announcer:
+      message: "${file:announcements/rules.txt}"
+  map:
+    vantageVersion: "${env:VANTAGE_VERSION}"
+```
+
+| Reference | Resolves to |
+| --- | --- |
+| `${env:NAME}` | The environment variable `NAME`. Unset is an error, never an empty string. |
+| `${file:path}` | The file's contents without the trailing newline, relative to `beacon.yaml` |
+| `$${...}` | A literal `${...}` |
+
+References are resolved by the CLI before anything is sent to the beacon. Plan
+output never prints a value that came from a reference: it shows
+`(from ${env:NAME})` for the new value and `(hidden)` for the current one, in
+the terminal, `--markdown` and `--json` alike, so a plan posted to a pull
+request doesn't leak it. Other sources, such as a secret manager, plug in as
+resolvers for new `${scheme:...}` prefixes.
+
+`beacon config export` writes any literal `${...}` it finds in a setting as
+`$${...}`, so the file loads back to the same value.
+
+## Apply from GitHub Actions
+
+This workflow comments the plan on every pull request that touches
+`beacon.yaml`, applies it when the pull request merges, and fails a daily run
+if someone changed a managed setting outside git (drift).
+
+Create two tokens: a **Read-only** one saved as the repository secret
+`BEACON_PLAN_TOKEN`, and a **Plan and apply** one saved as `BEACON_API_TOKEN`
+in a `production` environment (Settings → Environments), so only the job that
+runs on `main` can apply. Add a repository variable `BEACON_URL`, then save
+this as `.github/workflows/beacon.yml`:
+
+```yaml
+name: beacon
+
+on:
+  pull_request:
+    paths: [beacon.yaml]
+  push:
+    branches: [main]
+    paths: [beacon.yaml]
+  schedule:
+    - cron: "17 6 * * *" # daily drift check
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: beacon-config
+  cancel-in-progress: false
+
+env:
+  BEACON_URL: ${{ vars.BEACON_URL }}
+
+jobs:
+  plan:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    env:
+      BEACON_API_TOKEN: ${{ secrets.BEACON_PLAN_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the beacon CLI
+        run: |
+          curl -fsSL https://beacon-mc.io/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: beacon config validate
+      - name: Plan
+        run: |
+          set +e
+          beacon config plan --markdown --detailed-exitcode > plan.md
+          code=$?
+          set -e
+          cat plan.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = 1 ]; then exit 1; fi
+          if [ "$code" = 2 ] && [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            echo "::error::The beacon has drifted from beacon.yaml. Apply the file, or update it."
+            exit 1
+          fi
+      - name: Comment the plan
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.number }}" --body-file plan.md --edit-last --create-if-none
+
+  apply:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      BEACON_API_TOKEN: ${{ secrets.BEACON_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the beacon CLI
+        run: |
+          curl -fsSL https://beacon-mc.io/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: beacon config apply --yes
+```
+
+The runner must be able to reach the beacon's dashboard. A beacon on a public
+[custom domain](/docs/networking/custom-domain) works as is. A
+[Tailscale](/docs/networking/tailscale) beacon needs the runner on your tailnet:
+add the official `tailscale/github-action` step before the CLI install. Pin
+`BEACON_CLI_VERSION` in `env:` to the beacon's release if you want the CLI
+version fixed.
+
+## Turning it off
+
+Remove sections from `manage:` and apply, or open **Config as code** in the
+dashboard and choose **Edit in the dashboard instead**. The settings stay as they are; the
+pages simply become editable again. Revoke the API token there too if CI no
+longer needs it.
+
+## Troubleshooting
+
+| Message | What to do |
+| --- | --- |
+| `Missing or invalid API token` | The token was revoked, expired, or belongs to someone who is no longer an admin. Create a new one. |
+| `This API token is read-only` | Apply needs a **Plan and apply** token. Read-only tokens are for plan jobs. |
+| `The beacon changed since this plan was made` | Something changed between plan and apply. Run apply again and review the new plan. |
+| `has no config API` | The beacon runs a release from before config as code. [Update it](/docs/deploy/updating). |
+| `<section> is managed in beacon.yaml` (in the dashboard) | Change the file instead, or stop managing the section. |
+| `loadouts.active: no loadout named ...` | `active` must name a loadout in `items` or one the beacon already has. |
+| `environment variable X is not set` | A `${env:X}` reference has no value where the CLI ran. Set it, or add it as a CI secret. |

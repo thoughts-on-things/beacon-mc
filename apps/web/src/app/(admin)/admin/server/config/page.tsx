@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
+import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
 import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
@@ -37,6 +38,7 @@ export default async function ServerConfigPage() {
         title="Config"
         description="Server-wide services that run no matter which loadout is active. Everything that defines the server itself — loader, version, world, mods, gameplay rules, and voice — lives in the active loadout's configuration."
       />
+      <ManagedInGitNotice sections={["loadouts", "chat"]} />
 
       {/* Where the rest of the old Config screen went. */}
       <Card className="mb-6 border-primary/40 bg-primary/5">

@@ -6,6 +6,7 @@ import { rpc } from "@/lib/rpc";
 import { getServerInfo } from "@/lib/server-info";
 import { PageHeader } from "@/components/app-chrome";
 import { LoadoutDriftBanner } from "@/components/loadout-drift-banner";
+import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
 import { Card, CardContent } from "@thoughts-on-things/beacon-ui";
 import { EmptyState } from "@thoughts-on-things/beacon-ui";
 
@@ -89,6 +90,7 @@ export default async function ServerModsPage({
     <section>
       <ModsHeader />
 
+      <ManagedInGitNotice sections={["loadouts"]} />
       <LoadoutDriftBanner listed={loadouts} aspect="mods" />
 
       <div className="mt-4">

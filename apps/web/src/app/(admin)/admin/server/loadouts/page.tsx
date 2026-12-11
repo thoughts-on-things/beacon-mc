@@ -3,6 +3,7 @@ import { Layers, ShieldAlert } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
+import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
 import {
   Card,
   CardContent,
@@ -94,6 +95,7 @@ export default async function ServerLoadoutsPage() {
           </div>
         }
       />
+      <ManagedInGitNotice sections={["loadouts"]} />
 
       {outOfBand.length > 0 || propertiesDrift.length > 0 ? (
         <Card className="mb-4 border-warning/55">

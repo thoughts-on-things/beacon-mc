@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { auditLog, user, userProfile } from "@beacon/shared/db";
+import { setConfigManaged } from "@beacon/shared/config-managed-service";
 import { buildRpcRouter, formatZodError } from "./router.js";
 import { createDb, type DB } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
@@ -120,6 +121,77 @@ test("router redacts secret fields before writing RPC audit args", async () => {
     assert.equal(audit.verb, "snapshot.engine.repairAccess");
     assert.equal(audit.argsJson, JSON.stringify({ encrypted: true, password: "[redacted]" }));
     assert.ok(!audit.argsJson!.includes("restic-secret"));
+  } finally {
+    cleanup();
+  }
+});
+
+test("router refuses dashboard writes to a section beacon.yaml manages", async () => {
+  const { db, cleanup } = withDb();
+  try {
+    seedAdmin(db);
+    setConfigManaged(db, { sections: ["loadouts"], source: "git@example/beacon.yaml", userId: "admin" });
+    let calls = 0;
+    const registry = new VerbRegistry();
+    registry.register(
+      defineVerb("loadouts.delete", async () => {
+        calls += 1;
+        return { deleted: true };
+      }),
+    );
+    const app = buildRpcRouter({ db, registry });
+    const call = (channel?: "dashboard" | "config", apiTokenId?: string) =>
+      app.request("/rpc/loadouts.delete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          caller: { userId: "admin", requestId: "req-1", ...(channel ? { channel } : {}), ...(apiTokenId ? { apiTokenId } : {}) },
+          args: { id: "survival" },
+        }),
+      });
+
+    for (const channel of [undefined, "dashboard"] as const) {
+      const res = await call(channel);
+      assert.equal(res.status, 409);
+      const body = (await res.json()) as { error: { code: string; message: string } };
+      assert.equal(body.error.code, "CONFLICT");
+      assert.match(body.error.message, /loadouts is managed in beacon\.yaml \(git@example\/beacon\.yaml\)/);
+    }
+    assert.equal(calls, 0);
+
+    const applied = await call("config", "tok_1");
+    assert.equal(applied.status, 200);
+    assert.equal(calls, 1);
+
+    // The audit log tells a token apply from a dashboard edit.
+    const rows = db.select().from(auditLog).all();
+    assert.deepEqual(
+      rows.map((r) => [r.resultStatus, r.channel, r.apiTokenId]),
+      [
+        ["error", "dashboard", null],
+        ["error", "dashboard", null],
+        ["ok", "config", "tok_1"],
+      ],
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test("router allows dashboard writes once the section is released", async () => {
+  const { db, cleanup } = withDb();
+  try {
+    seedAdmin(db);
+    setConfigManaged(db, { sections: [], source: null, userId: "admin" });
+    const registry = new VerbRegistry();
+    registry.register(defineVerb("loadouts.delete", async () => ({ deleted: true })));
+    const app = buildRpcRouter({ db, registry });
+    const res = await app.request("/rpc/loadouts.delete", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ caller: { userId: "admin", requestId: "r" }, args: { id: "x" } }),
+    });
+    assert.equal(res.status, 200);
   } finally {
     cleanup();
   }

@@ -2,6 +2,7 @@ import { Map as MapIcon } from "lucide-react";
 
 import { MAP_CONFIG_DEFAULTS } from "@beacon/shared/map-config-service";
 import { PageHeader } from "@/components/app-chrome";
+import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import {
@@ -34,6 +35,7 @@ export default async function ServerMapPage() {
         title="Map"
         description="Renderer engine and default viewer settings for the embedded live world map."
       />
+      <ManagedInGitNotice sections={["map"]} />
 
       <Card>
         <CardHeader>

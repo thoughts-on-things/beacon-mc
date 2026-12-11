@@ -106,6 +106,9 @@ Turn on **Automatic snapshots** and pick a cadence — anywhere from every 15
 minutes to weekly. Scheduled snapshots are full snapshots. A slot missed while
 the host was down fires once on the next boot — never a storm of catch-ups.
 
+To keep the schedule and retention in git, manage the `backups` section of a
+[`beacon.yaml`](/docs/manage/config-as-code).
+
 ## Copy backups offsite
 
 A backup on the same disk as the world doesn't survive a host failure. Add an
