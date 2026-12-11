@@ -1,0 +1,145 @@
+---
+title: All-in-one image
+description: Run a whole beacon as one container on any platform that runs images, with no Docker socket and one volume.
+---
+
+The standard install runs a beacon as a few containers that Beacon manages over
+the Docker socket. Many platforms run one container and give it no socket:
+Fly.io, Railway, Levelrail and other PaaS hosts, Kubernetes, Nomad, or a plain
+`docker run`. For those, Beacon ships an all-in-one image:
+
+```text
+ghcr.io/thoughts-on-things/beacon/server:<version>
+```
+
+It runs the dashboard, Beacon's backend, and the Minecraft server in one
+container, with all of their data on one volume. Beacon starts and stops the
+Minecraft server itself, so backups, loadouts, the live map, and the rest of the
+dashboard work the same as in the standard install.
+
+<Callout type="info" title="Which install should I use?">
+  On a VPS, use the [standard install](/docs/deploy/vps): it can switch Java
+  versions and runtimes, and it upgrades itself from the dashboard. Pick the
+  all-in-one image when your platform runs containers for you.
+</Callout>
+
+## Run it
+
+Any platform that runs an image needs the same five things:
+
+| Setting | Value |
+| --- | --- |
+| Image | `ghcr.io/thoughts-on-things/beacon/server:<version>` (pin a release) |
+| Volume | One persistent volume at `/data` |
+| Ports | `3000` (HTTP) for the dashboard behind your platform's HTTPS, `25565` (TCP) for Minecraft |
+| Stop timeout | At least **60 seconds**, so the server can save the world before it stops |
+| Memory | `MEMORY` (the Java heap) plus about 1 GB |
+
+And these environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `EULA` | `TRUE` to accept the [Minecraft EULA](https://aka.ms/MinecraftEULA). Required. |
+| `VERSION` | The Minecraft release, e.g. `26.3`. Required. |
+| `PUBLIC_APP_URL` | The dashboard's public HTTPS URL. Required. |
+| `BOOTSTRAP_ADMIN_USERNAME` | Your Minecraft username, the first admin. Required. |
+| `TYPE` | The loader to start with (default `PAPER`). |
+| `MEMORY` | Largest Java heap (default `2G`). |
+| `MC_PUBLIC_HOST` | The address players join, shown in the dashboard. |
+
+To try it locally:
+
+```sh title="Run the all-in-one image"
+docker run -d --name beacon \
+  -e EULA=TRUE -e VERSION=26.3 \
+  -e PUBLIC_APP_URL=http://localhost:3000 \
+  -e BOOTSTRAP_ADMIN_USERNAME=YourName \
+  -v beacon-data:/data \
+  -p 3000:3000 -p 25565:25565 \
+  --stop-timeout 60 \
+  ghcr.io/thoughts-on-things/beacon/server:<version>
+```
+
+On first boot the logs print a one-time **admin claim link**. Open it to claim
+the dashboard, as in the standard install.
+
+### Example: Fly.io
+
+The same settings as a `fly.toml`. Other platforms take the same values in
+their own format.
+
+```toml title="fly.toml"
+app = "my-beacon"
+kill_timeout = 60
+
+[build]
+  image = "ghcr.io/thoughts-on-things/beacon/server:<version>"
+
+[env]
+  EULA = "TRUE"
+  VERSION = "26.3"
+  PUBLIC_APP_URL = "https://my-beacon.fly.dev"
+  BOOTSTRAP_ADMIN_USERNAME = "YourName"
+  MEMORY = "3G"
+
+[mounts]
+  source = "beacon_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+
+[[services]]
+  internal_port = 25565
+  protocol = "tcp"
+  [[services.ports]]
+    port = 25565
+
+[[vm]]
+  memory = "4gb"
+```
+
+## What's on the volume
+
+| Path | Holds |
+| --- | --- |
+| `/data` | The Minecraft server's files and worlds |
+| `/data/.beacon/db.sqlite` | Beacon's database |
+| `/data/.beacon/backups` | Local backups (add a [backup remote](/docs/manage/backups) to keep copies off the volume) |
+| `/data/.beacon/secrets.env` | Generated secrets and the Atlas sign-in registration |
+
+Beacon generates its internal secrets on first boot and keeps them on the
+volume. To manage them yourself, set `ADMIN_RPC_TOKEN`, `BEACON_SESSION_SECRET`
+and `RCON_PASSWORD` on the platform. Player sign-in goes through the Atlas:
+the image registers your beacon on first boot and updates the registration when
+`PUBLIC_APP_URL` changes. To use your own registration, set
+`BEACON_AUTH_CLIENT_ID` and `BEACON_AUTH_CLIENT_SECRET`.
+
+## Updating
+
+Deploy the new image tag on your platform. Beacon migrates its database on
+start, and the world and settings stay on the volume. The dashboard's
+**Upgrade** button doesn't apply here, because your platform owns the
+container.
+
+## Limits
+
+The image ships one Java runtime (Java 25), which runs every recent Minecraft
+release. What needs a different image is refused before anything stops, and
+your server keeps running:
+
+- **Older Minecraft versions** that need another Java. Set
+  `BEACON_JAVA_VERSION` only to a Java the image ships, or use the standard
+  install.
+- **[Pumpkin](/docs/manage/pumpkin)**, which runs its own image.
+
+Also:
+
+- **Smart sleep** pauses an empty server on Minecraft 1.21.2 and newer. Older
+  versions' fallback needs privileges the image doesn't run with.
+- **Voice chat and Bedrock crossplay** use UDP ports `24454` and `19132`. They
+  work where your platform can publish UDP.
+- **Resource numbers** on the Performance page cover the whole container: the
+  server, the dashboard, and the backend together, which is what your platform
+  meters.

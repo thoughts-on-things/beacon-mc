@@ -1,4 +1,1 @@
-{
-  "title": "Install & Deploy",
-  "pages": ["index", "one-click", "vps", "configuration", "updating"]
-}
+{"title": "Install & Deploy", "pages": ["index", "one-click", "vps", "all-in-one", "configuration", "updating"]}

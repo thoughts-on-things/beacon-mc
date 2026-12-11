@@ -338,6 +338,14 @@ the host (default `docker`):
 | Host | The server is | Replacing it |
 | --- | --- | --- |
 | `docker` | the sibling `minecraft` container, over the Docker socket | rename the old container aside, create the new one from its shape (ports, mounts, networks, limits) plus the new env, remove the old one once healthy |
+| `process` | a child process of admin-rpc in the all-in-one image (`docker/server`) | stop the child, persist the new env as changes over admin-rpc's own environment, start it again; roll back to the previous env on failure |
+
+The process host can change the server's env but not its image: the
+all-in-one image bakes in one itzg image, so `unsupportedBoot` refuses a Java
+or runtime switch before the executor stops anything. It restarts a crashed
+server like `restart: unless-stopped`, keeps an operator's stop across
+restarts, mirrors the server's output to admin-rpc's stdout, and keeps
+Beacon's own secrets out of the server's environment.
 
 The Docker host also remembers the container's shape (the container profile)
 so a recreate can rebuild a container that was removed by hand. Stack-level
