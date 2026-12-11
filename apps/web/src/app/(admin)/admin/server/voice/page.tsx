@@ -3,6 +3,7 @@ import { Mic } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
+import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
 import {
   Card,
   CardContent,
@@ -36,6 +37,7 @@ export default async function ServerVoicePage() {
         title="Voice"
         description="Positional, in-world voice via Simple Voice Chat. One toggle folds the server mod and the matching client mod into the active loadout, then applies it."
       />
+      <ManagedInGitNotice sections={["loadouts"]} />
 
       {voice ? (
         <Card>

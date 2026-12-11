@@ -2,7 +2,7 @@ import Link from "next/link";
 import { desc, eq, sql, and, like } from "drizzle-orm";
 import { ArrowLeft, ArrowRight, Filter, ScrollText, Search } from "lucide-react";
 
-import { auditLog, user } from "@beacon/shared/db";
+import { apiTokens, auditLog, user } from "@beacon/shared/db";
 import { db } from "@/db/client";
 import { PageHeader } from "@/components/app-chrome";
 import { Badge } from "@thoughts-on-things/beacon-ui";
@@ -52,10 +52,14 @@ export default async function AuditPage(props: {
       resultSummary: auditLog.resultSummary,
       argsJson: auditLog.argsJson,
       requestId: auditLog.requestId,
+      channel: auditLog.channel,
+      tokenLabel: apiTokens.label,
+      tokenId: auditLog.apiTokenId,
       actorName: user.name,
     })
     .from(auditLog)
     .leftJoin(user, eq(user.id, auditLog.actorUserId))
+    .leftJoin(apiTokens, eq(apiTokens.id, auditLog.apiTokenId))
     .where(whereClause)
     .orderBy(desc(auditLog.ts))
     .limit(PAGE_SIZE)
@@ -152,6 +156,12 @@ export default async function AuditPage(props: {
                   </TD>
                   <TD>
                     {r.actorName ?? <span className="text-text-faint">—</span>}
+                    {r.channel === "config" ? (
+                      <span className="block text-2xs text-text-faint">
+                        via beacon.yaml
+                        {r.tokenId ? ` · token ${r.tokenLabel ?? "(revoked)"}` : ""}
+                      </span>
+                    ) : null}
                   </TD>
                   <TD className="font-mono text-xs text-text-secondary">
                     {r.verb}

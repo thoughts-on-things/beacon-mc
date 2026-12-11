@@ -23,6 +23,14 @@
       "types": "./dist/rpc/index.d.ts",
       "default": "./dist/rpc/index.js"
     },
+    "./config-managed-service": {
+      "types": "./dist/config-managed-service.d.ts",
+      "default": "./dist/config-managed-service.js"
+    },
+    "./config": {
+      "types": "./dist/config/index.d.ts",
+      "default": "./dist/config/index.js"
+    },
     "./upgrade-status": {
       "types": "./dist/upgrade-status.d.ts",
       "default": "./dist/upgrade-status.js"
@@ -284,6 +292,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
+    "schema:generate": "tsx scripts/generate-config-schema.ts",
     "clean": "rm -rf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {

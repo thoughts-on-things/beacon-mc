@@ -1,0 +1,541 @@
+{
+  "$id": "https://raw.githubusercontent.com/thoughts-on-things/beacon-mc/main/schemas/beacon.v1.json",
+  "title": "Beacon configuration",
+  "description": "A Beacon server's configuration as code. See https://beacon-mc.io/docs/manage/config-as-code",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "beacon-mc.io/v1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "Beacon"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "A label for this beacon. Informational only.",
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "additionalProperties": false
+    },
+    "manage": {
+      "description": "Sections this file owns. They become read-only in the dashboard until removed from this list. Omitted sections can still be applied once without locking them.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "loadouts",
+          "backups",
+          "map",
+          "chat"
+        ]
+      }
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "loadouts": {
+          "description": "Loadouts: the server definition (loader and version in env.TYPE/env.VERSION, settings, mods, client pack) and which one runs.",
+          "type": "object",
+          "properties": {
+            "active": {
+              "description": "Name of the loadout the server runs. Changing it, or editing that loadout, restarts the server.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "items": {
+              "default": [],
+              "description": "Loadouts by name. Loadouts not listed here are left as they are.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "worldName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 48
+                  },
+                  "env": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "modConfig": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 96
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "format": {
+                          "default": "properties",
+                          "type": "string",
+                          "enum": [
+                            "properties"
+                          ]
+                        },
+                        "values": {
+                          "default": {},
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "path"
+                      ]
+                    }
+                  },
+                  "clientMods": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "default": "modrinth",
+                          "type": "string",
+                          "enum": [
+                            "modrinth",
+                            "curseforge"
+                          ]
+                        },
+                        "projectId": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "iconUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "versionId": {
+                          "type": "string"
+                        },
+                        "versionNumber": {
+                          "type": "string"
+                        },
+                        "fileName": {
+                          "type": "string"
+                        },
+                        "downloadUrl": {
+                          "type": "string"
+                        },
+                        "sha1": {
+                          "type": "string"
+                        },
+                        "sha512": {
+                          "type": "string"
+                        },
+                        "fileSizeBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "required": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "required": [
+                        "projectId",
+                        "slug",
+                        "title",
+                        "iconUrl",
+                        "versionId",
+                        "versionNumber",
+                        "fileName",
+                        "downloadUrl",
+                        "sha1",
+                        "sha512",
+                        "fileSizeBytes",
+                        "required",
+                        "reason"
+                      ]
+                    }
+                  },
+                  "clientLoader": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "fabric",
+                          "quilt",
+                          "neoforge",
+                          "forge"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "const": ""
+                      }
+                    ]
+                  },
+                  "clientLoaderVersion": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  },
+                  "clientPackName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clientPackSummary": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mods": {
+                    "default": [],
+                    "description": "Server mods as `[provider:]slug[:versionId]`. Bare slugs are Modrinth, e.g. `chunky` or `curseforge:jei:5101366`.",
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "description",
+                  "worldName",
+                  "env"
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "backups": {
+          "description": "Automatic backups: schedule and retention, in-game announcements, and what a snapshot captures. Remotes and their credentials stay in the dashboard.",
+          "type": "object",
+          "properties": {
+            "schedule": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "frequency": {
+                  "type": "string",
+                  "enum": [
+                    "15m",
+                    "30m",
+                    "hourly",
+                    "6h",
+                    "12h",
+                    "daily",
+                    "weekly"
+                  ]
+                },
+                "hourUtc": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 23
+                },
+                "dayOfWeek": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                },
+                "retentionLimit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 365
+                },
+                "keepHourly": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 365
+                },
+                "keepDaily": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 365
+                },
+                "keepWeekly": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 365
+                },
+                "keepMonthly": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 365
+                },
+                "offsiteEnabled": {
+                  "type": "boolean"
+                },
+                "offsiteFrequency": {
+                  "type": "string",
+                  "enum": [
+                    "15m",
+                    "30m",
+                    "hourly",
+                    "6h",
+                    "12h",
+                    "daily",
+                    "weekly"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "announce": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "startMessage": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "finishMessage": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "additionalProperties": false
+            },
+            "capture": {
+              "type": "object",
+              "properties": {
+                "skipRegenerableCaches": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "map": {
+          "description": "The live map: serving mode, dimensions, players, render quality and the Vantage release channel.",
+          "type": "object",
+          "properties": {
+            "mapMode": {
+              "type": "string",
+              "enum": [
+                "live",
+                "scheduled"
+              ]
+            },
+            "mapDimensions": {
+              "type": "string",
+              "enum": [
+                "all",
+                "overworld"
+              ]
+            },
+            "mapLivePlayers": {
+              "type": "boolean"
+            },
+            "mapDesktopClients": {
+              "type": "boolean"
+            },
+            "netherCeiling": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "renderThreadCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "vantageMemoryMiB": {
+              "type": "integer",
+              "minimum": 64,
+              "maximum": 8192
+            },
+            "renderIntervalSeconds": {
+              "type": "integer",
+              "minimum": 15,
+              "maximum": 3600
+            },
+            "vantageScanIntervalSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            },
+            "vantagePrebake": {
+              "type": "boolean"
+            },
+            "flushBeforeRender": {
+              "type": "boolean"
+            },
+            "renderCaves": {
+              "type": "boolean"
+            },
+            "ambientLight": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "defaultFlatView": {
+              "type": "boolean"
+            },
+            "defaultResolution": {
+              "type": "number"
+            },
+            "vantageTileChunks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "vantageRadiusChunks": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "vantageLightQuality": {
+              "type": "string",
+              "enum": [
+                "flat",
+                "smooth"
+              ]
+            },
+            "vantageBiomeBlend": {
+              "type": "boolean"
+            },
+            "vantageCaveY": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -2048,
+                  "maximum": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "vantageGzipLevel": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "vantageVersion": {
+              "type": "string",
+              "pattern": "^(?:latest|\\d+\\.\\d+\\.\\d+)$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "chat": {
+          "description": "Chat features: the periodic in-game announcer.",
+          "type": "object",
+          "properties": {
+            "announcer": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "intervalMinutes": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "announceCommands": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "description": "Desired state, one key per section. A section you leave out is never read or changed."
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "spec"
+  ],
+  "additionalProperties": false
+}

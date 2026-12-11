@@ -8,6 +8,13 @@ export const RPC_PROTOCOL_VERSION = 1;
 export const callerSchema = z.object({
   userId: z.string(),
   requestId: z.string(),
+  // Which surface made the call. "config" is a `beacon.yaml` apply through
+  // the web API (an API token), the one channel allowed to write a section
+  // the file manages; everything else is the dashboard. Optional so older
+  // web builds keep working during an upgrade.
+  channel: z.enum(["dashboard", "config"]).optional(),
+  // The API token behind a "config" call, recorded on its audit rows.
+  apiTokenId: z.string().max(64).optional(),
 });
 export type Caller = z.infer<typeof callerSchema>;
 

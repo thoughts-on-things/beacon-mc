@@ -186,6 +186,7 @@ errors are typed.
 | `allowlist` | `add`, `remove`, `list`, `syncSelf` | Drives approval flow. RCON wire spelling stays `whitelist` (Mojang). |
 | `atlas.listing` | `get`, `set` | Per-beacon public-directory listing config. |
 | `vantage` | `getConfig`, `applyConfig`, `status` | Persists renderer tuning, bounces the embedded Vantage CLI subprocess, and reports its runtime state to the /map banner. |
+| `config.managed` | `get`, `set` | Which sections a `beacon.yaml` manages (see "Config as code" below). |
 | `chat` | `bridgeSay` | Forwards an approved web message into Minecraft chat. |
 | `clientMods` | `search`, `getProject` | Mod-provider proxy for client-mod browsing. |
 | `clientProfile` | `get`, `newDraft`, `saveDraft`, `publish` | Builds the player `.mrpack` profile. |
@@ -201,6 +202,39 @@ errors are typed.
 Adding a new privileged operation is a deliberate code change: extend
 `@beacon/shared/rpc`, register an `admin-rpc` handler, and preserve
 audit/role checks.
+
+### Config as code (`beacon.yaml`)
+
+A beacon's configuration can live in a `beacon.yaml` file
+([docs](site/docs/manage/config-as-code.mdx)). The pieces:
+
+- **`@beacon/shared/config`** is the engine: the document schema, and one
+  section per config area (`loadouts`, `backups`, `map`, `chat`). Each
+  section's schema is derived from the input schema of the write verb it
+  applies through, so the file can't drift from what the dashboard accepts.
+  `exportConfig`, `planConfig` and `applyConfig` take any `ConfigRpc`; the
+  beacon is the state, so there is no state file. `schemas/beacon.v1.json` is
+  generated from it (`pnpm schema:generate`) and a test keeps it current.
+- **`web` serves `/api/v1/config`** (GET export, `plan`, `apply`) and
+  `/api/v1/operations/<id>`, authenticated by admin API tokens (`api_token`
+  table, SHA-256 hashes, `bcn_` prefix, scope `read` or `admin`; only `admin`
+  applies). A token acts as the admin who created it; every call still goes
+  through `admin-rpc`'s role check, input validation and audit log, and the
+  audit row records `channel` and `api_token_id`. Apply takes the plan's
+  `hash` and refuses (409 `PLAN_CHANGED`) if the beacon moved since; a
+  part-way failure returns the sections already applied.
+- **Locks live in `admin-rpc`.** `config.managed` records which sections the
+  file owns. The router refuses a write verb that touches a managed section
+  (`configSectionForCall`, from each section's guard list) unless the caller
+  is on the `config` channel, which only the token API sets. The dashboard
+  reads the same row to show "Managed in beacon.yaml" banners.
+- **`beacon config`** in `packages/cli` is a thin client: it validates and
+  resolves `${env:}`/`${file:}` references locally and calls the API.
+
+When you add a write verb that changes a section's settings, add it to that
+section's `guards` in `packages/shared/src/config/sections.ts`. For loadouts,
+`apps/admin-rpc/src/verbs/config-guard-coverage.test.ts` fails when a verb
+saves a loadout without a guard.
 
 ### `minecraft` ↔ `admin-rpc`
 

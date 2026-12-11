@@ -60,6 +60,7 @@ import { checkUpgradeResources } from "@beacon/shared/host-resources";
 import { hostBusyReason } from "@beacon/shared/upgrade-helper";
 import { runningUpgradeHelperHold } from "./upgrade-lock.js";
 import { pruneBeaconImages } from "./prune.js";
+import { registerConfigCommands } from "./config-command.js";
 import { RECOMMENDED_MINECRAFT_IMAGE, RECOMMENDED_MINECRAFT_VERSION } from "./minecraft-runtime.js";
 
 type CommonOptions = {
@@ -452,6 +453,13 @@ export async function main(argv: string[]) {
     exitCode = await beaconAuthStatus(resolveDir(options.dir));
   });
 
+  registerConfigCommands(program, {
+    projectEnv: async (dir) => readProjectEnv(resolveDir(dir)).catch(() => undefined),
+    setExitCode: (code) => {
+      exitCode = code;
+    },
+  });
+
   if (isTuiInvocation(argv)) {
     const options = parseTuiOptions(argv);
     applyColor(options);
@@ -502,6 +510,7 @@ function buildProgram() {
         "  $ beacon status --json",
         "  $ beacon logs --follow",
         "  $ beacon admin",
+        "  $ beacon config plan          # diff beacon.yaml against the live beacon",
         "  $ beacon --dir ~/other-beacon # open or create a specific beacon",
         "",
         "Day-to-day admin (people, invites, snapshots, audit, etc.) lives in the",

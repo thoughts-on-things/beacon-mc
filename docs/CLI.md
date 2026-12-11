@@ -213,6 +213,7 @@ untouched.
 | `beacon status` | Probe compose state, admin-rpc, web, Minecraft (whole fleet by default) |
 | `beacon logs [service]` | Print recent stack logs |
 | `beacon move <dest>` | Move this beacon's project dir (world + backups) to a new path on the same host, then restart it |
+| `beacon config export\|validate\|plan\|apply\|schema` | Manage loadouts, backups, map and chat settings from a `beacon.yaml` file through the beacon's token API ([site/docs/manage/config-as-code.mdx](../site/docs/manage/config-as-code.mdx)) |
 | `beacon open` | Open the beacon web app |
 | `beacon admin` | Open the admin console |
 | `beacon auth register [--force]` | Register this beacon with the Atlas Minecraft-login broker; writes its client credentials to `.env` (run automatically on `beacon up`) |
@@ -276,6 +277,11 @@ not the CLI:
 Open `beacon admin` and use the dashboard. Doing those things through the CLI
 turned out to be a thin re-skin of the web UI without the safety affordances
 the web has (typed forms, role checks, audit attribution by signed-in user).
+
+`beacon config` is not an exception to that: it doesn't run privileged
+operations itself. It sends a reviewed `beacon.yaml` to the beacon's token API,
+which applies it through the same verbs, role checks and audit log as the
+dashboard.
 
 ### `beacon` with no args
 

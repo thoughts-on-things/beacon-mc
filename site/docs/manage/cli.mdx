@@ -40,6 +40,7 @@ forks): `BEACON_IMAGE_REGISTRY`, `BEACON_REPO`, `BEACON_CLI_IMAGE_REPO`,
 | `beacon auth status` / `register` / `sync` / `rotate-secret` | Manage the beacon's Atlas registration credential |
 | `beacon move <dest>` | Move a deployment directory (world and backups included) to a new path |
 | `beacon ingress status` / `sync` / `logs` / `migrate` | Manage the shared Caddy ingress on multi-beacon hosts |
+| `beacon config export` / `validate` / `plan` / `apply` / `schema` | Manage loadouts, backups, map and chat settings from a `beacon.yaml` file ([Configuration as Code](/docs/manage/config-as-code)) |
 | `beacon open` | Open the beacon web app |
 | `beacon admin` | Open the admin dashboard |
 
@@ -106,7 +107,9 @@ Anything that operates on running game state belongs to the dashboard, not the
 CLI: players, invites, the allowlist, snapshots/schedules, the audit log, Atlas
 listing, and server settings/mods. Run `beacon admin` and use the dashboard —
 it has the typed forms, role checks, and audit attribution the CLI can't
-provide.
+provide. The exception is [Configuration as Code](/docs/manage/config-as-code):
+`beacon config` applies a reviewed `beacon.yaml` through the same checks and
+audit log as the dashboard.
 
 ## Running over SSH
 

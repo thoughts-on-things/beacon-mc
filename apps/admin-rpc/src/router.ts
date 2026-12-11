@@ -30,6 +30,9 @@ import * as worldsVerbs from "./verbs/worlds.js";
 import * as loadoutsVerbs from "./verbs/loadouts.js";
 import { announcerGet, announcerSet, bridgeSay } from "./verbs/chat.js";
 import * as gameVerbs from "./verbs/game.js";
+import * as configVerbs from "./verbs/config.js";
+import { configSectionForCall } from "@beacon/shared/config";
+import { getConfigManaged } from "@beacon/shared/config-managed-service";
 import {
   posture as securityPosture,
   connections as securityConnections,
@@ -71,6 +74,7 @@ export function buildRegistry(): VerbRegistry {
   registry.register(announcerGet);
   registry.register(announcerSet);
   for (const verb of Object.values(gameVerbs)) registry.register(verb);
+  for (const verb of Object.values(configVerbs)) registry.register(verb);
   registry.register(securityPosture);
   registry.register(securityConnections);
   registry.register(securityBanlist);
@@ -185,6 +189,30 @@ export function buildRpcRouter({ db, registry, rateLimiter }: Deps): Hono {
       );
     }
 
+    // A section a `beacon.yaml` manages is changed only by applying the file.
+    // Dashboard edits would be silently reverted by the next apply, so they
+    // are refused here, at the one boundary every write crosses.
+    if (caller.channel !== "config") {
+      const section = configSectionForCall(verbName, argsParsed.data);
+      if (section) {
+        const managed = getConfigManaged(db);
+        if (managed.sections.includes(section)) {
+          const where = managed.source ? ` (${managed.source})` : "";
+          return auditAndError(
+            db,
+            c,
+            verbName,
+            argsParsed.data,
+            caller,
+            resolvedCaller.userId,
+            409,
+            "CONFLICT",
+            `${section} is managed in beacon.yaml${where}. Change it there, or stop managing it from Admin → Config as code.`,
+          );
+        }
+      }
+    }
+
     const rateSpec = (verb.spec as { rateLimit?: RateLimitSpec }).rateLimit;
     if (rateSpec) {
       const decision = limiter.check(resolvedCaller.userId, verbName, rateSpec);
@@ -196,7 +224,7 @@ export function buildRpcRouter({ db, registry, rateLimiter }: Deps): Hono {
           argsJson: auditArgsJson(verbName, argsParsed.data),
           resultStatus: "error",
           resultSummary: `rate limit exceeded; retry after ${retryAfterSec}s`,
-          requestId: caller.requestId,
+          ...auditCaller(caller),
         });
         c.header("Retry-After", String(retryAfterSec));
         return c.json(
@@ -225,7 +253,7 @@ export function buildRpcRouter({ db, registry, rateLimiter }: Deps): Hono {
         argsJson: auditArgsJson(verbName, argsParsed.data),
         resultStatus: "ok",
         resultSummary: null,
-        requestId: caller.requestId,
+        ...auditCaller(caller),
       });
       const response: RpcResponse<unknown> = { ok: true, result, auditId };
       return c.json(response);
@@ -237,7 +265,7 @@ export function buildRpcRouter({ db, registry, rateLimiter }: Deps): Hono {
         argsJson: auditArgsJson(verbName, argsParsed.data),
         resultStatus: "error",
         resultSummary: message.slice(0, 500),
-        requestId: caller.requestId,
+        ...auditCaller(caller),
       });
       const response: RpcResponse<unknown> = {
         ok: false,
@@ -267,7 +295,7 @@ function auditAndError(
   args: unknown,
   caller: Caller,
   resolvedUserId: string | null,
-  status: 400 | 403,
+  status: 400 | 403 | 409,
   code: string,
   message: string,
 ) {
@@ -277,12 +305,21 @@ function auditAndError(
     argsJson: auditArgsJson(verbName, args),
     resultStatus: "error",
     resultSummary: message.slice(0, 500),
-    requestId: caller.requestId,
+    ...auditCaller(caller),
   });
   return c.json(
     { ok: false, auditId, error: { code, message } },
     status,
   );
+}
+
+/** The caller fields every audit row carries: request, surface and token. */
+function auditCaller(caller: Caller) {
+  return {
+    requestId: caller.requestId,
+    channel: caller.channel ?? "dashboard",
+    apiTokenId: caller.apiTokenId ?? null,
+  };
 }
 
 function safeJson(value: unknown): string | null {

@@ -3,6 +3,7 @@ import { Gamepad2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
+import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
 import {
   Card,
   CardContent,
@@ -35,6 +36,7 @@ export default async function ServerBedrockPage() {
         title="Bedrock"
         description="Let Bedrock Edition players on phones, Windows and consoles join this Java server. One toggle installs Geyser and Floodgate and applies it."
       />
+      <ManagedInGitNotice sections={["loadouts"]} />
 
       {bedrock ? (
         <Card>

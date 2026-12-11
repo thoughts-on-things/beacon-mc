@@ -264,6 +264,38 @@ export const mapClientPairingCodes = sqliteTable(
   ],
 );
 
+// An admin's API token: how automation (`beacon config plan|apply` in CI, the
+// OpenTofu provider) acts on this beacon. Only the SHA-256 is stored and the
+// token is shown once. It acts as the admin who minted it, so admin-rpc
+// re-checks that user's role and status on every call and audits each one
+// under their name; demoting or removing the admin disables their tokens.
+// No sliding window: automation runs rarely, so an idle token must not lapse.
+// `expires_at` is optional and fixed at mint time.
+export const API_TOKEN_SCOPES = ["read", "admin"] as const;
+export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
+
+export const apiTokens = sqliteTable(
+  "api_token",
+  {
+    id: text("id").primaryKey(),
+    tokenHash: text("token_hash").notNull().unique(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // What it's for ("GitHub Actions: infra repo"), so a list can be acted on.
+    label: text("label").notNull(),
+    // "read" exports and plans; "admin" can also apply. A pull request's plan
+    // job only needs read.
+    scope: text("scope", { enum: API_TOKEN_SCOPES }).notNull().default("admin"),
+    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index("api_token_user_id_idx").on(t.userId)],
+);
+
 // Saved loadouts: the declared server states (loader/version env, world
 // pointer, mod set, client pack). One row per loadout — previously a single
 // JSON array in `settings` (`mc.loadouts`), where one malformed legacy row
@@ -344,6 +376,12 @@ export const auditLog = sqliteTable(
     resultStatus: text("result_status").notNull(),
     resultSummary: text("result_summary"),
     requestId: text("request_id"),
+    // Which surface made the call ("dashboard" or "config"), and the API token
+    // for a config call, so a CI apply and a person's edit stay apart even
+    // though a token acts as its creator. No FK: a revoked token keeps its
+    // history.
+    channel: text("channel"),
+    apiTokenId: text("api_token_id"),
   },
   (t) => [index("audit_log_ts_idx").on(t.ts)],
 );

@@ -125,6 +125,18 @@ const operationLogEntrySchema = z.object({
 // the separate public-world opt-in. `hasCredentials`/`publishable` are derived
 // from env at read time.
 
+// Config sections a `beacon.yaml` can lock. Mirrors CONFIG_SECTIONS in
+// ../config/sections.ts (which builds on these verbs, so it can't be imported
+// here); a test keeps the two in step.
+export const CONFIG_MANAGED_SECTIONS = ["loadouts", "backups", "map", "chat"] as const;
+
+const configManagedSchema = z.object({
+  sections: z.array(z.enum(CONFIG_MANAGED_SECTIONS)),
+  source: z.string().nullable(),
+  updatedAt: z.number().int().nullable(),
+  updatedByUserId: z.string().nullable(),
+});
+
 const atlasListingViewSchema = z.object({
   enabled: z.boolean(),
   slug: z.string(),
@@ -725,6 +737,25 @@ export const verbs = {
   "system.upgradeLog": {
     input: z.object({}),
     output: z.object({ log: z.string().nullable() }),
+    allowedRoles: ROLES_ADMIN_ONLY,
+  },
+  // Which config sections a `beacon.yaml` manages. Those sections are
+  // read-only in the dashboard: admin-rpc refuses their write verbs unless the
+  // call comes through the config channel. `source` is where the file lives
+  // (a repo URL), shown next to the lock so people know where to edit.
+  "config.managed.get": {
+    input: z.object({}),
+    output: configManagedSchema,
+    allowedRoles: ROLES_ADMIN_ONLY,
+  },
+  // Sets the managed list. A config apply writes it; an admin can also clear
+  // it from the dashboard to take a section back (the next apply re-locks it).
+  "config.managed.set": {
+    input: z.object({
+      sections: z.array(z.enum(CONFIG_MANAGED_SECTIONS)).max(CONFIG_MANAGED_SECTIONS.length),
+      source: z.string().max(500).nullable(),
+    }),
+    output: configManagedSchema,
     allowedRoles: ROLES_ADMIN_ONLY,
   },
   // Beacon-side Atlas directory publishing. These verbs configure how this
