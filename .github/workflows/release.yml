@@ -576,7 +576,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-        with:
           # The release tag, so a manual launcher_tag run builds that release.
           ref: ${{ needs.release-please.outputs.launcher_tag }}
 
