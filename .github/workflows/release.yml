@@ -720,6 +720,9 @@ jobs:
           args: ${{ matrix.platform.args }}
           tagName: ${{ needs.release-please.outputs.launcher_tag }}
           releaseName: Beacon ${{ needs.release-please.outputs.launcher_tag }}
+          # A new release is still a draft (see publish-release), and a draft
+          # can't be found by its tag; tauri-action searches the list instead.
+          releaseDraft: ${{ needs.release-please.outputs.release_created == 'true' }}
           # Atlas serves our own update feed (/download/launcher/latest.json), so
           # don't upload tauri-action's release-asset latest.json (it would point
           # at the private release URLs, which 404 for players).
@@ -1154,10 +1157,30 @@ jobs:
             done
           done
 
+  # release-please opens the release as a draft (release-please-config.json):
+  # the repository has immutable releases on, so nothing can be attached once a
+  # release is published. Publish it after every upload has landed. A failed
+  # upload leaves the draft; re-run the failed jobs and this runs again.
+  publish-release:
+    name: Publish GitHub Release
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    needs: [release-please, publish-cli, build-launcher, publish-launcher, build-launcher-msix]
+    if: >-
+      !cancelled() && !failure() &&
+      needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+        run: gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
   notify-atlas:
     name: Notify Beacon Atlas
     runs-on: ubuntu-latest
-    needs: [release-please, publish, publish-cli-image, mirror-images, publish-packages]
+    needs: [release-please, publish, publish-cli-image, mirror-images, publish-packages, publish-release]
     # Atlas pins the npm packages of a release, so it hears about one only once
     # those are on npm as well as the images.
     if: >-
@@ -1167,7 +1190,8 @@ jobs:
       needs.publish.result == 'success' &&
       needs.publish-cli-image.result == 'success' &&
       (vars.REGISTRY_MIRROR_ENABLED != 'true' || needs.mirror-images.result == 'success') &&
-      needs.publish-packages.result == 'success'
+      needs.publish-packages.result == 'success' &&
+      needs.publish-release.result == 'success'
     permissions: {}
     steps:
       - name: Send release event

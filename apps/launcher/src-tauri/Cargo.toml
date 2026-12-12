@@ -6,7 +6,7 @@ authors = ["Beacon"]
 license = "Apache-2.0"
 publish = false
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.92"
 
 # The Tauri-recommended split: a lib crate (also the mobile entry point) and a
 # thin bin that calls into it.
@@ -21,7 +21,7 @@ tauri-build = { version = "2.7", features = [] }
 # npm package in ../package.json (the Tauri CLI rejects mismatched pairs), so
 # bump them together.
 [dependencies]
-tauri = { version = "2.12", features = ["macos-private-api"] }
+tauri = { version = "2.13", features = ["macos-private-api"] }
 window-vibrancy = "0.8"
 tauri-plugin-deep-link = "2.6"
 # Self-update: check Atlas's update feed, download + verify a minisign-signed
