@@ -25,10 +25,12 @@ jobs:
     outputs:
       msix: ${{ steps.route.outputs.msix }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: route
         name: Route workflow jobs
-        uses: thoughts-on-things/freelane-ci@v0.5.0
+        uses: thoughts-on-things/freelane-ci@300851d665ccdc2b0ca7269c53be6cb658fd73f2 # v0.5.0
         with:
           config: .freelane.yml
           jobs: '[{"job":"msix","alias":"msix"}]'
@@ -41,16 +43,19 @@ jobs:
     runs-on: ${{ needs.freelane.outputs.msix }}
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: x86_64-pc-windows-msvc
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/launcher/src-tauri
       - name: Install dependencies
@@ -91,13 +96,13 @@ jobs:
           exe="$(ls target/x86_64-pc-windows-msvc/release/*.exe | head -n1)"
           echo "Staging $exe"
           cp "$exe" dist/
-      - uses: microsoft/setup-WinAppCli@v0.3
+      - uses: microsoft/setup-WinAppCli@9288bd0729bd3f71e2ed1b9eb247dc91470b824e # v0.3.0
       - name: Pack MSIX
         shell: bash
         working-directory: apps/launcher/src-tauri
         run: winapp pack ./dist
       - name: Upload MSIX artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: beacon-launcher-msix
           path: apps/launcher/src-tauri/*.msix
