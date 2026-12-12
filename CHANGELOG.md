@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.87.1](https://github.com/thoughts-on-things/beacon-mc/compare/v0.87.0...v0.87.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **release:** let the launcher publish read the draft release ([#32](https://github.com/thoughts-on-things/beacon-mc/issues/32)) ([43d9d3b](https://github.com/thoughts-on-things/beacon-mc/commit/43d9d3b879f5873269afc2b76e0a09fe8aad1a91))
+
 ## [0.87.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.86.0...v0.87.0) (2026-12-12)
 
 
