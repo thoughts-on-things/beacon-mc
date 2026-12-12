@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.87.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.86.0...v0.87.0) (2026-12-12)
+
+
+### Features
+
+* **config:** manage a beacon from a beacon.yaml file ([#25](https://github.com/thoughts-on-things/beacon-mc/issues/25)) ([7dc5797](https://github.com/thoughts-on-things/beacon-mc/commit/7dc57977890748293aa70dc045149ca6fae2964e))
+
+
+### Bug Fixes
+
+* **release:** ship the launcher and CLI tarball again ([#31](https://github.com/thoughts-on-things/beacon-mc/issues/31)) ([651cfe8](https://github.com/thoughts-on-things/beacon-mc/commit/651cfe8e7d2d57a5d9338c18e9f093507d6f7d12))
+
+
+### Refactoring
+
+* **admin-rpc:** run the Minecraft server behind a ServerHost ([#28](https://github.com/thoughts-on-things/beacon-mc/issues/28)) ([980574d](https://github.com/thoughts-on-things/beacon-mc/commit/980574d0f0d5b86ee292f0f5dc3d2dd17c5404a3))
+
 ## [0.86.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.85.3...v0.86.0) (2026-12-11)
 
 
