@@ -748,7 +748,9 @@ jobs:
       needs.release-please.outputs.launcher_release == 'true' &&
       vars.LAUNCHER_RELEASE_ENABLED == 'true'
     permissions:
-      contents: read # download the release asset
+      # write, not read: a new release is still a draft until publish-release,
+      # and GitHub hides drafts from tokens without push access.
+      contents: write # download the draft release's assets
       packages: write # push the OCI artifact to GHCR
     steps:
       - name: Log in to GitHub Container Registry
