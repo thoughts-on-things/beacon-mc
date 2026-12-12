@@ -515,6 +515,14 @@ if (recovered > 0) {
 }
 setExecutor(executor);
 
+// On a host where the server lives inside admin-rpc (the all-in-one image),
+// bring it up now; a Docker container runs on its own.
+serverHost()
+  .resume()
+  .catch((err: unknown) => {
+    console.error("[server-host] could not start the Minecraft server:", err);
+  });
+
 // First-deploy admin claim: when no admin exists, mint a one-shot token and
 // print it to stdout so the CLI or operator can capture the URL. Only its
 // hash is stored, so every restart before claim intentionally rotates the
@@ -636,7 +644,9 @@ app.route("/", buildRpcRouter({ db, registry }));
 type Stoppable = { stop: () => void };
 const stoppables: Stoppable[] = [];
 
-const server = serve({ fetch: app.fetch, port }, (info) => {
+// ADMIN_RPC_HOST narrows the listener (the all-in-one image binds loopback:
+// web is the only caller and runs in the same container).
+const server = serve({ fetch: app.fetch, port, hostname: process.env.ADMIN_RPC_HOST || undefined }, (info) => {
   console.log(`admin-rpc listening on :${info.port}`);
   console.log(`registered ${registry.all().length} verb(s)`);
   // Must arm before any RCON/status poller: it parks the itzg fallback on
@@ -774,7 +784,9 @@ const server = serve({ fetch: app.fetch, port }, (info) => {
 // connections, (2) cancel all polling loops so they don't fire mid-
 // shutdown and write to a closed db, (3) drop the persistent RCON
 // connection, and (4) close the sqlite handle (flushes the WAL). The
-// hard 8s deadline keeps us under Docker's default 10s SIGKILL window.
+// hard 8s deadline keeps us under Docker's default 10s SIGKILL window. When
+// the server runs inside admin-rpc (the all-in-one image), it is stopped
+// first, and the deadline grows by the time it needs to save the world.
 let shuttingDown = false;
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
   if (shuttingDown) return;
@@ -783,7 +795,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   const killTimer = setTimeout(() => {
     console.warn("[shutdown] grace period exceeded; forcing exit");
     process.exit(1);
-  }, 8000);
+  }, 8000 + serverHost().releaseGraceMs);
   killTimer.unref();
 
   for (const s of stoppables) {
@@ -800,6 +812,12 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
       resolve();
     });
   });
+
+  try {
+    await serverHost().release();
+  } catch (err) {
+    console.warn("[shutdown] server release error:", err);
+  }
 
   await closeServerConnection();
 

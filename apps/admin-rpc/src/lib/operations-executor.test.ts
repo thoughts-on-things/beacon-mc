@@ -1004,6 +1004,50 @@ test("lifecycleRecreateHandler stops, renames, creates, starts, and persists man
   }
 });
 
+test("lifecycleRecreateHandler refuses a boot the host can't run before stopping anything", async () => {
+  const { db, cleanup } = withDb();
+  try {
+    const calls: string[] = [];
+    const docker = makeFakeDocker({
+      async stop() {
+        calls.push("stop");
+      },
+      async rename() {
+        calls.push("rename");
+      },
+    });
+    const host = dockerHost(docker);
+    const targets: unknown[] = [];
+    host.unsupportedBoot = (target) => {
+      targets.push(target);
+      return "this host ships one image";
+    };
+    const exec = new OperationsExecutor(db, {
+      host,
+      server: idleServer,
+      handlers: { "lifecycle.recreate": lifecycleRecreateHandler },
+    });
+    const r = exec.enqueue(
+      "lifecycle.recreate",
+      { reason: "version bump", envOverrides: { VERSION: "1.21.5" } },
+      { requestedByUserId: null, requestId: null },
+    );
+    if (r.alreadyRunning) throw new Error("expected fresh enqueue");
+    await exec.waitForIdle();
+
+    const op = getOperation(db, r.id);
+    assert.equal(op?.status, "failed");
+    assert.match(
+      op?.errorMessage ?? "",
+      /can't apply this change: this host ships one image; server left running/,
+    );
+    assert.deepEqual(targets, [{ image: "itzg/minecraft-server:java25", runtime: "itzg" }]);
+    assert.deepEqual(calls, []);
+  } finally {
+    cleanup();
+  }
+});
+
 test("lifecycleRecreateHandler runs managed-env hook after persisting LEVEL", async () => {
   const { db, cleanup } = withDb();
   try {

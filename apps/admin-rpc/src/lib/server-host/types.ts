@@ -3,10 +3,12 @@
 // admin-rpc manages one Minecraft server. Everything it does to that server's
 // lifecycle (start, stop, restart, read its state, logs and resource usage,
 // replace it with a new definition) goes through a `ServerHost`, so the
-// executor and the verbs never name the mechanism. Today the only host is
-// Docker: the server is a sibling container reached over the Docker socket.
-// Other hosts (a supervised child process inside one all-in-one container,
-// for platforms that offer no Docker socket) plug in behind the same seam.
+// executor and the verbs never name the mechanism:
+//
+//   docker   the server is a sibling container reached over the Docker socket
+//            (the compose install).
+//   process  the server is a child process of admin-rpc inside one all-in-one
+//            container, for platforms that offer no Docker socket.
 //
 // How Beacon *talks* to the running server (RCON, the Management Protocol) is
 // a separate concern: see lib/server/index.ts.
@@ -15,7 +17,7 @@ import type { ServerRuntimeId } from "@beacon/shared/server-loader";
 import type { ContainerResources } from "@beacon/shared/server-performance";
 import type { DB } from "../../db/client.js";
 
-export type ServerHostKind = "docker";
+export type ServerHostKind = "docker" | "process";
 
 export type ServerHealth = "starting" | "healthy" | "unhealthy" | "none";
 
@@ -113,6 +115,13 @@ export interface ServerHost {
   readonly kind: ServerHostKind;
   /** The server's name on this host, for logs. */
   readonly name: string;
+  /** How long `release` may take, so admin-rpc's shutdown waits for it. */
+  readonly releaseGraceMs: number;
+
+  /** admin-rpc started: bring the server up if this host owns its lifecycle. */
+  resume(): Promise<void>;
+  /** admin-rpc is shutting down: stop the server if it can't outlive us. */
+  release(): Promise<void>;
 
   /** Throws when the server is missing or the host is unreachable. */
   inspect(): Promise<ServerSnapshot>;
@@ -143,6 +152,11 @@ export interface ServerHost {
     def: ServerDefinition,
     context: { db: DB; managedKeys: readonly string[]; javaImage: string | undefined },
   ): void;
+  /**
+   * Why this host can't boot `image` on `runtime`, or null when it can. Checked
+   * before anything destructive, so an unsupported change leaves the server up.
+   */
+  unsupportedBoot(target: { image: string; runtime: ServerRuntimeId }): string | null;
   imageAvailable(image: string): Promise<boolean>;
   pullImage(image: string): Promise<void>;
   /**

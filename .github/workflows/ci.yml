@@ -32,9 +32,9 @@ jobs:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
           validate: true
-      # The image builds run only when a PR touches something the web or
-      # admin-rpc Dockerfile copies. Pushes to main always build both, so an
-      # input missing here still gets caught on main.
+      # The image builds run only when a PR touches something the web,
+      # admin-rpc or all-in-one Dockerfile copies. Pushes to main always build
+      # them all, so an input missing here still gets caught on main.
       - id: changes
         name: Detect image changes
         if: github.event_name == 'pull_request'
@@ -55,6 +55,8 @@ jobs:
               - packages/minecraft/**
               - packages/shared/**
               - packages/ui/**
+              - docker/**
+              - minecraft-smart-sleep-entrypoint.sh
   check:
     name: ${{ matrix.task.name }}
     needs: freelane
@@ -106,6 +108,9 @@ jobs:
         app:
           - web
           - admin-rpc
+          # The all-in-one image layers the latest released web and admin-rpc
+          # images onto the server image, so this checks its own Dockerfile.
+          - server
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,7 +121,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: apps/${{ matrix.app }}/Dockerfile
+          file: ${{ matrix.app == 'server' && 'docker/server/Dockerfile' || format('apps/{0}/Dockerfile', matrix.app) }}
           push: false
           # main writes the layer cache and PRs read it, so a PR rebuilds only
           # the layers it changed without filling the cache with PR entries.

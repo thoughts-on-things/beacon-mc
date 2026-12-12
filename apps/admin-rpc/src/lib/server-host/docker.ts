@@ -46,6 +46,8 @@ import type {
 export class DockerServerHost implements ServerHost {
   readonly kind = "docker" as const;
   readonly name: string;
+  // The container outlives admin-rpc: nothing to bring up or stop.
+  readonly releaseGraceMs = 0;
   private readonly docker: DockerClient;
   private readonly stdin: (line: string) => Promise<void>;
   // The raw inspect each definition came from: what a replacement copies the
@@ -57,6 +59,10 @@ export class DockerServerHost implements ServerHost {
     this.name = options.containerName;
     this.stdin = dockerStdinWriter({ containerName: options.containerName });
   }
+
+  async resume(): Promise<void> {}
+
+  async release(): Promise<void> {}
 
   async inspect(): Promise<ServerSnapshot> {
     const raw = await this.docker.inspectRaw(this.name);
@@ -179,6 +185,11 @@ export class DockerServerHost implements ServerHost {
       healthcheck: raw.Config?.Healthcheck ?? null,
       capturedAt: Date.now(),
     });
+  }
+
+  // Any image the daemon can pull, on any runtime (runtime-container.ts).
+  unsupportedBoot(_target: Parameters<ServerHost["unsupportedBoot"]>[0]): string | null {
+    return null;
   }
 
   imageAvailable(image: string) {
