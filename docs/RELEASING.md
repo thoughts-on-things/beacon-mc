@@ -130,10 +130,18 @@ Atlas's object store under `launcher/<version>/` (`LAUNCHER_R2_ENABLED`).
 Windows store details: [LAUNCHER_WINDOWS_STORE.md](LAUNCHER_WINDOWS_STORE.md).
 Signing setup: [`apps/launcher/README.md`](../apps/launcher/README.md).
 
+The repository has immutable releases on, so nothing can be attached to a
+GitHub Release once it is published. release-please therefore opens each
+release as a draft (with its tag, `force-tag-creation`), every job uploads to
+the draft, and `publish-release` publishes it once none of them failed. If a
+job fails, the release stays a draft: fix the cause and re-run the failed jobs.
+
 To republish one release's launcher (a failed or skipped launcher build), run
 the Release workflow manually with `launcher_tag` set, e.g.
 `gh workflow run release.yml -f launcher_tag=v0.85.0`. Only the launcher jobs
-run; they build that tag and upload to its existing GitHub Release.
+run; they build that tag and upload to its existing GitHub Release, so this
+works only for a release that is still a draft or was published before
+immutable releases were turned on (v0.85.2 and earlier).
 
 ### npm packages
 
