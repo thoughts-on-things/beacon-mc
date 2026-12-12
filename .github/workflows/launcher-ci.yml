@@ -26,10 +26,12 @@ jobs:
       rust: ${{ steps.route.outputs.rust }}
       windows: ${{ steps.route.outputs.windows }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: route
         name: Route workflow jobs
-        uses: thoughts-on-things/freelane-ci@v0.5.0
+        uses: thoughts-on-things/freelane-ci@300851d665ccdc2b0ca7269c53be6cb658fd73f2 # v0.5.0
         with:
           config: .freelane.yml
           jobs: '[{"job":"frontend","alias":"frontend"},{"job":"rust","alias":"rust"},{"job":"windows","alias":"windows"}]'
@@ -44,9 +46,11 @@ jobs:
     # to GitHub-hosted runners.
     if: ${{ !cancelled() && needs.freelane.result != 'failure' }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -67,7 +71,9 @@ jobs:
       run:
         working-directory: apps/launcher/src-tauri
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Tauri system dependencies
         run: |
           sudo apt-get update
@@ -79,10 +85,11 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/launcher/src-tauri
       - name: rustfmt
@@ -100,11 +107,14 @@ jobs:
       run:
         working-directory: apps/launcher/src-tauri
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
           targets: x86_64-pc-windows-msvc
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/launcher/src-tauri
       - name: cargo build (all targets)
