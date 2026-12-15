@@ -50,6 +50,8 @@ export const upgradeStatus = defineVerb(
 // this beacon" and "the host is busy upgrading beacon X" are explicit states
 // instead of surprises.
 export const hostFleet = defineVerb("system.hostFleet", async (_args, _ctx) => {
+  // One beacon per container, and no Docker host to look at.
+  if (!upgradesInPlace()) return { beacons: [], hostUpgrade: null };
   const docker = createDockerClient();
   const self = await inspectSelf(docker);
   const [beacons, hold] = await Promise.all([
@@ -91,6 +93,14 @@ export const applyUpgrade = defineVerb(
   async (args, ctx) => {
     const target = args.target.trim().replace(/^v/i, "");
     const now = Date.now();
+
+    if (!upgradesInPlace()) {
+      return {
+        started: false,
+        status: null,
+        reason: `This beacon runs in the all-in-one image: upgrade by deploying the ${target} image tag on your platform.`,
+      };
+    }
 
     const view = upgradeStatusView(now);
     if (view.active) {
@@ -337,4 +347,11 @@ async function readFilesystemSnapshot(path: string | null) {
       computedAt: Date.now(),
     };
   }
+}
+
+// The Docker install upgrades itself (a helper container re-runs compose). In
+// the all-in-one image the platform owns the container, so a new version is a
+// new deploy of the image.
+function upgradesInPlace(): boolean {
+  return serverHost().kind === "docker";
 }
