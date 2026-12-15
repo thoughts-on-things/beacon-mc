@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.88.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.87.1...v0.88.0) (2026-12-15)
+
+
+### Features
+
+* run a whole beacon in one container with the all-in-one image ([#29](https://github.com/thoughts-on-things/beacon-mc/issues/29)) ([1a51aab](https://github.com/thoughts-on-things/beacon-mc/commit/1a51aab306fe7f749ea3d586f1a7774875dc8f6c))
+
 ## [0.87.1](https://github.com/thoughts-on-things/beacon-mc/compare/v0.87.0...v0.87.1) (2026-12-12)
 
 
