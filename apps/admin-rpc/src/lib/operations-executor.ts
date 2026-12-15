@@ -1565,6 +1565,15 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
     loaderKind: targetLoader.kind,
     override: newEnvMap[SERVER_JAVA_OVERRIDE_ENV_KEY],
   });
+  // Some hosts can't run every image or runtime (the all-in-one image ships
+  // one). Refuse here, while the server is still up.
+  const unsupported = ctx.host.unsupportedBoot({
+    image: targetImage.image,
+    runtime: toRuntime,
+  });
+  if (unsupported) {
+    throw new Error(`can't apply this change: ${unsupported}; server left running`);
+  }
   if (targetImage.changed) {
     ctx.log(
       "info",

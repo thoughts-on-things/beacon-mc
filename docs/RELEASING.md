@@ -78,6 +78,11 @@ multi-platform tag per image, tagged with the exact version and `latest`:
 - `ghcr.io/thoughts-on-things/beacon/admin-rpc`
 - `ghcr.io/thoughts-on-things/beacon/cli`
 
+After web and admin-rpc publish, the all-in-one job layers those exact tags
+onto the Java 25 server image and publishes
+`ghcr.io/thoughts-on-things/beacon/server` for both architectures. This
+image is available through GHCR only.
+
 The image path is fixed by `IMAGE_NAMESPACE` in the workflow rather than
 derived from the repository name: every installed beacon pulls
 `thoughts-on-things/beacon/*`, so it never moves with the source.

@@ -32,9 +32,9 @@ jobs:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
           validate: true
-      # The image builds run only when a PR touches something the web or
-      # admin-rpc Dockerfile copies. Pushes to main always build both, so an
-      # input missing here still gets caught on main.
+      # The image builds run only when a PR touches something the web,
+      # admin-rpc or all-in-one Dockerfile copies. Pushes to main always build
+      # them all, so an input missing here still gets caught on main.
       - id: changes
         name: Detect image changes
         if: github.event_name == 'pull_request'
@@ -55,6 +55,8 @@ jobs:
               - packages/minecraft/**
               - packages/shared/**
               - packages/ui/**
+              - docker/**
+              - minecraft-smart-sleep-entrypoint.sh
   check:
     name: ${{ matrix.task.name }}
     needs: freelane
@@ -117,8 +119,19 @@ jobs:
         with:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
+          load: ${{ matrix.app == 'admin-rpc' }}
+          tags: beacon-${{ matrix.app }}:ci
           push: false
           # main writes the layer cache and PRs read it, so a PR rebuilds only
           # the layers it changed without filling the cache with PR entries.
           cache-from: type=gha,scope=docker-${{ matrix.app }}
           cache-to: ${{ github.event_name == 'push' && format('type=gha,scope=docker-{0},mode=max,ignore-error=true', matrix.app) || '' }}
+
+      # Use this revision's admin-rpc (including the process host) and the
+      # released dashboard. The default builder can see the locally loaded tag.
+      - name: Build and smoke-test the all-in-one image
+        if: matrix.app == 'admin-rpc'
+        run: |
+          docker buildx build --builder default --load --build-arg ADMIN_RPC_IMAGE=beacon-admin-rpc:ci \
+            -t beacon-server:ci -f docker/server/Dockerfile .
+          bash docker/server/smoke.sh beacon-server:ci
