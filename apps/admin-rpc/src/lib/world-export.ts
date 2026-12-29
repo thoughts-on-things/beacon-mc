@@ -35,6 +35,7 @@ import {
 import { listSnapshots, type SnapshotListing } from "./backup.js";
 import { resolveRepoById } from "./backup-engine.js";
 import type { Restic } from "./restic.js";
+import { serverHost } from "./server-host/index.js";
 
 // A failure with the HTTP status the public route should surface. 404 (no such
 // world / snapshot), 409 (active world with no snapshot yet — guidance to take
@@ -94,6 +95,7 @@ export async function openWorldExport(
     if (dirs.length === 0) {
       throw new WorldExportError(404, `world '${name}' has no data on disk`);
     }
+    await serverHost().shareFiles(dirs.map((dir) => join(dataDir, dir)));
     return liveExport(dataDir, name, dirs);
   }
 

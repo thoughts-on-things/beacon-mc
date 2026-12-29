@@ -200,6 +200,9 @@ export class DockerServerHost implements ServerHost {
     return this.docker.pull(image);
   }
 
+  // The compose install runs admin-rpc and the server under the same uid.
+  async shareFiles(): Promise<void> {}
+
   needsReshape(def: ServerDefinition, env: readonly string[]): boolean {
     return needsHostConfigRecreate(this.rawOf(def).HostConfig ?? {}, env);
   }

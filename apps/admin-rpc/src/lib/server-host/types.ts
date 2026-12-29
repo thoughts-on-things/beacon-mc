@@ -127,6 +127,12 @@ export interface ServerHost {
   inspect(): Promise<ServerSnapshot>;
   stats(): Promise<ContainerResources>;
   logs(query?: LogQuery): Promise<string>;
+  /**
+   * Make the files under `paths` readable and writable by both Beacon and the
+   * server. Call it before reading files the server wrote, and after putting
+   * files in place for it. A no-op where both run as one user.
+   */
+  shareFiles(paths: readonly string[]): Promise<void>;
   /** Types one line into the server's console (stdin). */
   writeStdin(line: string): Promise<void>;
 

@@ -151,15 +151,14 @@ export class Restic {
       excludes?: string[];
       timeoutMs?: number;
     },
-  ): Promise<ResticBackupSummary> {
+  ): Promise<ResticBackupSummary & { unreadable: string[] }> {
     const r = await this.run(buildBackupArgs(repo, input), {
       env: repoEnv(repo),
       cwd: input.cwd,
       timeoutMs: input.timeoutMs,
     });
-    // restic exits 3 when some files changed during the read; with autosave
-    // paused that should not happen, but the snapshot is still valid, so we
-    // accept it and only fail on a hard error.
+    // restic exits 3 when it could not read some of the files. The snapshot
+    // holds everything else, so keep it, but report what it lacks.
     if (r.code !== 0 && r.code !== 3) {
       throw new Error(
         `restic backup failed: ${formatResticError(r.stderr || r.stdout, r.code)}`,
@@ -169,7 +168,7 @@ export class Restic {
     if (!summary) {
       throw new Error("restic backup produced no summary");
     }
-    return summary;
+    return { ...summary, unreadable: r.code === 3 ? parseBackupErrors(r.stderr) : [] };
   }
 
   // Restore one snapshot's files under `targetDir`. restic recreates the
@@ -347,6 +346,21 @@ export type ResticBackupSummary = {
   // Logical bytes processed — the world's on-disk size.
   totalBytesProcessed: number;
 };
+
+// Files restic had to leave out, from the JSON error lines `backup --json`
+// writes to stderr.
+export function parseBackupErrors(stderr: string): string[] {
+  const items: string[] = [];
+  for (const line of stderr.split("\n")) {
+    try {
+      const obj = JSON.parse(line) as Record<string, unknown>;
+      if (obj.message_type === "error" && typeof obj.item === "string") items.push(obj.item);
+    } catch {
+      // Not JSON: a plain warning line.
+    }
+  }
+  return [...new Set(items)];
+}
 
 // restic `backup --json` streams one JSON object per line; the last
 // `summary` message carries the totals. Parse from the end so progress lines

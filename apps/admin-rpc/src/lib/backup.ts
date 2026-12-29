@@ -627,6 +627,7 @@ export function makeBackupCreateHandler(
       // configured + available, else tar). The save dance is engine-
       // independent: both engines read the live world, so both need autosave
       // paused. The capturer is the only engine-specific step.
+      await ctx.host.shareFiles(archivePaths.map((p) => `${opts.dataDir}/${p}`));
       let captureError: unknown = null;
       let captured: SnapshotManifest["world"] = null;
       ctx.phase("archiving", 0.55);

@@ -18,6 +18,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { gunzipSync, inflateSync } from "node:zlib";
+import { serverHost } from "./server-host/index.js";
 import {
   compareMinecraftReleaseVersions,
 } from "@beacon/shared/minecraft-version";
@@ -254,7 +255,11 @@ export async function readWorldVersion(
     // whole into memory (the non-gzipped decompression-bomb vector).
     const st = await stat(levelDatPath);
     if (!st.isFile() || st.size > MAX_NBT_BYTES) return null;
-    raw = await readFile(levelDatPath);
+    raw = await readFile(levelDatPath).catch(async (err: NodeJS.ErrnoException) => {
+      if (err.code !== "EACCES") throw err;
+      await serverHost().shareFiles([levelDatPath]);
+      return readFile(levelDatPath);
+    });
   } catch {
     return null; // missing / unreadable (e.g. a fresh, ungenerated world)
   }

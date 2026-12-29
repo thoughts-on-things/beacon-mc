@@ -71,7 +71,7 @@ function harness(args: unknown = {}): Harness {
     log: (level: string, message: string) => {
       logs.push({ level, message });
     },
-    host: {} as never,
+    host: { shareFiles: async () => {} } as never,
     server: {} as never,
     db: {} as never,
     sleep: async () => {},
