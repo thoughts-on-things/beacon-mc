@@ -30,6 +30,7 @@ import { envArrayToMap } from "@beacon/shared/managed-env-service";
 
 import { readContainerResources } from "./cgroup-stats.js";
 import { LogBuffer, type LogQuery } from "./log-buffer.js";
+import { shareOwnedFiles } from "./share-files.js";
 import type {
   BootSpec,
   HostLog,
@@ -223,6 +224,15 @@ export class ProcessServerHost implements ServerHost {
 
   async logs(query?: LogQuery): Promise<string> {
     return this.output.read(query);
+  }
+
+  async shareFiles(paths: readonly string[]): Promise<void> {
+    const { gameUid } = this.options;
+    const ownUid = process.getuid?.();
+    if (gameUid === undefined || ownUid === undefined || gameUid === ownUid) return;
+    // Ours first: the server can't reach its files inside a closed directory.
+    await shareOwnedFiles(paths, { uid: ownUid, gid: process.getgid!() });
+    await shareOwnedFiles(paths, { uid: gameUid, gid: gameUid });
   }
 
   async writeStdin(line: string): Promise<void> {

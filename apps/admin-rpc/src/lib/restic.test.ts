@@ -159,14 +159,23 @@ test("canUnlock verifies repository credentials without touching pack data", asy
   assert.match(result.detail, /configured password doesn't unlock/);
 });
 
-test("backup accepts restic's exit-3 (files changed) as a valid snapshot", async () => {
+test("backup keeps an exit-3 snapshot and names the files it lacks", async () => {
   const summaryLine = JSON.stringify({
     message_type: "summary",
     snapshot_id: "deadbeef",
     data_added: 50,
     total_bytes_processed: 100,
   });
-  const { run, calls } = fakeRunner([{ stdout: summaryLine, stderr: "", code: 3 }]);
+  const stderr = [
+    JSON.stringify({
+      message_type: "error",
+      error: { message: "open /mc-data/world/level.dat: permission denied" },
+      during: "archival",
+      item: "/mc-data/world/level.dat",
+    }),
+    "Warning: at least one source file could not be read",
+  ].join("\n");
+  const { run, calls } = fakeRunner([{ stdout: summaryLine, stderr, code: 3 }]);
   const res = await new Restic(run).backup(encRepo, {
     cwd: "/mc-data",
     paths: ["/mc-data/world"],
@@ -174,6 +183,7 @@ test("backup accepts restic's exit-3 (files changed) as a valid snapshot", async
   });
   assert.equal(res.snapshotId, "deadbeef");
   assert.equal(res.dataAddedBytes, 50);
+  assert.deepEqual(res.unreadable, ["/mc-data/world/level.dat"]);
   assert.equal(calls[0]!.cwd, "/mc-data");
 });
 

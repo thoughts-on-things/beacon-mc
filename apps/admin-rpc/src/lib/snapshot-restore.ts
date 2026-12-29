@@ -399,6 +399,7 @@ export function makeSnapshotRestoreHandler(
             log: (m) => ctx.log("warn", m),
           });
         }
+        await ctx.host.shareFiles(world.archivePaths.map((rel) => `${opts.dataDir}/${rel}`));
         await clearMapOutput(opts.dataDir).catch((err) => {
           ctx.log(
             "warn",

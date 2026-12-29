@@ -204,6 +204,15 @@ export function makeWorldCapturer(deps: WorldCapturerDeps): WorldCapturer {
         `level=${input.levelName}`,
       ],
     });
+    if (summary.unreadable.length > 0) {
+      const shown = summary.unreadable.slice(0, 5).join(", ");
+      const more = summary.unreadable.length - 5;
+      input.log(
+        "warn",
+        `this backup is missing ${summary.unreadable.length} file(s) that could not be read: ` +
+          `${shown}${more > 0 ? ` and ${more} more` : ""}`,
+      );
+    }
     input.log(
       "info",
       `restic snapshot ${summary.snapshotId.slice(0, 8)}: ` +

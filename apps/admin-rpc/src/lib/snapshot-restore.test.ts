@@ -65,7 +65,7 @@ function harness(db: DB, args: Partial<SnapshotRestoreArgs>): Harness {
     args,
     phase: (label: string) => phases.push(label),
     log: (level: string, message: string) => logs.push({ level, message }),
-    host: {} as never,
+    host: { shareFiles: async () => {} } as never,
     rcon: {} as never,
     db,
     sleep: async () => {},

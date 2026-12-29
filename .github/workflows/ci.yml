@@ -135,3 +135,9 @@ jobs:
           docker buildx build --builder default --load --build-arg ADMIN_RPC_IMAGE=beacon-admin-rpc:ci \
             -t beacon-server:ci -f docker/server/Dockerfile .
           bash docker/server/smoke.sh beacon-server:ci
+
+      # The same image with a real server: sign-in, map, backup, restore,
+      # settings and a redeploy (docker/server/boot-test.mjs).
+      - name: Boot the all-in-one image
+        if: matrix.app == 'admin-rpc'
+        run: node docker/server/boot-test.mjs beacon-server:ci
