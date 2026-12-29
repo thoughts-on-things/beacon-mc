@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.88.1](https://github.com/thoughts-on-things/beacon-mc/compare/v0.88.0...v0.88.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **config:** stop planning a restart for the default empty-server pause ([#40](https://github.com/thoughts-on-things/beacon-mc/issues/40)) ([e71168c](https://github.com/thoughts-on-things/beacon-mc/commit/e71168cd41b832a33f660d69857cbe542318707b))
+* **launcher:** match the Tauri http plugin's Rust crate to its npm package ([#39](https://github.com/thoughts-on-things/beacon-mc/issues/39)) ([adbbda8](https://github.com/thoughts-on-things/beacon-mc/commit/adbbda8b4da049ce500d8d9bd180ded5a2ab1278))
+
 ## [0.88.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.87.1...v0.88.0) (2026-12-29)
 
 
