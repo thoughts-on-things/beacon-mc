@@ -55,6 +55,25 @@ export function smartSleepModeOf(
 }
 
 /**
+ * Whether a live value is one `applySmartSleepRuntimeEnv` stamps on every
+ * recreate when nothing declares the key. Removing it changes nothing, since
+ * the next recreate puts it back, so it is neither drift nor a planned change.
+ */
+export function isSmartSleepStampedEnv(
+  key: string,
+  liveEnv: Readonly<Record<string, string | undefined>>,
+): boolean {
+  if (key === SMART_SLEEP_ENV_KEY) {
+    return liveEnv[key] === String(SMART_SLEEP_DEFAULT_SECONDS);
+  }
+  return (
+    key === "MAX_TICK_TIME" &&
+    liveEnv[key] === "-1" &&
+    liveEnv[WATCHDOG_ORIGINAL_ENV_KEY] !== undefined
+  );
+}
+
+/**
  * Stamp the itzg runtime knobs that implement Beacon's legacy fallback.
  * This runs at the recreate chokepoint so a loadout/version switch cannot
  * inherit stale autopause timing. Native and disabled releases do not start
