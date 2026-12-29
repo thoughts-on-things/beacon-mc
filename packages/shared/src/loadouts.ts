@@ -37,6 +37,7 @@ import {
   serializeServerModsEnv,
   serializeServerModsSelection,
 } from "./server-mods-service.js";
+import { isSmartSleepStampedEnv } from "./smart-sleep.js";
 import { isValidBeaconWorldName } from "./world-name.js";
 
 // Mirrors worlds-service's DEFAULT_LEVEL_NAME. Inlined because that
@@ -437,6 +438,7 @@ export function computeOutOfBandEnvDrift(
     const upper = key.toUpperCase();
     if (!isManagedNamespaceKey(upper)) continue;
     if (upper === "LEVEL" && live.trim() === DEFAULT_LEVEL_NAME) continue;
+    if (isSmartSleepStampedEnv(key, liveContainerEnv)) continue;
     drift.push({ key, applied: "", live });
   }
   drift.sort((a, b) => a.key.localeCompare(b.key));
@@ -503,6 +505,7 @@ export function computeApplyPlan(
     if (planned.has(upper)) continue;
     if (!isComparableManagedKey(key)) continue;
     if (!isManagedNamespaceKey(upper)) continue;
+    if (isSmartSleepStampedEnv(key, liveContainerEnv)) continue;
     entries.push({ key, from: live, to: "", action: "remove" });
   }
   if (

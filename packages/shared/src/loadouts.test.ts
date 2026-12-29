@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { applySmartSleepRuntimeEnv } from "./smart-sleep.js";
 import {
   buildLoadout,
   captureCurrentAsLoadoutInput,
@@ -865,4 +866,26 @@ test("computeApplyPlan lists stowaway removals the cache never tracked", () => {
   assert.deepEqual(plan, [
     { key: "MOTD", from: "From .env", to: "", action: "remove" },
   ]);
+});
+
+test("smart sleep's own defaults are neither a planned change nor drift", () => {
+  // A recreate stamps these on the container when the loadout doesn't declare
+  // them. Reading them as stowaways made every plan ask for another restart.
+  for (const VERSION of ["26.3", "1.21.1"]) {
+    const env = { TYPE: "FABRIC", VERSION };
+    const live = Object.fromEntries(
+      applySmartSleepRuntimeEnv(Object.entries(env).map(([k, v]) => `${k}=${v}`), env)
+        .map((entry) => entry.split("=") as [string, string]),
+    );
+    const plan = computeApplyPlan(makeLoadout({ env, modsEnv: "" }), env, live);
+    assert.deepEqual(plan, [], VERSION);
+    assert.deepEqual(computeOutOfBandEnvDrift(env, live), [], VERSION);
+  }
+
+  // A value nobody declared and Beacon didn't stamp still is.
+  const live = { TYPE: "FABRIC", VERSION: "26.3", PAUSE_WHEN_EMPTY_SECONDS: "300" };
+  assert.deepEqual(
+    computeOutOfBandEnvDrift({ TYPE: "FABRIC", VERSION: "26.3" }, live).map((d) => d.key),
+    ["PAUSE_WHEN_EMPTY_SECONDS"],
+  );
 });
