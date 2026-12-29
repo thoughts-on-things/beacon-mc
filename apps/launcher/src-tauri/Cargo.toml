@@ -39,7 +39,7 @@ tauri-plugin-process = "2.4"
 # Cross-origin directory fetch from the packaged webview (the dev/preview Vite
 # proxy doesn't exist in a built app); bypasses the webview's CORS for the
 # scoped Atlas origins. See capabilities/default.json + src/lib/atlas.ts.
-tauri-plugin-http = "2.9"
+tauri-plugin-http = "2.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Launch engine native ports: artifact downloads (rustls, no system OpenSSL),
