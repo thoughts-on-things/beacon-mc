@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseDocument } from "yaml";
 import {
   composeArgs,
   composeOptionsFromEnv,
@@ -126,6 +127,15 @@ test("projectComposeOptions resolves shared ingress and platform overlays togeth
     sharedIngress: false,
     overlays: ["docker-compose.local.yml"],
   });
+});
+
+test("scaffolded Compose passes the pinned version to both the dashboard and admin-rpc", async () => {
+  const dir = await scaffold();
+  const compose = parseDocument(await readFile(join(dir, "docker-compose.yml"), "utf8"));
+  for (const service of ["web", "admin-rpc"]) {
+    const version = compose.getIn(["services", service, "environment", "BEACON_VERSION"]);
+    assert.equal(version, "${BEACON_VERSION:-}", service);
+  }
 });
 
 test("a freshly scaffolded project has no template drift", async () => {
