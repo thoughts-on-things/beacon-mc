@@ -186,7 +186,10 @@ function LoadoutSwitcher({
   onSwitch: (id: string) => void;
 }) {
   return (
-    <div className="flex animate-fade-in flex-wrap items-center gap-x-3 gap-y-2 rounded-block border border-border-strong bg-card p-3 shadow-(--shadow-block-md)">
+    <div className={cn(
+      "flex flex-wrap items-center gap-x-3 gap-y-2",
+      !readOnly && "animate-fade-in rounded-block border border-border-strong bg-card p-3 shadow-(--shadow-block-md)",
+    )}>
       <span className="sr-only items-center gap-2 font-pixel text-2xs uppercase tracking-[0.16em] text-text-faint sm:not-sr-only sm:inline-flex">
         <Layers className="size-3.5" aria-hidden /> Loadout
       </span>
@@ -212,7 +215,7 @@ function LoadoutSwitcher({
           {readOnly ? "Inactive" : "Draft — activate to run it"}
         </Badge>
       )}
-      <Button asChild variant="ghost" size="sm" className="ml-auto">
+      <Button asChild variant="ghost" size="sm" className={cn("ml-auto", readOnly && "text-info")}>
         <Link href={`/admin/server/loadouts/${selectedId}`}>
           <Boxes className="size-4" aria-hidden />
           {readOnly ? "View loadout settings" : "Edit loadout settings"}

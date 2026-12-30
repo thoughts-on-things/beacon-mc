@@ -1,6 +1,7 @@
 import { Layers } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@thoughts-on-things/beacon-ui";
-import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { CardContent, CardHeader, CardTitle } from "@thoughts-on-things/beacon-ui";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { SettingsSummary } from "@/components/settings-summary";
 import { requireAdmin } from "@/lib/auth-guards";
 import { REGENERABLE_CACHE_RULES } from "@beacon/shared/backup-capture-service";
@@ -29,14 +30,13 @@ export default async function SnapshotsStoragePage() {
     <div className="space-y-6">
       {engine ? <StorageCard engine={engine} /> : null}
       {managed ? (
-        <Card>
+        <ManagedSettings managed={managed} subject="what snapshots include" layout="card">
           <CardHeader>
             <CardTitle className="inline-flex items-center gap-2">
               <Layers className="size-4 text-text-faint" aria-hidden /> Snapshot contents
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <ManagedInGitNotice managed={managed} subject="what snapshots include" />
             <SettingsSummary values={{
               "Skip regenerable caches": capture.skipRegenerableCaches,
               ...(capture.skipRegenerableCaches && {
@@ -44,7 +44,7 @@ export default async function SnapshotsStoragePage() {
               }),
             }} />
           </CardContent>
-        </Card>
+        </ManagedSettings>
       ) : (
         <CaptureCard
           capture={capture}

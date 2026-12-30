@@ -6,13 +6,15 @@ import { clientPackLoaderLabel, isClientPackLoader } from "@beacon/shared/client
 import { modProviderLabel } from "@beacon/shared/mod-provider";
 import { parseServerModsSelection, serverModKey } from "@beacon/shared/server-mods-service";
 import {
-  Badge, Card, CardContent, CardHeader, CardTitle,
+  Badge,
   Tabs, TabsContent, TabsList, TabsTrigger,
 } from "@thoughts-on-things/beacon-ui";
 import { StagedModList, type StagedModListItem } from "@/components/mod-staged-list";
 import { SettingsSummary } from "@/components/settings-summary";
 import { ModUpdatesPanel } from "./mod-updates-panel";
 import { modNoun, type LoadoutSummary, type ModsCatalog, type ModsTarget } from "./types";
+
+const tabStyle = "rounded-none border-b-2 border-transparent px-3 pb-2 data-[state=active]:border-info data-[state=active]:bg-transparent data-[state=active]:text-info data-[state=active]:shadow-none";
 
 export function SavedMods({
   loadout,
@@ -58,56 +60,51 @@ export function SavedMods({
 
   return (
     <Tabs defaultValue="server">
-      <TabsList>
-        <TabsTrigger value="server">
+      <TabsList className="flex h-auto justify-start rounded-none border-0 border-b border-info/25 bg-transparent p-0 shadow-none">
+        <TabsTrigger value="server" className={tabStyle}>
           <Boxes className="size-3.5" aria-hidden /> Server {noun.many}
         </TabsTrigger>
-        <TabsTrigger value="client">
+        <TabsTrigger value="client" className={tabStyle}>
           <Package className="size-3.5" aria-hidden /> Client pack
         </TabsTrigger>
       </TabsList>
       <TabsContent value="server" className="mt-5 space-y-5">
-        <Card>
-          <CardHeader>
-            <CardTitle>Server {noun.many} · {target.loaderLabel} {target.mcVersion}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SavedList items={serverMods} empty={`No server ${noun.many} in this loadout.`} />
-          </CardContent>
-        </Card>
+        <section className="space-y-3">
+          <h3 className="flex flex-wrap items-center gap-2 font-display text-lg font-semibold">
+            Server {noun.many}
+            <Badge tone="outline" size="sm">{target.loaderLabel} {target.mcVersion}</Badge>
+          </h3>
+          <SavedList items={serverMods} empty={`No server ${noun.many} in this loadout.`} />
+        </section>
         {catalog && catalog.updates.length > 0 ? (
           <ModUpdatesPanel updates={catalog.updates} stagedEnv={loadout.modsEnv} noun={noun} />
         ) : null}
         {loadout.modConfig.map((file) => (
-          <Card key={file.path}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 wrap-anywhere">
-                <FileCog className="size-4 shrink-0 text-text-faint" aria-hidden /> {file.path}
-              </CardTitle>
-            </CardHeader>
-            <CardContent><SettingsSummary values={file.values} /></CardContent>
-          </Card>
+          <section key={file.path} className="space-y-3 border-t border-info/25 pt-4">
+            <h3 className="flex items-center gap-2 font-display text-lg font-semibold wrap-anywhere">
+              <FileCog className="size-4 shrink-0 text-text-faint" aria-hidden /> {file.path}
+            </h3>
+            <SettingsSummary values={file.values} />
+          </section>
         ))}
       </TabsContent>
       <TabsContent value="client" className="mt-5">
-        <Card>
-          <CardHeader>
-            <CardTitle className="wrap-anywhere">{loadout.clientPackName || "Client pack"}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <SettingsSummary values={{
-              Loader: loader ? clientPackLoaderLabel(loader) : "Vanilla",
-              ...(loadout.clientLoaderVersion && { Version: loadout.clientLoaderVersion }),
-              ...(loadout.clientPackSummary && { Summary: loadout.clientPackSummary }),
-              Access: loadout.shared ? (
-                <Link className="text-primary underline" href={`/i/${loadout.id}`}>
-                  Public install link
-                </Link>
-              ) : "Members only",
-            }} />
-            <SavedList items={clientMods} empty="No client mods in this loadout." />
-          </CardContent>
-        </Card>
+        <section className="space-y-4">
+          <h3 className="font-display text-lg font-semibold wrap-anywhere">
+            {loadout.clientPackName || "Client pack"}
+          </h3>
+          <SettingsSummary values={{
+            Loader: loader ? clientPackLoaderLabel(loader) : "Vanilla",
+            ...(loadout.clientLoaderVersion && { Version: loadout.clientLoaderVersion }),
+            ...(loadout.clientPackSummary && { Summary: loadout.clientPackSummary }),
+            Access: loadout.shared ? (
+              <Link className="text-primary underline" href={`/i/${loadout.id}`}>
+                Public install link
+              </Link>
+            ) : "Members only",
+          }} />
+          <SavedList items={clientMods} empty="No client mods in this loadout." />
+        </section>
       </TabsContent>
     </Tabs>
   );

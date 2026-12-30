@@ -6,7 +6,8 @@ import { rpc } from "@/lib/rpc";
 import { getServerInfo } from "@/lib/server-info";
 import { PageHeader } from "@/components/app-chrome";
 import { LoadoutDriftBanner } from "@/components/loadout-drift-banner";
-import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { Card, CardContent } from "@thoughts-on-things/beacon-ui";
 import { EmptyState } from "@thoughts-on-things/beacon-ui";
 
@@ -42,16 +43,17 @@ export default async function ServerModsPage({
     return (
       <section>
         <ModsHeader readOnly={!!managed} />
-        <ManagedInGitNotice managed={managed} subject="server mods or client packs" />
-        <Card>
-          <CardContent className="py-8">
-            <EmptyState
-              icon={<ShieldAlert />}
-              title="Couldn't reach admin-rpc"
-              description="The mods hub needs admin-rpc to read your loadouts and resolve Modrinth metadata. Verify the service is healthy and reload."
-            />
-          </CardContent>
-        </Card>
+        <ManagedSettings managed={managed} subject="server mods or client packs">
+          <Card>
+            <CardContent className="py-8">
+              <EmptyState
+                icon={<ShieldAlert />}
+                title="Couldn't reach admin-rpc"
+                description="The mods hub needs admin-rpc to read your loadouts and resolve Modrinth metadata. Verify the service is healthy and reload."
+              />
+            </CardContent>
+          </Card>
+        </ManagedSettings>
       </section>
     );
   }
@@ -92,10 +94,9 @@ export default async function ServerModsPage({
     <section>
       <ModsHeader readOnly={!!managed} />
 
-      <ManagedInGitNotice managed={managed} subject="server mods or client packs" />
-      <LoadoutDriftBanner listed={loadouts} aspect="mods" readOnly={!!managed} />
+      <ManagedSettings managed={managed} subject="server mods or client packs">
+        <LoadoutDriftBanner listed={loadouts} aspect="mods" readOnly={!!managed} />
 
-      <div className="mt-4">
         <ModsHub
           key={managed ? "view" : "edit"}
           readOnly={!!managed}
@@ -115,7 +116,7 @@ export default async function ServerModsPage({
           initialLoadoutId={initialId}
           initialCatalog={initialCatalog}
         />
-      </div>
+      </ManagedSettings>
     </section>
   );
 }

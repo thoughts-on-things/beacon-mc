@@ -80,7 +80,26 @@ export function ModUpdatesPanel({
     );
   }
 
-  if (!onUpdate && pending.length === 0) return null;
+  if (!onUpdate) {
+    if (pending.length === 0) return null;
+    return (
+      <section className="space-y-3 border-t border-info/25 pt-4">
+        <div>
+          <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+            Updates available <Badge tone="diamond" size="sm">{pending.length}</Badge>
+          </h3>
+          <p className="mt-1 text-sm text-text-secondary">
+            Copy a new pin into the loadout’s mods list in <code>beacon.yaml</code>.
+          </p>
+        </div>
+        <ul className="space-y-2.5">
+          {pending.map((update) => (
+            <UpdateRow key={serverModKey(update)} update={update} />
+          ))}
+        </ul>
+      </section>
+    );
+  }
   const allStaged = pending.length === 0;
   return (
     <section className="animate-fade-in rounded-block border border-primary/40 bg-primary/5 shadow-(--shadow-block-md)">
@@ -118,7 +137,6 @@ export function ModUpdatesPanel({
                 : `${pending.length} ${pending.length === 1 ? noun.one : noun.many} ${
                     pending.length === 1 ? "has" : "have"
                   } a newer build for this server.`}
-              {!onUpdate ? " Copy a new pin into the loadout’s mods list in beacon.yaml." : null}
             </p>
           </div>
         </div>
@@ -141,10 +159,10 @@ export function ModUpdatesPanel({
             <UpdateRow
               key={serverModKey(u)}
               update={u}
-              onUpdate={onUpdate ? () => onUpdate(u) : undefined}
+              onUpdate={() => onUpdate(u)}
             />
           ))}
-          {onUpdate && appliedCount > 0 ? (
+          {appliedCount > 0 ? (
             <li className="px-1 pt-0.5 text-2xs text-text-faint">
               <CheckCircle2 className="mr-1 inline size-3 text-success" aria-hidden />
               {appliedCount} update{appliedCount === 1 ? "" : "s"} already staged
@@ -176,13 +194,13 @@ function UpdateRow({
         <div className="flex min-w-0 items-start gap-3">
           <ModIcon iconUrl={update.iconUrl} alt={update.title} size="sm" />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 wrap-anywhere">
               <span className="font-display text-foreground">
                 {update.title}
               </span>
-              <span className="font-mono text-2xs text-text-faint">
-                {update.slug}
-              </span>
+              {update.title.toLowerCase() !== update.slug.toLowerCase() ? (
+                <span className="font-mono text-2xs text-text-faint">{update.slug}</span>
+              ) : null}
             </div>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

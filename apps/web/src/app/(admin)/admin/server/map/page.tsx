@@ -4,11 +4,11 @@ import { SettingsSummary } from "@/components/settings-summary";
 import { db } from "@/db/client";
 import { getMapConfig } from "@beacon/shared/map-config-service";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import {
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -38,9 +38,7 @@ export default async function ServerMapPage() {
         title="Map"
         description="Renderer engine and default viewer settings for the embedded live world map."
       />
-      <ManagedInGitNotice managed={managed} subject="map settings" />
-
-      <Card>
+      <ManagedSettings managed={managed} subject="map settings" layout="card">
         <CardHeader>
           <CardTitle className="inline-flex items-center gap-2">
             <MapIcon className="size-4 text-text-faint" /> Live map renderer
@@ -54,7 +52,7 @@ export default async function ServerMapPage() {
         <CardContent>
           {managed ? <MapSummary config={mapConfig} /> : <MapSettingsPanel current={mapConfig} />}
         </CardContent>
-      </Card>
+      </ManagedSettings>
     </section>
   );
 }

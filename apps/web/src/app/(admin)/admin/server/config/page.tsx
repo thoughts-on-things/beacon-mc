@@ -5,7 +5,8 @@ import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
 import { SettingsSummary } from "@/components/settings-summary";
-import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
@@ -58,7 +59,7 @@ export default async function ServerConfigPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <ManagedSettings managed={managed} subject="server announcements" layout="card">
         <CardHeader>
           <CardTitle className="inline-flex items-center gap-2">
             <Megaphone className="size-4 text-text-faint" aria-hidden />
@@ -71,20 +72,17 @@ export default async function ServerConfigPage() {
         </CardHeader>
         <CardContent>
           {managed ? (
-            <>
-              <ManagedInGitNotice managed={managed} subject="server announcements" />
-              <SettingsSummary values={{
-                "Announce Beacon in-game": chatAnnouncer.enabled,
-                Interval: `${chatAnnouncer.intervalMinutes} minutes`,
-                Message: chatAnnouncer.message,
-                "Mention commands": chatAnnouncer.announceCommands,
-              }} />
-            </>
+            <SettingsSummary values={{
+              "Announce Beacon in-game": chatAnnouncer.enabled,
+              Interval: `${chatAnnouncer.intervalMinutes} minutes`,
+              Message: chatAnnouncer.message,
+              "Mention commands": chatAnnouncer.announceCommands,
+            }} />
           ) : (
             <ChatAnnouncerPanel config={chatAnnouncer} />
           )}
         </CardContent>
-      </Card>
+      </ManagedSettings>
 
       <Card className="mt-6">
         <CardHeader>

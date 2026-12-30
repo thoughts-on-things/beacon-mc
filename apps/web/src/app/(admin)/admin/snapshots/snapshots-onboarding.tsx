@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 
-import { ManagedSettingLink } from "@/components/settings-summary";
+import { ManagedSettingLink, managedPanelStyle } from "@/components/managed-settings";
 import { saveSchedule } from "@/lib/actions/snapshot-schedule";
 import { DEFAULT_BACKUP_SCHEDULE } from "@beacon/shared/backup-policy-service";
 import { Button } from "@thoughts-on-things/beacon-ui";
@@ -124,6 +124,7 @@ export function SnapshotsOnboarding({
           <Step
             index={1}
             done={scheduleEnabled}
+            managed={scheduleManaged}
             title={scheduleManaged ? "Automatic snapshots" : "Daily snapshots"}
             description={scheduleManaged
               ? (scheduleEnabled ? "The schedule is set in beacon.yaml." : "The schedule is off in beacon.yaml.")
@@ -173,18 +174,24 @@ export function SnapshotsOnboarding({
 function Step({
   index,
   done,
+  managed,
   title,
   description,
   action,
 }: {
   index: number;
   done: boolean;
+  managed?: boolean;
   title: string;
   description: string;
   action: React.ReactNode;
 }) {
   return (
-    <li className="flex items-start gap-3 bg-card p-3.5">
+    <li className={cn(
+      "flex items-start gap-3 bg-card p-3.5",
+      managed && "flex-wrap rounded-block border",
+      managed && managedPanelStyle,
+    )}>
       <span
         aria-hidden
         className={cn(
@@ -196,14 +203,14 @@ function Step({
       >
         {done ? <Check className="size-3.5" /> : index}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className={cn("min-w-0 flex-1", managed && "basis-48")}>
         <p className="font-display text-sm text-foreground">
           {title}
         </p>
         <p className="mt-0.5 text-xs text-text-muted">{description}</p>
       </div>
-      <div className="shrink-0">
-        {done ? (
+      <div className={managed ? "min-w-0" : "shrink-0"}>
+        {done && !managed ? (
           <span className="inline-flex items-center gap-1 text-xs text-success">
             <Check className="size-3.5" /> Done
           </span>

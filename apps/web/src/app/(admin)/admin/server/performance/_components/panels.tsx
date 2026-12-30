@@ -7,7 +7,7 @@
 // invent numbers.
 
 import * as React from "react";
-import { ManagedSettingLink } from "@/components/settings-summary";
+import { ManagedSettingLink, managedPanelStyle } from "@/components/managed-settings";
 import Link from "next/link";
 import {
   Activity,
@@ -877,7 +877,7 @@ export function SparkProfilerPanel({
             `This server runs ${spark.loaderLabel}, which has no plugin or mod surface.`}
         </GateNote>
       ) : spark.manageable && readOnly && !spark.ready ? (
-        <div className="space-y-2">
+        <div className={cn("space-y-2 rounded-block border p-3", managedPanelStyle)}>
           <p className="text-sm text-text-secondary">
             To run a CPU profile, add spark to the active loadout in beacon.yaml and apply it.
           </p>
@@ -1014,7 +1014,12 @@ export function SparkProfilerPanel({
           {/* Removal lives here only when Beacon owns spark (a mod loader's
               loadout mod). On the plugin family spark is bundled/manual, so
               there's nothing for Beacon to remove. */}
-          {spark.manageable && readOnly && <ManagedSettingLink />}
+          {spark.manageable && readOnly && (
+            <div className={cn("flex flex-wrap items-center justify-between gap-2 rounded-block border p-3", managedPanelStyle)}>
+              <span className="text-sm text-text-secondary">spark installation</span>
+              <ManagedSettingLink />
+            </div>
+          )}
           {spark.manageable && !readOnly && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-2.5">
               {toggleQueued === "removed" ? (

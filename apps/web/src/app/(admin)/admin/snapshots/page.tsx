@@ -1,6 +1,6 @@
 import { Archive, BookMarked, CloudDownload } from "lucide-react";
 
-import { managedSection } from "@/components/managed-in-git-notice";
+import { managedSection } from "@/lib/managed-section";
 import { requireAdmin } from "@/lib/auth-guards";
 import {
   Button,

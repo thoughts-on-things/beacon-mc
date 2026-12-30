@@ -3,7 +3,8 @@ import { Globe2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { LoadoutDriftBanner } from "@/components/loadout-drift-banner";
 import {
   Card,
@@ -83,8 +84,19 @@ export default async function ServerWorldsPage() {
         actions={<CreateWorldButton />}
       />
 
-      <ManagedInGitNotice managed={managed} subject="the active world" />
-      <LoadoutDriftBanner listed={loadouts} aspect="world" readOnly={!!managed} />
+      {managed && !loadError ? (
+        <div className="mb-4">
+          <ManagedSettings managed={managed} subject="the active world">
+            <LoadoutDriftBanner listed={loadouts} aspect="world" readOnly />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <h3 className="font-display font-semibold text-foreground">Active world</h3>
+              <span className="font-mono text-sm wrap-anywhere text-text-secondary">{activeName}</span>
+            </div>
+          </ManagedSettings>
+        </div>
+      ) : (
+        <LoadoutDriftBanner listed={loadouts} aspect="world" readOnly={!!managed} />
+      )}
 
       {loadError ? (
         <Card>

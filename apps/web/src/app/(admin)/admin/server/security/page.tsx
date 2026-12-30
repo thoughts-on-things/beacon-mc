@@ -1,6 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 
-import { managedSection } from "@/components/managed-in-git-notice";
+import { managedSection } from "@/lib/managed-section";
 import { requireAdmin } from "@/lib/auth-guards";
 import { PageHeader } from "@/components/app-chrome";
 import { loadSecurityConsole } from "./_data";

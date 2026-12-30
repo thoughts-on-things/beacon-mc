@@ -1,7 +1,8 @@
 import { CalendarClock, Megaphone } from "lucide-react";
 import { frequencyLabel, isSubDailyFrequency } from "@beacon/shared/backup-policy-service";
-import { Card, CardContent, CardHeader, CardTitle } from "@thoughts-on-things/beacon-ui";
-import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { CardContent, CardHeader, CardTitle } from "@thoughts-on-things/beacon-ui";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { SettingsSummary } from "@/components/settings-summary";
 import { formatUtc, retentionSummary } from "../format";
 import { requireAdmin } from "@/lib/auth-guards";
@@ -29,9 +30,8 @@ export default async function SnapshotsSchedulePage() {
     const { schedule, nextRunAt, lastRunAt, lastStatus, offsiteNextRunAt } = scheduleState;
     const day = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     return (
-      <div className="space-y-6">
-        <ManagedInGitNotice managed={managed} subject="the snapshot schedule or announcements" />
-        <Card>
+      <ManagedSettings managed={managed} subject="the snapshot schedule or announcements" layout="card">
+        <section>
           <CardHeader>
             <CardTitle className="inline-flex items-center gap-2">
               <CalendarClock className="size-4 text-text-faint" aria-hidden /> Scheduled snapshots
@@ -57,8 +57,8 @@ export default async function SnapshotsSchedulePage() {
               </p>
             ) : null}
           </CardContent>
-        </Card>
-        <Card>
+        </section>
+        <section className="border-t border-info/25">
           <CardHeader>
             <CardTitle className="inline-flex items-center gap-2">
               <Megaphone className="size-4 text-text-faint" aria-hidden /> Announcements
@@ -71,8 +71,8 @@ export default async function SnapshotsSchedulePage() {
               "Finish message": announce.finishMessage,
             }} />
           </CardContent>
-        </Card>
-      </div>
+        </section>
+      </ManagedSettings>
     );
   }
 

@@ -14,7 +14,7 @@ import {
 import { user as userTable } from "@beacon/shared/db";
 import { loaderRuntime, resolveEffectiveLoader } from "@beacon/shared/server-loader";
 import { db } from "@/db/client";
-import { managedSection } from "@/components/managed-in-git-notice";
+import { managedSection } from "@/lib/managed-section";
 import { requireAdmin } from "@/lib/auth-guards";
 import {
   listRecentOperations,

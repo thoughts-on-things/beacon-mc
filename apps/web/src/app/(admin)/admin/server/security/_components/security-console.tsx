@@ -56,7 +56,7 @@ import {
   setStealthMode,
   type SecurityActionResult,
 } from "@/lib/actions/security";
-import { ManagedSettingLink } from "@/components/settings-summary";
+import { ManagedSettingLink, managedPanelStyle } from "@/components/managed-settings";
 import type { SecurityConsoleData } from "../_data";
 
 type Action = (
@@ -180,7 +180,7 @@ function ToggleCard({
   confirm: { title: string; description: string; confirmLabel: string; pendingLabel: string };
 }) {
   return (
-    <Card>
+    <Card className={action ? undefined : managedPanelStyle}>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <span className={cn("text-primary")}>{icon}</span>

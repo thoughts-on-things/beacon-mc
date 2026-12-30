@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ArrowLeft, Layers } from "lucide-react";
 
 import { SERVER_SETTINGS } from "@beacon/shared/server-env-spec";
-import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { SettingsSummary } from "@/components/settings-summary";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
@@ -11,7 +12,6 @@ import { getServerInfo } from "@/lib/server-info";
 import { PageHeader } from "@/components/app-chrome";
 import { Button } from "@thoughts-on-things/beacon-ui";
 import {
-  Card,
   CardContent,
   CardHeader,
   CardTitle,
@@ -61,15 +61,14 @@ export default async function LoadoutEditPage({
             </Button>
           }
         />
-        <ManagedInGitNotice managed={managed} subject="this loadout" />
-        <Card>
+        <ManagedSettings managed={managed} subject="this loadout" layout="card">
           <CardHeader>
             <CardTitle>Couldn&apos;t load the configuration</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="font-mono text-xs text-destructive">{loadError}</p>
           </CardContent>
-        </Card>
+        </ManagedSettings>
       </section>
     );
   }
@@ -96,8 +95,7 @@ export default async function LoadoutEditPage({
             </Button>
           }
         />
-        <ManagedInGitNotice managed={managed} subject="this loadout" />
-        <Card>
+        <ManagedSettings managed={managed} subject="this loadout" layout="card">
           <CardHeader>
             <CardTitle>Server settings</CardTitle>
           </CardHeader>
@@ -115,7 +113,7 @@ export default async function LoadoutEditPage({
               </Link>
             </Button>
           </CardContent>
-        </Card>
+        </ManagedSettings>
       </section>
     );
   }

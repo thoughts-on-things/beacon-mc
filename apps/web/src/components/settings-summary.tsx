@@ -1,20 +1,5 @@
 import * as React from "react";
-import Link from "next/link";
-import { LockKeyhole } from "lucide-react";
-
 import { Badge } from "@thoughts-on-things/beacon-ui";
-
-// For a single managed setting on a page that otherwise stays editable.
-export function ManagedSettingLink() {
-  return (
-    <Link
-      href="/admin/config"
-      className="inline-flex items-center gap-1.5 text-sm text-info underline-offset-4 hover:underline"
-    >
-      <LockKeyhole className="size-3.5" aria-hidden /> Managed in beacon.yaml
-    </Link>
-  );
-}
 
 // Saved values stay selectable and readable without mounting the form or
 // starting any of its autosave effects.

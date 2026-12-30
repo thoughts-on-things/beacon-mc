@@ -3,9 +3,9 @@ import { Gamepad2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import {
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -39,27 +39,25 @@ export default async function ServerBedrockPage() {
           ? "Check crossplay status and connection details for Bedrock Edition players."
           : "Let Bedrock Edition players on phones, Windows and consoles join this Java server. One toggle installs Geyser and Floodgate and applies it."}
       />
-      <ManagedInGitNotice managed={managed} subject="Bedrock crossplay" />
-
-      {bedrock ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="inline-flex items-center gap-2">
-              <Gamepad2 className="size-4 text-text-faint" aria-hidden />
-              Bedrock crossplay
-            </CardTitle>
-            <CardDescription>
-              Geyser translates the Bedrock protocol and Floodgate signs Bedrock
-              players in with their Xbox account. Both run inside the server, so
-              the map, chat and stats see Bedrock players like everyone else.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <BedrockCrossplayPanel bedrock={bedrock} readOnly={!!managed} />
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
+      <ManagedSettings managed={managed} subject="Bedrock crossplay" layout="card">
+        {bedrock ? (
+          <>
+            <CardHeader>
+              <CardTitle className="inline-flex items-center gap-2">
+                <Gamepad2 className="size-4 text-text-faint" aria-hidden />
+                Bedrock crossplay
+              </CardTitle>
+              <CardDescription>
+                Geyser translates the Bedrock protocol and Floodgate signs Bedrock
+                players in with their Xbox account. Both run inside the server, so
+                the map, chat and stats see Bedrock players like everyone else.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BedrockCrossplayPanel bedrock={bedrock} readOnly={!!managed} />
+            </CardContent>
+          </>
+        ) : (
           <CardContent className="py-8">
             <EmptyState
               icon={<Gamepad2 />}
@@ -67,8 +65,8 @@ export default async function ServerBedrockPage() {
               description="Beacon couldn't read the crossplay state from the server. Make sure the Minecraft container is reachable, then refresh."
             />
           </CardContent>
-        </Card>
-      )}
+        )}
+      </ManagedSettings>
     </section>
   );
 }

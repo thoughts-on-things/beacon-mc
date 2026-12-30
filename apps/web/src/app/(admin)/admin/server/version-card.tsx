@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ManagedSettingLink } from "@/components/settings-summary";
+import { ManagedSettingLink, managedPanelStyle } from "@/components/managed-settings";
 import { useFormStatus } from "react-dom";
 import { AlertTriangle, ArrowRight, Cpu, Loader2 } from "lucide-react";
 
@@ -109,7 +109,7 @@ export function VersionCard({ model }: { model: VersionCardModel }) {
   };
 
   return (
-    <Card>
+    <Card className={model.readOnly ? managedPanelStyle : undefined}>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
