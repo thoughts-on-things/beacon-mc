@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.88.2](https://github.com/thoughts-on-things/beacon-mc/compare/v0.88.1...v0.88.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **cli:** show the pinned Beacon version in the Hub and Console ([#42](https://github.com/thoughts-on-things/beacon-mc/issues/42)) ([68786e5](https://github.com/thoughts-on-things/beacon-mc/commit/68786e570671f62fd6eacf45fcccf188c04c46a7))
+* **web:** restore the server status page at /admin/server ([#44](https://github.com/thoughts-on-things/beacon-mc/issues/44)) ([4456f86](https://github.com/thoughts-on-things/beacon-mc/commit/4456f86e313e9993535ce8e68f895f9c2fda24b8))
+
 ## [0.88.1](https://github.com/thoughts-on-things/beacon-mc/compare/v0.88.0...v0.88.1) (2026-12-29)
 
 
