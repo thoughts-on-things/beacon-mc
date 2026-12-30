@@ -188,6 +188,9 @@ async function claimAdmin() {
   const landed = done.headers.get("location") ?? "";
   assert(new URL(landed, web).pathname === "/welcome", `claim landed on ${landed}`);
   assert((await get(`${web}/admin`, cookies(done))).status === 200, "claimed admin can't open /admin");
+  const server = await get(`${web}/admin/server`, cookies(done));
+  assert(server.status === 200, `/admin/server returned ${server.status}`);
+  assert((await server.text()).includes("Change version"), "/admin/server didn't render the version card");
   console.log("ok: claimed the admin account through the Atlas flow");
 
   adminUserId = inContainer(

@@ -5,7 +5,6 @@ import { useFormStatus } from "react-dom";
 import { AlertTriangle, ArrowRight, Cpu, Loader2 } from "lucide-react";
 
 import { classifyMinecraftVersionChange } from "@beacon/shared/minecraft-version";
-import { loaderRuntime, resolveActiveLoader } from "@beacon/shared/server-loader";
 
 import {
   startRecreate,
@@ -52,14 +51,6 @@ export interface VersionCardModel {
   // Set when the server's runtime serves one Minecraft version (Pumpkin), so
   // there is nothing to change it to.
   fixedVersion: { loaderLabel: string; version: string } | null;
-}
-
-export function fixedMinecraftVersion(
-  env: Record<string, string>,
-): VersionCardModel["fixedVersion"] {
-  const loader = resolveActiveLoader(env);
-  const version = loaderRuntime(loader).fixedMinecraftVersion;
-  return version ? { loaderLabel: loader.label, version } : null;
 }
 
 export function VersionCard({ model }: { model: VersionCardModel }) {
