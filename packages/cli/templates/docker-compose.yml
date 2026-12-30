@@ -271,6 +271,9 @@ services:
       # of the box; override for local development, or leave empty to render an
       # empty globe.
       BEACON_ATLAS_URL: "${BEACON_ATLAS_URL:-https://beacon-mc.io}"
+      # The pinned image tag is shown beside the Beacon mark in the Hub and
+      # operator Console. Keep it in lockstep with admin-rpc's upgrade target.
+      BEACON_VERSION: "${BEACON_VERSION:-}"
     volumes:
       - web-data:/data
       - map-output:/map-output:ro
