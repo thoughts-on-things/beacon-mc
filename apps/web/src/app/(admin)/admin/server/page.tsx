@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { user as userTable } from "@beacon/shared/db";
+import { loaderRuntime, resolveEffectiveLoader } from "@beacon/shared/server-loader";
 import { db } from "@/db/client";
 import { requireAdmin } from "@/lib/auth-guards";
 import {
@@ -35,7 +36,7 @@ import { cn } from "@thoughts-on-things/beacon-ui";
 import { rpc, RpcError } from "@/lib/rpc";
 
 import { LifecycleActionButton } from "./lifecycle-action-button";
-import { fixedMinecraftVersion, VersionCard, type VersionCardModel } from "./version-card";
+import { VersionCard, type VersionCardModel } from "./version-card";
 
 export const dynamic = "force-dynamic";
 
@@ -51,16 +52,15 @@ export default async function ServerActivityPage() {
     loadManagedEnv(me.session.user.id),
   ]);
 
+  const loader = resolveEffectiveLoader(managedEnv.overrides, managedEnv.containerEnv);
+  const fixedVersion = loaderRuntime(loader).fixedMinecraftVersion;
   const versionModel: VersionCardModel = {
     containerVersion: managedEnv.containerEnv["VERSION"] ?? null,
     managedVersion: managedEnv.overrides["VERSION"] ?? null,
     containerAvailable: managedEnv.containerAvailable,
     reportedVersion: status.status === "online" ? status.version.name : null,
     operationInFlight: running !== null,
-    fixedVersion: fixedMinecraftVersion({
-      ...managedEnv.containerEnv,
-      ...managedEnv.overrides,
-    }),
+    fixedVersion: fixedVersion ? { loaderLabel: loader.label, version: fixedVersion } : null,
   };
 
   const actorIds = Array.from(
