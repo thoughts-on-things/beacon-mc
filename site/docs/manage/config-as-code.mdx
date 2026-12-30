@@ -45,10 +45,17 @@ commit it, then lock the sections you want git to own.
    beacon config apply
    ```
 
-   From now on the dashboard shows those pages as **Managed in beacon.yaml** and
-   refuses edits to them, so a dashboard change can't be silently reverted by
-   the next apply. `beacon config export --manage` writes a file that locks
-   every section it exports.
+   The dashboard groups the saved settings in a blue panel marked
+   **Managed in beacon.yaml** and **Read-only**. If you supplied an HTTPS
+   source, **View source** opens it. Settings outside the panel stay editable.
+   For example, you can still add remote storage when the file controls
+   which files a snapshot includes.
+   `beacon config export --manage` locks every section it exports.
+
+   Under **Server → Mods**, choose a loadout to see its server mods and client
+   pack. When an update is available, **Copy pin** copies the new version
+   reference. Replace the matching entry in that loadout’s `mods` list in
+   `beacon.yaml`, then run `beacon config plan` and `beacon config apply`.
 
    Managing `loadouts` also locks everything that edits the active loadout from
    the dashboard: mods, the loader, voice chat, Bedrock crossplay, the spark

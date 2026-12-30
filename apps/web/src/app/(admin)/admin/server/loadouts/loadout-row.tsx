@@ -76,12 +76,14 @@ export function LoadoutRow({
   loadout,
   current,
   isActive,
+  readOnly,
   outOfBandKeys = [],
   runningLoaderId,
 }: {
   loadout: LoadoutSummary;
   current: LoadoutsListResult["current"];
   isActive: boolean;
+  readOnly: boolean;
   /** Env keys where the live container disagrees with the last-applied
    *  state (out-of-band change) — see computeOutOfBandEnvDrift. */
   outOfBandKeys?: string[];
@@ -113,7 +115,7 @@ export function LoadoutRow({
       <div className="flex flex-wrap items-start gap-3">
         <Link
           href={`/admin/server/loadouts/${loadout.id}`}
-          aria-label={`Customize ${loadout.name}`}
+          aria-label={`${readOnly ? "View" : "Customize"} ${loadout.name}`}
           className="grid size-10 shrink-0 place-items-center rounded-block border border-border-strong bg-muted/40 text-text-faint shadow-(--shadow-block-sm) transition-colors hover:border-primary hover:text-primary"
         >
           <Layers className="size-5" />
@@ -198,30 +200,32 @@ export function LoadoutRow({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {isActive && ((drift && !drift.inSync) || outOfBand) ? (
-            <>
-              {/* Drift = plan/apply. Apply pushes the loadout live; "Save
-                  changes here" pulls live back into the loadout (e.g. after a
-                  snapshot restore that bypassed it). Also offered when the
-                  container was changed out of band — Apply reconciles it. */}
-              <ApplyLoadoutButton name={loadout.name} />
-              <UpdateFromCurrentButton id={loadout.id} />
-            </>
-          ) : null}
-          {isActive ? (
-            <Badge tone="primary" size="sm" className="inline-flex items-center gap-1">
-              Running
-            </Badge>
-          ) : (
-            <ActivateLoadoutButton
-              id={loadout.id}
-              name={loadout.name}
-              loaderChange={resolveLoaderChange(runningLoaderId, loadout.env)}
-            />
-          )}
-          <RowMoreMenu loadout={loadout} />
-        </div>
+        {!readOnly ? (
+          <div className="flex shrink-0 items-center gap-2">
+            {isActive && ((drift && !drift.inSync) || outOfBand) ? (
+              <>
+                {/* Drift = plan/apply. Apply pushes the loadout live; "Save
+                    changes here" pulls live back into the loadout (e.g. after a
+                    snapshot restore that bypassed it). Also offered when the
+                    container was changed out of band — Apply reconciles it. */}
+                <ApplyLoadoutButton name={loadout.name} />
+                <UpdateFromCurrentButton id={loadout.id} />
+              </>
+            ) : null}
+            {isActive ? (
+              <Badge tone="primary" size="sm" className="inline-flex items-center gap-1">
+                Running
+              </Badge>
+            ) : (
+              <ActivateLoadoutButton
+                id={loadout.id}
+                name={loadout.name}
+                loaderChange={resolveLoaderChange(runningLoaderId, loadout.env)}
+              />
+            )}
+            <RowMoreMenu loadout={loadout} />
+          </div>
+        ) : null}
       </div>
     </li>
   );

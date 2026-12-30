@@ -45,7 +45,13 @@ const BLANK: MetricSample = {
   entitiesTotal: null,
 };
 
-export function PerformanceConsole({ data }: { data: PerformanceConsoleData }) {
+export function PerformanceConsole({
+  data,
+  loadoutsManaged,
+}: {
+  data: PerformanceConsoleData;
+  loadoutsManaged: boolean;
+}) {
   const [rangeKey, setRangeKey] = React.useState<MetricRange>(
     data.metrics?.range ?? "live",
   );
@@ -185,7 +191,7 @@ export function PerformanceConsole({ data }: { data: PerformanceConsoleData }) {
           <MemoryPanel series={samples} current={current} axis={plan.axis} />
         </div>
 
-        <SparkProfilerPanel spark={data.spark} />
+        <SparkProfilerPanel spark={data.spark} readOnly={loadoutsManaged} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <LoadPanel current={current} worldLoad={metrics?.worldLoad ?? null} />

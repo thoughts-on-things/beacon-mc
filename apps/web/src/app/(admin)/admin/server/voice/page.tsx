@@ -3,9 +3,9 @@ import { Mic } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import {
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -24,6 +24,7 @@ export const dynamic = "force-dynamic";
 // state rather than a broken page.
 export default async function ServerVoicePage() {
   const me = await requireAdmin();
+  const managed = managedSection("loadouts");
   const voice = await loadVoice(me.session.user.id);
 
   return (
@@ -35,33 +36,33 @@ export default async function ServerVoicePage() {
           </>
         }
         title="Voice"
-        description="Positional, in-world voice via Simple Voice Chat. One toggle folds the server mod and the matching client mod into the active loadout, then applies it."
+        description={managed
+          ? "Check proximity voice settings and test the server connection."
+          : "Positional, in-world voice via Simple Voice Chat. One toggle folds the server mod and the matching client mod into the active loadout, then applies it."}
       />
-      <ManagedInGitNotice sections={["loadouts"]} />
-
-      {voice ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="inline-flex items-center gap-2">
-              <Mic className="size-4 text-text-faint" aria-hidden />
-              Voice chat
-            </CardTitle>
-            <CardDescription>
-              Beacon installs the server mod and folds the matching client mod
-              into your players&apos; install — the launcher adds it
-              automatically. Open the voice UDP port on the host, then tune the
-              server config below.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <VoiceChatPanel
-              voice={voice}
-              operationInFlight={voice.operationInFlight}
-            />
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
+      <ManagedSettings managed={managed} subject="voice chat" layout="card">
+        {voice ? (
+          <>
+            <CardHeader>
+              <CardTitle className="inline-flex items-center gap-2">
+                <Mic className="size-4 text-text-faint" aria-hidden />
+                Voice chat
+              </CardTitle>
+              <CardDescription>
+                Beacon installs the server mod and folds the matching client mod
+                into your players&apos; install — the launcher adds it
+                automatically. Voice requires an open UDP port on the host.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <VoiceChatPanel
+                voice={voice}
+                readOnly={!!managed}
+                operationInFlight={voice.operationInFlight}
+              />
+            </CardContent>
+          </>
+        ) : (
           <CardContent className="py-8">
             <EmptyState
               icon={<Mic />}
@@ -69,8 +70,8 @@ export default async function ServerVoicePage() {
               description="Beacon couldn't read the voice state from the server. Make sure the Minecraft container is reachable, then refresh."
             />
           </CardContent>
-        </Card>
-      )}
+        )}
+      </ManagedSettings>
     </section>
   );
 }

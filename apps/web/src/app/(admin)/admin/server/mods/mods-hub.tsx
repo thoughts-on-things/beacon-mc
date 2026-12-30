@@ -61,6 +61,7 @@ import {
   type ClientPackState,
 } from "../loadouts/[id]/client-mods-section";
 import { ModConfigSection } from "../loadouts/[id]/mod-config-section";
+import { SavedMods } from "./saved-mods";
 import { ModUpdatesPanel } from "./mod-updates-panel";
 import { ModsApplyBar } from "./mods-apply-bar";
 import {
@@ -77,6 +78,7 @@ import {
 // `loadouts.save`; for the active loadout an Apply reconciles the running
 // server. The loadout editor links here instead of carrying its own copies.
 export function ModsHub({
+  readOnly,
   caller,
   loadouts,
   activeLoadoutId,
@@ -87,6 +89,7 @@ export function ModsHub({
   initialLoadoutId,
   initialCatalog,
 }: {
+  readOnly: boolean;
   caller: { userId: string };
   loadouts: LoadoutSummary[];
   activeLoadoutId: string | null;
@@ -120,11 +123,15 @@ export function ModsHub({
     return (
       <Card>
         <CardContent className="py-8 text-center text-sm text-text-secondary">
-          No loadouts yet. Create one from the{" "}
-          <Link href="/admin/server/loadouts" className="text-primary underline">
-            Loadouts library
-          </Link>
-          .
+          {readOnly ? "No loadouts yet. Add one in beacon.yaml." : (
+            <>
+              No loadouts yet. Create one from the{" "}
+              <Link href="/admin/server/loadouts" className="text-primary underline">
+                Loadouts library
+              </Link>
+              .
+            </>
+          )}
         </CardContent>
       </Card>
     );
@@ -136,6 +143,7 @@ export function ModsHub({
     <TooltipProvider delayDuration={200}>
       <div className="space-y-5">
         <LoadoutSwitcher
+          readOnly={readOnly}
           loadouts={loadouts}
           selectedId={selected.id}
           activeLoadoutId={activeLoadoutId}
@@ -145,7 +153,8 @@ export function ModsHub({
         {/* Keyed remount: switching loadouts loads the new one's saved state
             cleanly, with no stale draft to reconcile. */}
         <LoadoutMods
-          key={selected.id}
+          readOnly={readOnly}
+          key={readOnly ? `${selected.id}:${selected.updatedAt}` : selected.id}
           caller={caller}
           loadout={selected}
           isActive={isActive}
@@ -164,31 +173,36 @@ export function ModsHub({
 }
 
 function LoadoutSwitcher({
+  readOnly,
   loadouts,
   selectedId,
   activeLoadoutId,
   onSwitch,
 }: {
   loadouts: LoadoutSummary[];
+  readOnly: boolean;
   selectedId: string;
   activeLoadoutId: string | null;
   onSwitch: (id: string) => void;
 }) {
   return (
-    <div className="flex animate-fade-in flex-wrap items-center gap-x-3 gap-y-2 rounded-block border border-border-strong bg-card p-3 shadow-(--shadow-block-md)">
-      <span className="inline-flex items-center gap-2 font-pixel text-2xs uppercase tracking-[0.16em] text-text-faint">
+    <div className={cn(
+      "flex flex-wrap items-center gap-x-3 gap-y-2",
+      !readOnly && "animate-fade-in rounded-block border border-border-strong bg-card p-3 shadow-(--shadow-block-md)",
+    )}>
+      <span className="sr-only items-center gap-2 font-pixel text-2xs uppercase tracking-[0.16em] text-text-faint sm:not-sr-only sm:inline-flex">
         <Layers className="size-3.5" aria-hidden /> Loadout
       </span>
       <NativeSelect
-        aria-label="Select loadout to manage"
+        aria-label="Select loadout"
         value={selectedId}
         onChange={(e) => onSwitch(e.target.value)}
-        className="max-w-[16rem] flex-1 sm:flex-none"
+        className="sm:max-w-[16rem]"
       >
         {loadouts.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}
-            {l.id === activeLoadoutId ? " (active)" : ""}
+            {l.id === activeLoadoutId && l.id !== selectedId ? " (active)" : ""}
           </option>
         ))}
       </NativeSelect>
@@ -198,31 +212,23 @@ function LoadoutSwitcher({
         </Badge>
       ) : (
         <Badge tone="muted" size="sm">
-          Draft — activate to run it
+          {readOnly ? "Inactive" : "Draft — activate to run it"}
         </Badge>
       )}
-      <Button asChild variant="ghost" size="sm" className="ml-auto">
+      <Button asChild variant="ghost" size="sm" className={cn("ml-auto", readOnly && "text-info")}>
         <Link href={`/admin/server/loadouts/${selectedId}`}>
-          <Boxes className="size-4" aria-hidden /> Edit loadout settings
+          <Boxes className="size-4" aria-hidden />
+          {readOnly ? "View loadout settings" : "Edit loadout settings"}
         </Link>
       </Button>
     </div>
   );
 }
 
-function LoadoutMods({
-  caller,
-  loadout,
-  isActive,
-  target,
-  runningModsEnv,
-  containerAvailable,
-  shareBaseUrl,
-  initialCatalog,
-  onDirtyChange,
-}: {
+type LoadoutModsProps = {
   caller: { userId: string };
   loadout: LoadoutSummary;
+  readOnly: boolean;
   isActive: boolean;
   target: ModsTarget;
   runningModsEnv: string;
@@ -230,30 +236,13 @@ function LoadoutMods({
   shareBaseUrl: string;
   initialCatalog: ModsCatalog | null;
   onDirtyChange: (dirty: boolean) => void;
-}) {
-  const router = useRouter();
-  const [modsEnv, setModsEnv] = React.useState(loadout.modsEnv);
-  const [modConfig, setModConfig] = React.useState<LoadoutModConfig>(
-    () => loadout.modConfig,
-  );
-  const [clientPack, setClientPack] = React.useState<ClientPackState>(() =>
-    toClientPackState(loadout),
-  );
-  const [selector, setSelector] = React.useState<ServerModSelectorState | null>(
-    null,
-  );
+};
+
+function LoadoutMods({ readOnly, initialCatalog, ...props }: LoadoutModsProps) {
+  const { loadout } = props;
   const [catalog, setCatalog] = React.useState<ModsCatalog | null>(
     initialCatalog,
   );
-  const [pending, startTransition] = React.useTransition();
-  const [error, setError] = React.useState<string | null>(null);
-
-  const patchClientPack = React.useCallback(
-    (patch: Partial<ClientPackState>) =>
-      setClientPack((prev) => ({ ...prev, ...patch })),
-    [],
-  );
-
   // Fetch the selected loadout's catalog (for the Updates panel) when it wasn't
   // server-provided — i.e. for any non-active loadout, and after a save.
   const loadCatalog = React.useCallback(() => {
@@ -272,6 +261,47 @@ function LoadoutMods({
   React.useEffect(() => {
     if (!initialCatalog) loadCatalog();
   }, [initialCatalog, loadCatalog]);
+
+  if (readOnly) {
+    return <SavedMods loadout={loadout} target={props.target} catalog={catalog} />;
+  }
+  return <ModEditor {...props} catalog={catalog} loadCatalog={loadCatalog} />;
+}
+
+function ModEditor({
+  caller,
+  loadout,
+  isActive,
+  target,
+  runningModsEnv,
+  containerAvailable,
+  shareBaseUrl,
+  catalog,
+  loadCatalog,
+  onDirtyChange,
+}: Omit<LoadoutModsProps, "readOnly" | "initialCatalog"> & {
+  catalog: ModsCatalog | null;
+  loadCatalog: () => void;
+}) {
+  const router = useRouter();
+  const [modsEnv, setModsEnv] = React.useState(loadout.modsEnv);
+  const [modConfig, setModConfig] = React.useState<LoadoutModConfig>(
+    () => loadout.modConfig,
+  );
+  const [clientPack, setClientPack] = React.useState<ClientPackState>(() =>
+    toClientPackState(loadout),
+  );
+  const [selector, setSelector] = React.useState<ServerModSelectorState | null>(
+    null,
+  );
+  const [pending, startTransition] = React.useTransition();
+  const [error, setError] = React.useState<string | null>(null);
+
+  const patchClientPack = React.useCallback(
+    (patch: Partial<ClientPackState>) =>
+      setClientPack((prev) => ({ ...prev, ...patch })),
+    [],
+  );
 
   const modConfigDirty = React.useMemo(() => {
     try {

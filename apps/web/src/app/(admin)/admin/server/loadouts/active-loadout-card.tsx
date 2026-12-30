@@ -6,6 +6,7 @@ import {
   Boxes,
   CheckCircle2,
   CircleDot,
+  Eye,
   Globe2,
   Package,
   Pencil,
@@ -48,15 +49,18 @@ import {
 export function ActiveLoadoutCard({
   loadout,
   current,
+  readOnly,
   outOfBand,
   runningLoaderId,
 }: {
   loadout: LoadoutSummary;
   current: LoadoutsListResult["current"];
   /** The container was changed outside Beacon (computeOutOfBandEnvDrift). */
+  readOnly: boolean;
   outOfBand: boolean;
   runningLoaderId: string;
 }) {
+  const ActionIcon = readOnly ? Eye : Pencil;
   const drift = computeLoadoutDrift(loadout, current);
   const inSync = drift.inSync && !outOfBand;
   const loader = loadout.env.TYPE ? getLoaderByType(loadout.env.TYPE) : null;
@@ -142,17 +146,18 @@ export function ActiveLoadoutCard({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button asChild variant="primary" size="sm">
             <Link href={`/admin/server/loadouts/${loadout.id}`}>
-              <Pencil className="size-4" aria-hidden /> Edit configuration
+              <ActionIcon className="size-4" aria-hidden />
+              {readOnly ? "View configuration" : "Edit configuration"}
             </Link>
           </Button>
-          {!inSync ? (
+          {!readOnly && !inSync ? (
             <>
               <ApplyLoadoutButton name={loadout.name} loaderChange={loaderChange} />
               <UpdateFromCurrentButton id={loadout.id} />
             </>
           ) : null}
         </div>
-        {!inSync ? (
+        {!readOnly && !inSync ? (
           <p className="text-xs text-text-faint">
             Apply pushes this loadout to the running server (backup-gated
             recreate). Import live changes pulls the server&apos;s current state

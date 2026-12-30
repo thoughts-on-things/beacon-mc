@@ -3,7 +3,8 @@ import { Layers, ShieldAlert } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import {
   Card,
   CardContent,
@@ -23,6 +24,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ServerLoadoutsPage() {
   const me = await requireAdmin();
+  const managed = managedSection("loadouts");
 
   let loadError: string | null = null;
   let listed: Awaited<ReturnType<typeof rpc.call<"loadouts.list">>> | null = null;
@@ -81,8 +83,12 @@ export default async function ServerLoadoutsPage() {
           </>
         }
         title="Loadouts"
-        description="The active loadout is your server's live configuration — loader, version, world, mods, and gameplay rules. Edit it, then Apply to reconcile (a backup-gated recreate). Other setups are saved alternates you can switch to."
-        actions={
+        description={
+          managed
+            ? "Inspect the active server configuration and compare it with your saved loadouts."
+            : "The active loadout is your server's live configuration — loader, version, world, mods, and gameplay rules. Edit it, then Apply to reconcile (a backup-gated recreate). Other setups are saved alternates you can switch to."
+        }
+        actions={!managed &&
           <div className="flex flex-wrap items-center gap-2">
             <NewLoadoutButton />
             <SaveCurrentButton
@@ -95,131 +101,137 @@ export default async function ServerLoadoutsPage() {
           </div>
         }
       />
-      <ManagedInGitNotice sections={["loadouts"]} />
+      <ManagedSettings managed={managed} subject="loadouts or the active server settings">
+        {outOfBand.length > 0 || propertiesDrift.length > 0 ? (
+          <Card className="mb-4 border-warning/55">
+            <CardHeader>
+              <CardTitle className="inline-flex items-center gap-2 text-warning">
+                <ShieldAlert className="size-4" /> The running server doesn&apos;t
+                match the applied configuration
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {outOfBand.length > 0 ? (
+                <>
+                  <p className="text-sm text-text-secondary">
+                    Something outside Beacon recreated the Minecraft container —
+                    typically a <code className="font-mono text-xs">docker compose
+                    up</code> rebuilding it from <code className="font-mono text-xs">
+                    .env</code> during a stack upgrade or restart. The values below
+                    are live on the server but differ from what Beacon last applied:
+                  </p>
+                  <ul className="space-y-1 text-xs text-text-secondary">
+                    {outOfBand.map((d) => (
+                      <li key={d.key} className="font-mono">
+                        {d.key}: <span className="text-warning">{d.live || "(unset)"}</span>{" "}
+                        live · {d.applied || "(not declared)"} applied
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {propertiesDrift.length > 0 ? (
+                <>
+                  <p className="text-sm text-text-secondary">
+                    <code className="font-mono text-xs">server.properties</code>{" "}
+                    on disk disagrees with the declared configuration (an
+                    out-of-band file edit, or values from before Beacon managed
+                    them). Applying rewrites these on the next boot:
+                  </p>
+                  <ul className="space-y-1 text-xs text-text-secondary">
+                    {propertiesDrift.map((d) => (
+                      <li key={d.property} className="font-mono">
+                        {d.property}: <span className="text-warning">{d.file || "(unset)"}</span>{" "}
+                        in file · {d.declared} declared
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {activeLoadout && !managed ? (
+                <div className="flex items-center gap-3 pt-1">
+                  <ApplyLoadoutButton name={activeLoadout.name} />
+                  <span className="text-xs text-text-faint">
+                    Reconciles the server back to “{activeLoadout.name}” (backup-
+                    gated recreate).
+                  </span>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
 
-      {outOfBand.length > 0 || propertiesDrift.length > 0 ? (
-        <Card className="mb-4 border-warning/55">
-          <CardHeader>
-            <CardTitle className="inline-flex items-center gap-2 text-warning">
-              <ShieldAlert className="size-4" /> The running server doesn&apos;t
-              match the applied configuration
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {outOfBand.length > 0 ? (
-              <>
-                <p className="text-sm text-text-secondary">
-                  Something outside Beacon recreated the Minecraft container —
-                  typically a <code className="font-mono text-xs">docker compose
-                  up</code> rebuilding it from <code className="font-mono text-xs">
-                  .env</code> during a stack upgrade or restart. The values below
-                  are live on the server but differ from what Beacon last applied:
-                </p>
-                <ul className="space-y-1 text-xs text-text-secondary">
-                  {outOfBand.map((d) => (
-                    <li key={d.key} className="font-mono">
-                      {d.key}: <span className="text-warning">{d.live || "(unset)"}</span>{" "}
-                      live · {d.applied || "(not declared)"} applied
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-            {propertiesDrift.length > 0 ? (
-              <>
-                <p className="text-sm text-text-secondary">
-                  <code className="font-mono text-xs">server.properties</code>{" "}
-                  on disk disagrees with the declared configuration (an
-                  out-of-band file edit, or values from before Beacon managed
-                  them). Applying rewrites these on the next boot:
-                </p>
-                <ul className="space-y-1 text-xs text-text-secondary">
-                  {propertiesDrift.map((d) => (
-                    <li key={d.property} className="font-mono">
-                      {d.property}: <span className="text-warning">{d.file || "(unset)"}</span>{" "}
-                      in file · {d.declared} declared
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
+        {loadError ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Couldn&apos;t load configuration</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="font-mono text-xs text-destructive">{loadError}</p>
+            </CardContent>
+          </Card>
+        ) : !listed ? null : (
+          <div className="space-y-6">
             {activeLoadout ? (
-              <div className="flex items-center gap-3 pt-1">
-                <ApplyLoadoutButton name={activeLoadout.name} />
-                <span className="text-xs text-text-faint">
-                  Reconciles the server back to “{activeLoadout.name}” (backup-
-                  gated recreate).
-                </span>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {loadError ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Couldn&apos;t load configuration</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="font-mono text-xs text-destructive">{loadError}</p>
-          </CardContent>
-        </Card>
-      ) : !listed ? null : (
-        <div className="space-y-6">
-          {activeLoadout ? (
-            <ActiveLoadoutCard
-              loadout={activeLoadout}
-              current={listed.current}
-              outOfBand={outOfBand.length > 0}
-              runningLoaderId={runningLoaderId}
-            />
-          ) : (
-            <Card>
-              <CardContent className="py-8">
-                <EmptyState
-                  icon={<Layers />}
-                  title="No active configuration yet"
-                  description="Save the current server as a loadout, or create one and switch to it — it becomes your server's live configuration."
-                />
-              </CardContent>
-            </Card>
-          )}
-
-          <section>
-            <h2 className="mb-2 inline-flex items-center gap-2 font-pixel text-sm uppercase tracking-[0.16em] text-text-faint">
-              <Layers className="size-4" aria-hidden /> Other setups
-            </h2>
-            {others.length === 0 ? (
+              <ActiveLoadoutCard
+                readOnly={!!managed}
+                loadout={activeLoadout}
+                current={listed.current}
+                outOfBand={outOfBand.length > 0}
+                runningLoaderId={runningLoaderId}
+              />
+            ) : (
               <Card>
-                <CardContent className="py-6">
+                <CardContent className="py-8">
                   <EmptyState
                     icon={<Layers />}
-                    title="No other setups"
-                    description="Save the current server or create a loadout to keep a swappable alternate — a creative world, a modded weekend, a vanilla fallback."
+                    title="No active configuration yet"
+                    description={managed
+                      ? "Set the active loadout in beacon.yaml."
+                      : "Save the current server as a loadout, or create one and switch to it — it becomes your server's live configuration."}
                   />
                 </CardContent>
               </Card>
-            ) : (
-              <Card>
-                <CardContent>
-                  <ul className="space-y-3">
-                    {others.map((loadout) => (
-                      <LoadoutRow
-                        key={loadout.id}
-                        loadout={loadout}
-                        current={listed!.current}
-                        isActive={false}
-                        runningLoaderId={runningLoaderId}
-                      />
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
             )}
-          </section>
-        </div>
-      )}
+
+            <section>
+              <h2 className="mb-2 inline-flex items-center gap-2 font-pixel text-sm uppercase tracking-[0.16em] text-text-faint">
+                <Layers className="size-4" aria-hidden /> Other setups
+              </h2>
+              {others.length === 0 ? (
+                <Card>
+                  <CardContent className="py-6">
+                    <EmptyState
+                      icon={<Layers />}
+                      title="No other setups"
+                      description={managed
+                        ? "There are no other saved loadouts."
+                        : "Save the current server or create a loadout to keep a swappable alternate — a creative world, a modded weekend, a vanilla fallback."}
+                    />
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardContent>
+                    <ul className="space-y-3">
+                      {others.map((loadout) => (
+                        <LoadoutRow
+                          key={loadout.id}
+                          readOnly={!!managed}
+                          loadout={loadout}
+                          current={listed!.current}
+                          isActive={false}
+                          runningLoaderId={runningLoaderId}
+                        />
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
+            </section>
+          </div>
+        )}
+      </ManagedSettings>
     </section>
   );
 }

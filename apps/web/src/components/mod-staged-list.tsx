@@ -70,7 +70,7 @@ export function StagedModList({
   // Callbacks receive the full item too, so a multi-provider caller can
   // act on the exact row instead of just the (possibly ambiguous) slug.
   onOpen?: (slug: string, item: StagedModListItem) => void;
-  onRemove: (slug: string, item: StagedModListItem) => void;
+  onRemove?: (slug: string, item: StagedModListItem) => void;
   changeLabel?: string;
   renderControls?: (item: StagedModListItem) => React.ReactNode;
   className?: string;
@@ -88,27 +88,29 @@ export function StagedModList({
         >
           <div className="flex items-start justify-between gap-2">
             <Identity item={item} changeLabel={changeLabel} onOpen={onOpen} />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Remove ${item.title}`}
-              disabled={item.removeDisabled || Boolean(item.manage)}
-              title={
-                item.removeDisabled || item.manage ? item.removeReason : undefined
-              }
-              onClick={() => {
-                if (
-                  item.confirmRemove &&
-                  !window.confirm(item.confirmRemove)
-                ) {
-                  return;
+            {onRemove ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove ${item.title}`}
+                disabled={item.removeDisabled || Boolean(item.manage)}
+                title={
+                  item.removeDisabled || item.manage ? item.removeReason : undefined
                 }
-                onRemove(item.slug, item);
-              }}
-            >
-              <Trash2 className="size-4" />
-            </Button>
+                onClick={() => {
+                  if (
+                    item.confirmRemove &&
+                    !window.confirm(item.confirmRemove)
+                  ) {
+                    return;
+                  }
+                  onRemove(item.slug, item);
+                }}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            ) : null}
           </div>
           {item.manage ? (
             <div className="mt-1.5 pl-1.5">
@@ -147,7 +149,9 @@ function Identity({
           <span className="font-display text-foreground">
             {item.title}
           </span>
-          <span className="font-mono text-2xs text-text-faint">{item.slug}</span>
+          {item.title.toLowerCase() !== item.slug.toLowerCase() ? (
+            <span className="font-mono text-2xs text-text-faint">{item.slug}</span>
+          ) : null}
           {item.providerLabel ? (
             <Badge tone="outline" size="sm">
               {item.providerLabel}

@@ -3,6 +3,8 @@ import { Globe2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { LoadoutDriftBanner } from "@/components/loadout-drift-banner";
 import {
   Card,
@@ -19,6 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ServerWorldsPage() {
   const me = await requireAdmin();
+  const managed = managedSection("loadouts");
 
   let activeName = "world";
   let dataDir: string | null = null;
@@ -75,11 +78,25 @@ export default async function ServerWorldsPage() {
           </>
         }
         title="Worlds"
-        description="Manage the Minecraft worlds stored on this beacon. Switch the active world, stage a new one, archive or remove old ones. The active world swap snapshots first and recreates the container."
+        description={managed
+          ? "Manage saved worlds and stage new ones. The active loadout determines which world runs."
+          : "Manage the Minecraft worlds stored on this beacon. Switch the active world, stage a new one, archive or remove old ones. The active world swap snapshots first and recreates the container."}
         actions={<CreateWorldButton />}
       />
 
-      <LoadoutDriftBanner listed={loadouts} aspect="world" />
+      {managed && !loadError ? (
+        <div className="mb-4">
+          <ManagedSettings managed={managed} subject="the active world">
+            <LoadoutDriftBanner listed={loadouts} aspect="world" readOnly />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <h3 className="font-display font-semibold text-foreground">Active world</h3>
+              <span className="font-mono text-sm wrap-anywhere text-text-secondary">{activeName}</span>
+            </div>
+          </ManagedSettings>
+        </div>
+      ) : (
+        <LoadoutDriftBanner listed={loadouts} aspect="world" readOnly={!!managed} />
+      )}
 
       {loadError ? (
         <Card>
@@ -94,7 +111,7 @@ export default async function ServerWorldsPage() {
         <EmptyState
           icon={<Globe2 />}
           title="No worlds yet"
-          description="The Minecraft container hasn't generated a world. Stage one above, then activate it."
+          description="The server hasn't generated a world yet."
         />
       ) : (
         <Card>
@@ -109,6 +126,7 @@ export default async function ServerWorldsPage() {
                 <WorldRow
                   key={row.name}
                   world={row}
+                  canActivate={!managed}
                   activeName={activeName}
                   downloadable={isDownloadable(row)}
                 />

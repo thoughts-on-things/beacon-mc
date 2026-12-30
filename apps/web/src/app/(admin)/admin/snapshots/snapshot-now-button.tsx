@@ -45,7 +45,7 @@ export function SnapshotNowButton({
   };
 
   const isConfig = kind === "config";
-  const buttonLabel = label ?? (isConfig ? "Save config" : "Snapshot now");
+  const buttonLabel = label ?? (isConfig ? "Back up config" : "Snapshot now");
   const ButtonIcon = isConfig ? Settings2 : Camera;
 
   return (
@@ -70,7 +70,7 @@ export function SnapshotNowButton({
         <DialogHeader>
           <DialogTitle className="inline-flex items-center gap-2">
             <Archive className="size-5 text-primary" />
-            {isConfig ? "Save config snapshot" : "Take a snapshot"}
+            {isConfig ? "Back up server config" : "Take a snapshot"}
           </DialogTitle>
           <DialogDescription>
             {isConfig ? (
@@ -134,7 +134,7 @@ export function SnapshotNowButton({
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <SnapshotSubmit label={isConfig ? "Save config" : "Take snapshot"} />
+            <SnapshotSubmit label={isConfig ? "Back up config" : "Take snapshot"} />
           </DialogFooter>
         </form>
       </DialogContent>

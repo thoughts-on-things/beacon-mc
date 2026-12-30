@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { Box } from "lucide-react";
 
 import { cn } from "@thoughts-on-things/beacon-ui";

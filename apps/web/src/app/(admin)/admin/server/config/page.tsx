@@ -4,7 +4,9 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
+import { SettingsSummary } from "@/components/settings-summary";
+import { ManagedSettings } from "@/components/managed-settings";
+import { managedSection } from "@/lib/managed-section";
 import { Button } from "@thoughts-on-things/beacon-ui";
 import {
   Card,
@@ -14,7 +16,8 @@ import {
   CardTitle,
 } from "@thoughts-on-things/beacon-ui";
 
-import { DEFAULT_CHAT_ANNOUNCER_CONFIG } from "@beacon/shared/chat-announcer-service";
+import { db } from "@/db/client";
+import { getChatAnnouncerConfig } from "@beacon/shared/chat-announcer-service";
 import { DEFAULT_GAME_COMMAND_CONFIG } from "@beacon/shared/game-command-service";
 
 import { ChatAnnouncerPanel } from "./chat-announcer-card";
@@ -24,6 +27,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ServerConfigPage() {
   const me = await requireAdmin();
+  const managed = managedSection("chat");
   const chatAnnouncer = await loadChatAnnouncer(me.session.user.id);
   const gameCommands = await loadGameCommands(me.session.user.id);
 
@@ -38,15 +42,13 @@ export default async function ServerConfigPage() {
         title="Config"
         description="Server-wide services that run no matter which loadout is active. Everything that defines the server itself — loader, version, world, mods, gameplay rules, and voice — lives in the active loadout's configuration."
       />
-      <ManagedInGitNotice sections={["loadouts", "chat"]} />
 
       {/* Where the rest of the old Config screen went. */}
       <Card className="mb-6 border-primary/40 bg-primary/5">
         <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-text-secondary">
             Looking for memory, gameplay rules, the server loader, mods, or
-            voice chat? Those are part of your server&apos;s configuration —
-            edit them in the active loadout.
+            voice chat? You can find them in the active loadout.
           </p>
           <Button asChild variant="outline" size="sm" className="shrink-0">
             <Link href="/admin/server/loadouts">
@@ -57,7 +59,7 @@ export default async function ServerConfigPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <ManagedSettings managed={managed} subject="server announcements" layout="card">
         <CardHeader>
           <CardTitle className="inline-flex items-center gap-2">
             <Megaphone className="size-4 text-text-faint" aria-hidden />
@@ -69,9 +71,18 @@ export default async function ServerConfigPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ChatAnnouncerPanel config={chatAnnouncer} />
+          {managed ? (
+            <SettingsSummary values={{
+              "Announce Beacon in-game": chatAnnouncer.enabled,
+              Interval: `${chatAnnouncer.intervalMinutes} minutes`,
+              Message: chatAnnouncer.message,
+              "Mention commands": chatAnnouncer.announceCommands,
+            }} />
+          ) : (
+            <ChatAnnouncerPanel config={chatAnnouncer} />
+          )}
         </CardContent>
-      </Card>
+      </ManagedSettings>
 
       <Card className="mt-6">
         <CardHeader>
@@ -106,7 +117,7 @@ async function loadChatAnnouncer(actingUserId: string) {
   } catch (err) {
     const msg = err instanceof RpcError ? err.message : String(err);
     console.warn("[admin] chat.announcer.get failed:", msg);
-    return DEFAULT_CHAT_ANNOUNCER_CONFIG;
+    return getChatAnnouncerConfig(db);
   }
 }
 

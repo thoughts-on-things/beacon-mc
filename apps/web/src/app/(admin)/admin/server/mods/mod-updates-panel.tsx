@@ -18,9 +18,10 @@ import {
 import {
   parseServerModsSelection,
   serverModKey,
+  serializeServerModsSelection,
 } from "@beacon/shared/server-mods-service";
 import { Badge } from "@thoughts-on-things/beacon-ui";
-import { Button } from "@thoughts-on-things/beacon-ui";
+import { Button, CopyButton } from "@thoughts-on-things/beacon-ui";
 import { cn } from "@thoughts-on-things/beacon-ui";
 
 import { formatRelativeTime } from "@/lib/activity-format";
@@ -44,8 +45,8 @@ export function ModUpdatesPanel({
   updates: ModsUpdate[];
   stagedEnv: string;
   noun: { one: string; many: string };
-  onUpdate: (update: ModsUpdate) => void;
-  onUpdateAll: (updates: ModsUpdate[]) => void;
+  onUpdate?: (update: ModsUpdate) => void;
+  onUpdateAll?: (updates: ModsUpdate[]) => void;
 }) {
   // What version each (provider, slug) is staged at right now, so a row
   // flips to "Staged" the instant its upgrade lands in the selection.
@@ -79,6 +80,26 @@ export function ModUpdatesPanel({
     );
   }
 
+  if (!onUpdate) {
+    if (pending.length === 0) return null;
+    return (
+      <section className="space-y-3 border-t border-info/25 pt-4">
+        <div>
+          <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+            Updates available <Badge tone="diamond" size="sm">{pending.length}</Badge>
+          </h3>
+          <p className="mt-1 text-sm text-text-secondary">
+            Copy a new pin into the loadout’s mods list in <code>beacon.yaml</code>.
+          </p>
+        </div>
+        <ul className="space-y-2.5">
+          {pending.map((update) => (
+            <UpdateRow key={serverModKey(update)} update={update} />
+          ))}
+        </ul>
+      </section>
+    );
+  }
   const allStaged = pending.length === 0;
   return (
     <section className="animate-fade-in rounded-block border border-primary/40 bg-primary/5 shadow-(--shadow-block-md)">
@@ -86,7 +107,7 @@ export function ModUpdatesPanel({
         <div className="flex items-center gap-2.5">
           <span
             className={cn(
-              "grid size-9 place-items-center rounded-block border shadow-(--shadow-block-sm)",
+              "grid size-9 shrink-0 place-items-center rounded-block border shadow-(--shadow-block-sm)",
               allStaged
                 ? "border-success/45 bg-success/15 text-success"
                 : "border-primary/45 bg-primary/15 text-primary",
@@ -108,7 +129,7 @@ export function ModUpdatesPanel({
                 </Badge>
               ) : null}
             </h3>
-            <p className="mt-0.5 text-2xs text-text-faint">
+            <p className="mt-0.5 text-xs text-text-secondary">
               {allStaged
                 ? `All ${appliedCount} update${
                     appliedCount === 1 ? "" : "s"
@@ -119,7 +140,7 @@ export function ModUpdatesPanel({
             </p>
           </div>
         </div>
-        {pending.length > 0 ? (
+        {pending.length > 0 && onUpdateAll ? (
           <Button
             type="button"
             variant="primary"
@@ -159,7 +180,7 @@ function UpdateRow({
   onUpdate,
 }: {
   update: ModsUpdate;
-  onUpdate: () => void;
+  onUpdate?: () => void;
 }) {
   const [showChangelog, setShowChangelog] = React.useState(false);
   const hasChangelog = Boolean(update.changelog && update.changelog.trim());
@@ -173,13 +194,13 @@ function UpdateRow({
         <div className="flex min-w-0 items-start gap-3">
           <ModIcon iconUrl={update.iconUrl} alt={update.title} size="sm" />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 wrap-anywhere">
               <span className="font-display text-foreground">
                 {update.title}
               </span>
-              <span className="font-mono text-2xs text-text-faint">
-                {update.slug}
-              </span>
+              {update.title.toLowerCase() !== update.slug.toLowerCase() ? (
+                <span className="font-mono text-2xs text-text-faint">{update.slug}</span>
+              ) : null}
             </div>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -202,16 +223,29 @@ function UpdateRow({
           </div>
         </div>
 
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          className="w-full shrink-0 sm:w-auto sm:self-start"
-          onClick={onUpdate}
-        >
-          <ArrowUpCircle className="size-4" aria-hidden />
-          Update
-        </Button>
+        {onUpdate ? (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="w-full shrink-0 sm:w-auto sm:self-start"
+            onClick={onUpdate}
+          >
+            <ArrowUpCircle className="size-4" aria-hidden />
+            Update
+          </Button>
+        ) : (
+          <CopyButton
+            label="Copy pin"
+            value={serializeServerModsSelection({
+              entries: [{
+                provider: update.provider,
+                slug: update.slug,
+                versionId: update.toVersionId,
+              }],
+            })}
+          />
+        )}
       </div>
 
       {hasChangelog ? (

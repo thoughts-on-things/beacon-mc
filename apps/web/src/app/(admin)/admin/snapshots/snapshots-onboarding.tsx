@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 
+import { ManagedSettingLink, managedPanelStyle } from "@/components/managed-settings";
 import { saveSchedule } from "@/lib/actions/snapshot-schedule";
 import { DEFAULT_BACKUP_SCHEDULE } from "@beacon/shared/backup-policy-service";
 import { Button } from "@thoughts-on-things/beacon-ui";
@@ -56,9 +57,11 @@ function dismissOnboarding(): void {
 // admin dismisses it). It never auto-enables anything; a fresh install runs no
 // surprise backup.
 export function SnapshotsOnboarding({
+  scheduleManaged,
   scheduleEnabled,
   hasRemotes,
 }: {
+  scheduleManaged: boolean;
   scheduleEnabled: boolean;
   hasRemotes: boolean;
 }) {
@@ -71,7 +74,7 @@ export function SnapshotsOnboarding({
   const [error, setError] = React.useState<string | null>(null);
 
   // Nothing left to guide once both steps are done.
-  if (dismissed || (scheduleEnabled && hasRemotes)) return null;
+  if (dismissed || ((scheduleEnabled || scheduleManaged) && hasRemotes)) return null;
 
   const enable = () => {
     setError(null);
@@ -121,16 +124,19 @@ export function SnapshotsOnboarding({
           <Step
             index={1}
             done={scheduleEnabled}
-            title="Daily snapshots"
-            description="Save-safe, at 04:00 UTC, keeping the last 7. Restore in a couple of clicks."
-            action={
+            managed={scheduleManaged}
+            title={scheduleManaged ? "Automatic snapshots" : "Daily snapshots"}
+            description={scheduleManaged
+              ? (scheduleEnabled ? "The schedule is set in beacon.yaml." : "The schedule is off in beacon.yaml.")
+              : "Save-safe, at 04:00 UTC, keeping the last 7. Restore in a couple of clicks."}
+            action={scheduleManaged ? <ManagedSettingLink /> : (
               <Button onClick={enable} disabled={enabling} size="sm">
                 {enabling ? (
                   <Loader2 className="animate-(--animate-block-spin)" />
                 ) : null}
                 Turn on
               </Button>
-            }
+            )}
           />
           <Step
             index={2}
@@ -168,18 +174,24 @@ export function SnapshotsOnboarding({
 function Step({
   index,
   done,
+  managed,
   title,
   description,
   action,
 }: {
   index: number;
   done: boolean;
+  managed?: boolean;
   title: string;
   description: string;
   action: React.ReactNode;
 }) {
   return (
-    <li className="flex items-start gap-3 bg-card p-3.5">
+    <li className={cn(
+      "flex items-start gap-3 bg-card p-3.5",
+      managed && "flex-wrap rounded-block border",
+      managed && managedPanelStyle,
+    )}>
       <span
         aria-hidden
         className={cn(
@@ -191,14 +203,14 @@ function Step({
       >
         {done ? <Check className="size-3.5" /> : index}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className={cn("min-w-0 flex-1", managed && "basis-48")}>
         <p className="font-display text-sm text-foreground">
           {title}
         </p>
         <p className="mt-0.5 text-xs text-text-muted">{description}</p>
       </div>
-      <div className="shrink-0">
-        {done ? (
+      <div className={managed ? "min-w-0" : "shrink-0"}>
+        {done && !managed ? (
           <span className="inline-flex items-center gap-1 text-xs text-success">
             <Check className="size-3.5" /> Done
           </span>

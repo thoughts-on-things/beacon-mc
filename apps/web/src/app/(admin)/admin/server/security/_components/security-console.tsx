@@ -56,6 +56,7 @@ import {
   setStealthMode,
   type SecurityActionResult,
 } from "@/lib/actions/security";
+import { ManagedSettingLink, managedPanelStyle } from "@/components/managed-settings";
 import type { SecurityConsoleData } from "../_data";
 
 type Action = (
@@ -75,13 +76,19 @@ const STATUS_META: Record<
   info: { icon: Info, tone: "text-text-muted", ring: "border-border-strong bg-muted/40" },
 };
 
-export function SecurityConsole({ data }: { data: SecurityConsoleData }) {
+export function SecurityConsole({
+  data,
+  stealthManaged,
+}: {
+  data: SecurityConsoleData;
+  stealthManaged: boolean;
+}) {
   const { posture, connections, banlist } = data;
   const bannedIps = new Set((banlist?.ips ?? []).map((s) => s.toLowerCase()));
 
   return (
     <div className="space-y-6">
-      {posture ? <ControlsRow posture={posture} /> : null}
+      {posture ? <ControlsRow posture={posture} stealthManaged={stealthManaged} /> : null}
       {posture ? <PostureGrid checks={posture.checks} /> : <UnavailableCard what="security posture" />}
       <ConnectionsCard data={connections} bannedIps={bannedIps} />
       <BanlistCard data={banlist} />
@@ -91,7 +98,13 @@ export function SecurityConsole({ data }: { data: SecurityConsoleData }) {
 
 // --- Top controls: the two actionable toggles -----------------------------
 
-function ControlsRow({ posture }: { posture: NonNullable<SecurityConsoleData["posture"]> }) {
+function ControlsRow({
+  posture,
+  stealthManaged,
+}: {
+  posture: NonNullable<SecurityConsoleData["posture"]>;
+  stealthManaged: boolean;
+}) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <ToggleCard
@@ -105,7 +118,7 @@ function ControlsRow({ posture }: { posture: NonNullable<SecurityConsoleData["po
             ? "The server doesn't answer status pings, so crawlers and scanners can't fingerprint it. Friends connect by address as usual."
             : "The server answers status pings — it shows in server lists and to internet scanners. Friends can still join either way."
         }
-        action={setStealthMode}
+        action={stealthManaged ? null : setStealthMode}
         toggleKey="enable"
         confirm={{
           title: posture.stealth ? "Leave stealth mode?" : "Enable stealth mode?",
@@ -162,12 +175,12 @@ function ToggleCard({
   onLabel: string;
   offLabel: string;
   body: string;
-  action: Action;
+  action: Action | null;
   toggleKey: string;
   confirm: { title: string; description: string; confirmLabel: string; pendingLabel: string };
 }) {
   return (
-    <Card>
+    <Card className={action ? undefined : managedPanelStyle}>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <span className={cn("text-primary")}>{icon}</span>
@@ -185,18 +198,20 @@ function ToggleCard({
         <CardDescription>{body}</CardDescription>
       </CardHeader>
       <CardContent>
-        <ConfirmAction
-          action={action}
-          hidden={{ [toggleKey]: on ? "false" : "true" }}
-          trigger={on ? `Disable` : `Enable`}
-          triggerVariant={on ? "outline" : "primary"}
-          icon={icon}
-          title={confirm.title}
-          description={confirm.description}
-          confirmLabel={confirm.confirmLabel}
-          pendingLabel={confirm.pendingLabel}
-          confirmVariant={on ? "secondary" : "primary"}
-        />
+        {action ? (
+          <ConfirmAction
+            action={action}
+            hidden={{ [toggleKey]: on ? "false" : "true" }}
+            trigger={on ? `Disable` : `Enable`}
+            triggerVariant={on ? "outline" : "primary"}
+            icon={icon}
+            title={confirm.title}
+            description={confirm.description}
+            confirmLabel={confirm.confirmLabel}
+            pendingLabel={confirm.pendingLabel}
+            confirmVariant={on ? "secondary" : "primary"}
+          />
+        ) : <ManagedSettingLink />}
       </CardContent>
     </Card>
   );
