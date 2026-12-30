@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { SettingsSummary } from "@/components/settings-summary";
 import type { VerbOutput } from "@beacon/shared/rpc";
 import { clientPackLoaderLabel } from "@beacon/shared/client-pack";
 import {
@@ -55,9 +56,11 @@ type VoiceCheck = VoiceReport["checks"][number];
 
 export function VoiceChatPanel({
   voice,
+  readOnly,
   operationInFlight,
 }: {
   voice: VoiceState;
+  readOnly: boolean;
   operationInFlight: boolean;
 }) {
   const [confirmOpen, setConfirmOpen] = React.useState(false);
@@ -75,7 +78,7 @@ export function VoiceChatPanel({
   const pendingApply = voice.enabled !== voice.applied;
 
   const status: { label: string; tone: React.ComponentProps<typeof StatusDot>["tone"] } =
-    operationInFlight || pendingApply
+    !readOnly && (operationInFlight || pendingApply)
       ? { label: "Applying", tone: "warning" }
       : voice.enabled
         ? { label: "Enabled", tone: "online" }
@@ -131,13 +134,21 @@ export function VoiceChatPanel({
             install — the launcher adds it automatically.
           </p>
         </div>
-        <Switch
-          checked={voice.enabled}
-          onCheckedChange={requestToggle}
-          disabled={toggleDisabled}
-          aria-label={voice.enabled ? "Disable voice chat" : "Enable voice chat"}
-        />
+        {!readOnly ? (
+          <Switch
+            checked={voice.enabled}
+            onCheckedChange={requestToggle}
+            disabled={toggleDisabled}
+            aria-label={voice.enabled ? "Disable voice chat" : "Enable voice chat"}
+          />
+        ) : null}
       </div>
+
+      {readOnly && (pendingApply || (voice.enabled && !voice.settingsApplied)) ? (
+        <p className="text-sm text-warning">
+          The running server differs from the saved loadout.
+        </p>
+      ) : null}
 
       {/* Incompatible loader */}
       {!voice.compatible ? (
@@ -226,7 +237,24 @@ export function VoiceChatPanel({
             </Button>
           </section>
 
-          <VoiceSettings voice={voice} operationInFlight={operationInFlight} />
+          {readOnly ? (
+            <SettingsSummary values={{
+              "Max distance": `${voice.settings.maxVoiceDistance} blocks`,
+              "Whisper distance": `${voice.settings.whisperDistance} blocks`,
+              "Broadcast range": voice.settings.broadcastRange === -1
+                ? "Same as max distance"
+                : `${voice.settings.broadcastRange} blocks`,
+              "Groups": voice.settings.enableGroups,
+              "Recording": voice.settings.allowRecording,
+              "Spectators can talk": voice.settings.spectatorInteraction,
+              "Talk to spectated players": voice.settings.spectatorPlayerPossession,
+              "Require the mod": voice.settings.forceVoiceChat,
+              "Login timeout": `${voice.settings.loginTimeoutMs} ms`,
+              "Ping replies": voice.settings.allowPings,
+            }} />
+          ) : (
+            <VoiceSettings voice={voice} operationInFlight={operationInFlight} />
+          )}
 
           {/* Test / diagnostics step */}
           <VoiceDiagnostics />
@@ -248,7 +276,7 @@ export function VoiceChatPanel({
       ) : null}
 
       <FeatureApplyDialog
-        open={confirmOpen}
+        open={!readOnly && confirmOpen}
         onOpenChange={(next) => {
           setConfirmOpen(next);
           if (!next) setTarget(voice.enabled);

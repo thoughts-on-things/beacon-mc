@@ -3,7 +3,7 @@ import { Layers, ShieldAlert } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
+import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
 import {
   Card,
   CardContent,
@@ -23,6 +23,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ServerLoadoutsPage() {
   const me = await requireAdmin();
+  const managed = managedSection("loadouts");
 
   let loadError: string | null = null;
   let listed: Awaited<ReturnType<typeof rpc.call<"loadouts.list">>> | null = null;
@@ -81,8 +82,12 @@ export default async function ServerLoadoutsPage() {
           </>
         }
         title="Loadouts"
-        description="The active loadout is your server's live configuration — loader, version, world, mods, and gameplay rules. Edit it, then Apply to reconcile (a backup-gated recreate). Other setups are saved alternates you can switch to."
-        actions={
+        description={
+          managed
+            ? "Inspect the active server configuration and compare it with your saved loadouts."
+            : "The active loadout is your server's live configuration — loader, version, world, mods, and gameplay rules. Edit it, then Apply to reconcile (a backup-gated recreate). Other setups are saved alternates you can switch to."
+        }
+        actions={!managed &&
           <div className="flex flex-wrap items-center gap-2">
             <NewLoadoutButton />
             <SaveCurrentButton
@@ -95,7 +100,7 @@ export default async function ServerLoadoutsPage() {
           </div>
         }
       />
-      <ManagedInGitNotice sections={["loadouts"]} />
+      <ManagedInGitNotice managed={managed} subject="loadouts or the active server settings" />
 
       {outOfBand.length > 0 || propertiesDrift.length > 0 ? (
         <Card className="mb-4 border-warning/55">
@@ -143,7 +148,7 @@ export default async function ServerLoadoutsPage() {
                 </ul>
               </>
             ) : null}
-            {activeLoadout ? (
+            {activeLoadout && !managed ? (
               <div className="flex items-center gap-3 pt-1">
                 <ApplyLoadoutButton name={activeLoadout.name} />
                 <span className="text-xs text-text-faint">
@@ -169,6 +174,7 @@ export default async function ServerLoadoutsPage() {
         <div className="space-y-6">
           {activeLoadout ? (
             <ActiveLoadoutCard
+              readOnly={!!managed}
               loadout={activeLoadout}
               current={listed.current}
               outOfBand={outOfBand.length > 0}
@@ -180,7 +186,9 @@ export default async function ServerLoadoutsPage() {
                 <EmptyState
                   icon={<Layers />}
                   title="No active configuration yet"
-                  description="Save the current server as a loadout, or create one and switch to it — it becomes your server's live configuration."
+                  description={managed
+                    ? "Set the active loadout in beacon.yaml."
+                    : "Save the current server as a loadout, or create one and switch to it — it becomes your server's live configuration."}
                 />
               </CardContent>
             </Card>
@@ -196,7 +204,9 @@ export default async function ServerLoadoutsPage() {
                   <EmptyState
                     icon={<Layers />}
                     title="No other setups"
-                    description="Save the current server or create a loadout to keep a swappable alternate — a creative world, a modded weekend, a vanilla fallback."
+                    description={managed
+                      ? "There are no other saved loadouts."
+                      : "Save the current server or create a loadout to keep a swappable alternate — a creative world, a modded weekend, a vanilla fallback."}
                   />
                 </CardContent>
               </Card>
@@ -207,6 +217,7 @@ export default async function ServerLoadoutsPage() {
                     {others.map((loadout) => (
                       <LoadoutRow
                         key={loadout.id}
+                        readOnly={!!managed}
                         loadout={loadout}
                         current={listed!.current}
                         isActive={false}

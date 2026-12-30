@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ManagedSettingLink } from "@/components/settings-summary";
 import { useFormStatus } from "react-dom";
 import { AlertTriangle, ArrowRight, Cpu, Loader2 } from "lucide-react";
 
@@ -36,6 +37,7 @@ import { Switch } from "@thoughts-on-things/beacon-ui";
 export interface VersionCardModel {
   // The version currently baked into the running container's env.
   containerVersion: string | null;
+  readOnly: boolean;
   // The managed override persisted in sqlite. Falsy = no override yet.
   managedVersion: string | null;
   // Whether the admin-rpc inspect succeeded. False means we can't trust
@@ -115,12 +117,13 @@ export function VersionCard({ model }: { model: VersionCardModel }) {
               <Cpu className="size-4 text-text-faint" /> Minecraft version
             </CardTitle>
             <CardDescription>
-              Change the server to an explicit MC version. The world is
-              preserved; only the container is recreated.
+              {model.readOnly
+                ? "The active loadout sets the Minecraft version."
+                : "Change the server to an explicit Minecraft version while keeping the world."}
             </CardDescription>
           </div>
           <Dialog
-            open={open}
+            open={!model.readOnly && open}
             onOpenChange={(next) => {
               setOpen(next);
               if (!next) {
@@ -132,17 +135,19 @@ export function VersionCard({ model }: { model: VersionCardModel }) {
               }
             }}
           >
-            <DialogTrigger asChild>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={Boolean(disabledReason)}
-                title={disabledReason ?? undefined}
-              >
-                Change version
-                <ArrowRight />
-              </Button>
-            </DialogTrigger>
+            {model.readOnly ? <ManagedSettingLink /> : (
+              <DialogTrigger asChild>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={Boolean(disabledReason)}
+                  title={disabledReason ?? undefined}
+                >
+                  Change version
+                  <ArrowRight />
+                </Button>
+              </DialogTrigger>
+            )}
             <DialogContent>
               <DialogHeader>
                 <DialogTitle className="inline-flex items-center gap-2">

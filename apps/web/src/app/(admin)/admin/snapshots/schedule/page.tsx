@@ -1,3 +1,9 @@
+import { CalendarClock, Megaphone } from "lucide-react";
+import { frequencyLabel, isSubDailyFrequency } from "@beacon/shared/backup-policy-service";
+import { Card, CardContent, CardHeader, CardTitle } from "@thoughts-on-things/beacon-ui";
+import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { SettingsSummary } from "@/components/settings-summary";
+import { formatUtc, retentionSummary } from "../format";
 import { requireAdmin } from "@/lib/auth-guards";
 
 import { ScheduleCard } from "../schedule-card";
@@ -17,6 +23,58 @@ export default async function SnapshotsSchedulePage() {
     loadEngine(me.session.user.id),
     loadRemotes(me.session.user.id),
   ]);
+
+  const managed = managedSection("backups");
+  if (managed) {
+    const { schedule, nextRunAt, lastRunAt, lastStatus, offsiteNextRunAt } = scheduleState;
+    const day = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    return (
+      <div className="space-y-6">
+        <ManagedInGitNotice managed={managed} subject="the snapshot schedule or announcements" />
+        <Card>
+          <CardHeader>
+            <CardTitle className="inline-flex items-center gap-2">
+              <CalendarClock className="size-4 text-text-faint" aria-hidden /> Scheduled snapshots
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SettingsSummary values={{
+              "Automatic snapshots": schedule.enabled,
+              Frequency: frequencyLabel(schedule.frequency),
+              ...(schedule.frequency === "weekly" && { Day: day[schedule.dayOfWeek] }),
+              ...(!isSubDailyFrequency(schedule.frequency) && {
+                Time: `${String(schedule.hourUtc).padStart(2, "0")}:00 UTC`,
+              }),
+              ...(schedule.enabled && nextRunAt && { "Next run": formatUtc(nextRunAt) }),
+              ...(lastRunAt && { "Last run": [formatUtc(lastRunAt), lastStatus].filter(Boolean).join(" · ") }),
+              Retention: retentionSummary(schedule),
+              "Offsite copies": schedule.offsiteEnabled ? frequencyLabel(schedule.offsiteFrequency) : false,
+              ...(schedule.offsiteEnabled && offsiteNextRunAt && { "Next copy": formatUtc(offsiteNextRunAt) }),
+            }} />
+            {schedule.enabled && engine?.engine === "tar" && isSubDailyFrequency(schedule.frequency) ? (
+              <p className="mt-3 text-sm text-warning">
+                Each run creates a full archive. Frequent snapshots can fill your disk quickly.
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="inline-flex items-center gap-2">
+              <Megaphone className="size-4 text-text-faint" aria-hidden /> Announcements
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SettingsSummary values={{
+              "Announce snapshots in-game": announce.enabled,
+              "Start message": announce.startMessage,
+              "Finish message": announce.finishMessage,
+            }} />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

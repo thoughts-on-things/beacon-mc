@@ -18,9 +18,10 @@ import {
 import {
   parseServerModsSelection,
   serverModKey,
+  serializeServerModsSelection,
 } from "@beacon/shared/server-mods-service";
 import { Badge } from "@thoughts-on-things/beacon-ui";
-import { Button } from "@thoughts-on-things/beacon-ui";
+import { Button, CopyButton } from "@thoughts-on-things/beacon-ui";
 import { cn } from "@thoughts-on-things/beacon-ui";
 
 import { formatRelativeTime } from "@/lib/activity-format";
@@ -44,8 +45,8 @@ export function ModUpdatesPanel({
   updates: ModsUpdate[];
   stagedEnv: string;
   noun: { one: string; many: string };
-  onUpdate: (update: ModsUpdate) => void;
-  onUpdateAll: (updates: ModsUpdate[]) => void;
+  onUpdate?: (update: ModsUpdate) => void;
+  onUpdateAll?: (updates: ModsUpdate[]) => void;
 }) {
   // What version each (provider, slug) is staged at right now, so a row
   // flips to "Staged" the instant its upgrade lands in the selection.
@@ -79,6 +80,7 @@ export function ModUpdatesPanel({
     );
   }
 
+  if (!onUpdate && pending.length === 0) return null;
   const allStaged = pending.length === 0;
   return (
     <section className="animate-fade-in rounded-block border border-primary/40 bg-primary/5 shadow-(--shadow-block-md)">
@@ -86,7 +88,7 @@ export function ModUpdatesPanel({
         <div className="flex items-center gap-2.5">
           <span
             className={cn(
-              "grid size-9 place-items-center rounded-block border shadow-(--shadow-block-sm)",
+              "grid size-9 shrink-0 place-items-center rounded-block border shadow-(--shadow-block-sm)",
               allStaged
                 ? "border-success/45 bg-success/15 text-success"
                 : "border-primary/45 bg-primary/15 text-primary",
@@ -108,7 +110,7 @@ export function ModUpdatesPanel({
                 </Badge>
               ) : null}
             </h3>
-            <p className="mt-0.5 text-2xs text-text-faint">
+            <p className="mt-0.5 text-xs text-text-secondary">
               {allStaged
                 ? `All ${appliedCount} update${
                     appliedCount === 1 ? "" : "s"
@@ -116,10 +118,11 @@ export function ModUpdatesPanel({
                 : `${pending.length} ${pending.length === 1 ? noun.one : noun.many} ${
                     pending.length === 1 ? "has" : "have"
                   } a newer build for this server.`}
+              {!onUpdate ? " Copy a new pin into the loadout’s mods list in beacon.yaml." : null}
             </p>
           </div>
         </div>
-        {pending.length > 0 ? (
+        {pending.length > 0 && onUpdateAll ? (
           <Button
             type="button"
             variant="primary"
@@ -138,10 +141,10 @@ export function ModUpdatesPanel({
             <UpdateRow
               key={serverModKey(u)}
               update={u}
-              onUpdate={() => onUpdate(u)}
+              onUpdate={onUpdate ? () => onUpdate(u) : undefined}
             />
           ))}
-          {appliedCount > 0 ? (
+          {onUpdate && appliedCount > 0 ? (
             <li className="px-1 pt-0.5 text-2xs text-text-faint">
               <CheckCircle2 className="mr-1 inline size-3 text-success" aria-hidden />
               {appliedCount} update{appliedCount === 1 ? "" : "s"} already staged
@@ -159,7 +162,7 @@ function UpdateRow({
   onUpdate,
 }: {
   update: ModsUpdate;
-  onUpdate: () => void;
+  onUpdate?: () => void;
 }) {
   const [showChangelog, setShowChangelog] = React.useState(false);
   const hasChangelog = Boolean(update.changelog && update.changelog.trim());
@@ -202,16 +205,29 @@ function UpdateRow({
           </div>
         </div>
 
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          className="w-full shrink-0 sm:w-auto sm:self-start"
-          onClick={onUpdate}
-        >
-          <ArrowUpCircle className="size-4" aria-hidden />
-          Update
-        </Button>
+        {onUpdate ? (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="w-full shrink-0 sm:w-auto sm:self-start"
+            onClick={onUpdate}
+          >
+            <ArrowUpCircle className="size-4" aria-hidden />
+            Update
+          </Button>
+        ) : (
+          <CopyButton
+            label="Copy pin"
+            value={serializeServerModsSelection({
+              entries: [{
+                provider: update.provider,
+                slug: update.slug,
+                versionId: update.toVersionId,
+              }],
+            })}
+          />
+        )}
       </div>
 
       {hasChangelog ? (

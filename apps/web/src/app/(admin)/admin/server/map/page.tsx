@@ -1,8 +1,10 @@
 import { Map as MapIcon } from "lucide-react";
 
-import { MAP_CONFIG_DEFAULTS } from "@beacon/shared/map-config-service";
+import { SettingsSummary } from "@/components/settings-summary";
+import { db } from "@/db/client";
+import { getMapConfig } from "@beacon/shared/map-config-service";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
+import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import {
@@ -22,6 +24,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ServerMapPage() {
   const me = await requireAdmin();
+  const managed = managedSection("map");
   const mapConfig = await loadMapConfig(me.session.user.id);
 
   return (
@@ -35,7 +38,7 @@ export default async function ServerMapPage() {
         title="Map"
         description="Renderer engine and default viewer settings for the embedded live world map."
       />
-      <ManagedInGitNotice sections={["map"]} />
+      <ManagedInGitNotice managed={managed} subject="map settings" />
 
       <Card>
         <CardHeader>
@@ -43,12 +46,13 @@ export default async function ServerMapPage() {
             <MapIcon className="size-4 text-text-faint" /> Live map renderer
           </CardTitle>
           <CardDescription>
-            Tuning here restarts the renderer scheduler, not Minecraft. Players
-            stay connected while map updates resume with the new settings.
+            {managed
+              ? "These settings control how Vantage draws the map and what players see."
+              : "Changing map settings restarts the renderer. Players stay connected."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <MapSettingsPanel current={mapConfig} />
+          {managed ? <MapSummary config={mapConfig} /> : <MapSettingsPanel current={mapConfig} />}
         </CardContent>
       </Card>
     </section>
@@ -67,11 +71,59 @@ async function loadMapConfig(
   } catch (err) {
     const msg = err instanceof RpcError ? err.message : String(err);
     console.warn("[admin] map.getConfig failed:", msg);
+    const saved = getMapConfig(db);
     return {
-      ...MAP_CONFIG_DEFAULTS,
-      vantageVersion: "latest",
+      ...saved,
+      vantageVersion: saved.vantageVersion ?? "latest",
       vantageInstalledVersion: "",
       vantageCustomBinary: false,
     };
   }
+}
+
+function MapSummary({ config }: { config: MapPanelConfig }) {
+  const live = config.mapMode === "live";
+  return (
+    <div className="space-y-4">
+      <SettingsSummary values={{
+        "Serving mode": live ? "Live" : "Scheduled",
+        Dimensions: config.mapDimensions === "all" ? "All dimensions" : "Overworld only",
+        "Live players": config.mapLivePlayers,
+        "Desktop clients": config.mapDesktopClients && !live
+          ? "Unavailable in scheduled mode"
+          : config.mapDesktopClients,
+        [live ? "Save cadence" : "Refresh interval"]: `${config.renderIntervalSeconds} seconds`,
+        "Save before rendering": config.flushBeforeRender,
+        "Vantage version": config.vantageCustomBinary ? "Custom binary" : config.vantageVersion,
+        "Installed version": config.vantageInstalledVersion || "Unknown",
+      }} />
+      <details className="border-t border-border pt-3">
+        <summary className="cursor-pointer text-sm font-medium text-text-secondary">
+          Rendering and viewer settings
+        </summary>
+        <div className="mt-4">
+          <SettingsSummary values={{
+            ...(live && {
+              "Scan interval": `${config.vantageScanIntervalSeconds} seconds`,
+              "Background warm-up": config.vantagePrebake,
+            }),
+            "Memory budget": `${config.vantageMemoryMiB} MiB`,
+            "Render threads": config.renderThreadCount,
+            "Radius": config.vantageRadiusChunks ? `${config.vantageRadiusChunks} chunks` : "Whole world",
+            "Tile size": `${config.vantageTileChunks} chunks`,
+            "Light quality": config.vantageLightQuality,
+            "Biome blend": config.vantageBiomeBlend,
+            "Cave geometry": config.vantageCaveY === null ? "Full geometry" : `Cutoff at Y ${config.vantageCaveY}`,
+            ...(config.mapDimensions === "all" && {
+              "Nether roof cut": config.netherCeiling === null ? "Keep roof" : `Y ${config.netherCeiling}`,
+            }),
+            "Compression level": config.vantageGzipLevel,
+            "Ambient light": config.ambientLight || "Match the dimension",
+            "Flat view": config.defaultFlatView,
+            "Resolution": `${config.defaultResolution}×`,
+          }} />
+        </div>
+      </details>
+    </div>
+  );
 }

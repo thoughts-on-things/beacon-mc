@@ -3,7 +3,7 @@ import { Mic } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
+import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
 import {
   Card,
   CardContent,
@@ -24,6 +24,7 @@ export const dynamic = "force-dynamic";
 // state rather than a broken page.
 export default async function ServerVoicePage() {
   const me = await requireAdmin();
+  const managed = managedSection("loadouts");
   const voice = await loadVoice(me.session.user.id);
 
   return (
@@ -35,9 +36,11 @@ export default async function ServerVoicePage() {
           </>
         }
         title="Voice"
-        description="Positional, in-world voice via Simple Voice Chat. One toggle folds the server mod and the matching client mod into the active loadout, then applies it."
+        description={managed
+          ? "Check proximity voice settings and test the server connection."
+          : "Positional, in-world voice via Simple Voice Chat. One toggle folds the server mod and the matching client mod into the active loadout, then applies it."}
       />
-      <ManagedInGitNotice sections={["loadouts"]} />
+      <ManagedInGitNotice managed={managed} subject="voice chat" />
 
       {voice ? (
         <Card>
@@ -49,13 +52,13 @@ export default async function ServerVoicePage() {
             <CardDescription>
               Beacon installs the server mod and folds the matching client mod
               into your players&apos; install — the launcher adds it
-              automatically. Open the voice UDP port on the host, then tune the
-              server config below.
+              automatically. Voice requires an open UDP port on the host.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <VoiceChatPanel
               voice={voice}
+              readOnly={!!managed}
               operationInFlight={voice.operationInFlight}
             />
           </CardContent>

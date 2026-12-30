@@ -1,5 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 
+import { managedSection } from "@/components/managed-in-git-notice";
 import { requireAdmin } from "@/lib/auth-guards";
 import { PageHeader } from "@/components/app-chrome";
 import { loadSecurityConsole } from "./_data";
@@ -26,7 +27,7 @@ export default async function ServerSecurityPage() {
         title="Security"
         description="Your defenses at a glance — who can get in, what's exposed to the internet, and the tools to shut out abuse."
       />
-      <SecurityConsole data={data} />
+      <SecurityConsole data={data} stealthManaged={!!managedSection("loadouts")} />
     </section>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { user as userTable } from "@beacon/shared/db";
 import { loaderRuntime, resolveEffectiveLoader } from "@beacon/shared/server-loader";
 import { db } from "@/db/client";
+import { managedSection } from "@/components/managed-in-git-notice";
 import { requireAdmin } from "@/lib/auth-guards";
 import {
   listRecentOperations,
@@ -55,6 +56,7 @@ export default async function ServerActivityPage() {
   const loader = resolveEffectiveLoader(managedEnv.overrides, managedEnv.containerEnv);
   const fixedVersion = loaderRuntime(loader).fixedMinecraftVersion;
   const versionModel: VersionCardModel = {
+    readOnly: !!managedSection("loadouts"),
     containerVersion: managedEnv.containerEnv["VERSION"] ?? null,
     managedVersion: managedEnv.overrides["VERSION"] ?? null,
     containerAvailable: managedEnv.containerAvailable,

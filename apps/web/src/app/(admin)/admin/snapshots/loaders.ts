@@ -6,10 +6,11 @@ import "server-only";
 
 import type { RedactedRemote } from "@beacon/shared/backup-remotes-service";
 import {
-  DEFAULT_BACKUP_ANNOUNCE,
-  DEFAULT_BACKUP_SCHEDULE,
+  getBackupAnnounce,
+  getBackupSchedule,
 } from "@beacon/shared/backup-policy-service";
-import { DEFAULT_BACKUP_CAPTURE_CONFIG } from "@beacon/shared/backup-capture-service";
+import { db } from "@/db/client";
+import { getBackupCaptureConfig } from "@beacon/shared/backup-capture-service";
 import type { VerbOutput } from "@beacon/shared/rpc";
 import { rpc, RpcError } from "@/lib/rpc";
 import type { ScheduleState } from "@/lib/actions/snapshot-schedule";
@@ -76,7 +77,7 @@ export async function loadCapture(
       { userId: actingUserId, requestId: crypto.randomUUID() },
     );
   } catch {
-    return DEFAULT_BACKUP_CAPTURE_CONFIG;
+    return getBackupCaptureConfig(db);
   }
 }
 
@@ -105,7 +106,7 @@ export async function loadSchedule(
     );
   } catch {
     return {
-      schedule: DEFAULT_BACKUP_SCHEDULE,
+      schedule: getBackupSchedule(db),
       lastRunAt: null,
       lastStatus: null,
       nextRunAt: null,
@@ -125,6 +126,6 @@ export async function loadAnnounce(actingUserId: string) {
   } catch (err) {
     const msg = err instanceof RpcError ? err.message : String(err);
     console.warn("[admin] snapshot.announce.get failed:", msg);
-    return DEFAULT_BACKUP_ANNOUNCE;
+    return getBackupAnnounce(db);
   }
 }

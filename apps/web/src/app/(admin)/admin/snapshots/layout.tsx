@@ -4,7 +4,6 @@ import { Archive } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { readRunningOperation } from "@/lib/operations";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
 import { SnapshotsSubNav } from "./snapshots-subnav";
 import { SnapshotNowButton } from "./snapshot-now-button";
 
@@ -39,7 +38,6 @@ export default async function SnapshotsLayout({
             {/* Config-only snapshot: instant, zero downtime */}
             <SnapshotNowButton
               kind="config"
-              label="Save config"
               disabledReason={operationDisabledReason}
             />
             {/* Full snapshot: world + config */}
@@ -51,7 +49,6 @@ export default async function SnapshotsLayout({
           </div>
         }
       />
-      <ManagedInGitNotice sections={["backups"]} />
       <SnapshotsSubNav />
       {children}
     </section>

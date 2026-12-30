@@ -26,9 +26,11 @@ const ASPECT_LABEL: Record<Aspect, { one: string; verb: string }> = {
 export function LoadoutDriftBanner({
   listed,
   aspect,
+  readOnly,
 }: {
   listed: LoadoutsListResult | null;
   aspect: Aspect;
+  readOnly: boolean;
 }) {
   if (!listed?.activeLoadoutId) return null;
   const loadout = listed.loadouts.find(
@@ -65,8 +67,10 @@ export function LoadoutDriftBanner({
             <span className="font-display text-foreground">
               {loadout.name}
             </span>{" "}
-            hasn&apos;t been applied to the running server yet. Apply it from
-            the loadouts page, or switch to a different loadout.
+            hasn&apos;t been applied to the running server yet.{" "}
+            {readOnly
+              ? "Check the active loadout in beacon.yaml and apply the file."
+              : "Apply it from the loadouts page, or switch to a different loadout."}
           </p>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { Archive, BookMarked, CloudDownload } from "lucide-react";
 
+import { managedSection } from "@/components/managed-in-git-notice";
 import { requireAdmin } from "@/lib/auth-guards";
 import {
   Button,
@@ -47,6 +48,7 @@ export default async function SnapshotsLibraryPage() {
       {/* First-run setup checklist: self-hides once snapshots + an offsite copy
           are set up (or the admin dismisses it). */}
       <SnapshotsOnboarding
+        scheduleManaged={!!managedSection("backups")}
         scheduleEnabled={scheduleState.schedule.enabled}
         hasRemotes={remotes.length > 0}
       />

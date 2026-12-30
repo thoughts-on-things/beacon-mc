@@ -3,7 +3,7 @@ import { Gamepad2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth-guards";
 import { rpc, RpcError } from "@/lib/rpc";
 import { PageHeader } from "@/components/app-chrome";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
+import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
 import {
   Card,
   CardContent,
@@ -23,6 +23,7 @@ export const dynamic = "force-dynamic";
 // fetches the first-paint state; a failed read shows an empty state.
 export default async function ServerBedrockPage() {
   const me = await requireAdmin();
+  const managed = managedSection("loadouts");
   const bedrock = await loadBedrock(me.session.user.id);
 
   return (
@@ -34,9 +35,11 @@ export default async function ServerBedrockPage() {
           </>
         }
         title="Bedrock"
-        description="Let Bedrock Edition players on phones, Windows and consoles join this Java server. One toggle installs Geyser and Floodgate and applies it."
+        description={managed
+          ? "Check crossplay status and connection details for Bedrock Edition players."
+          : "Let Bedrock Edition players on phones, Windows and consoles join this Java server. One toggle installs Geyser and Floodgate and applies it."}
       />
-      <ManagedInGitNotice sections={["loadouts"]} />
+      <ManagedInGitNotice managed={managed} subject="Bedrock crossplay" />
 
       {bedrock ? (
         <Card>
@@ -52,7 +55,7 @@ export default async function ServerBedrockPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <BedrockCrossplayPanel bedrock={bedrock} />
+            <BedrockCrossplayPanel bedrock={bedrock} readOnly={!!managed} />
           </CardContent>
         </Card>
       ) : (

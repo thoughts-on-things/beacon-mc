@@ -57,10 +57,12 @@ export type WorldRowModel = {
 export function WorldRow({
   world,
   activeName,
+  canActivate,
   downloadable,
 }: {
   world: WorldRowModel;
   activeName: string;
+  canActivate: boolean;
   downloadable: boolean;
 }) {
   return (
@@ -162,13 +164,13 @@ export function WorldRow({
           <Badge tone="primary" size="sm" className="inline-flex items-center gap-1">
             <CircleDot className="size-3" aria-hidden /> Live
           </Badge>
-        ) : (
+        ) : canActivate ? (
           <ActivateWorldButton
             name={world.name}
             activeName={activeName}
             staged={world.status === "staged"}
           />
-        )}
+        ) : null}
         <RowMoreMenu world={world} downloadable={downloadable} />
       </div>
     </li>

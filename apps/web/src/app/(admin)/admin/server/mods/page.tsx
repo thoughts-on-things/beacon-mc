@@ -6,7 +6,7 @@ import { rpc } from "@/lib/rpc";
 import { getServerInfo } from "@/lib/server-info";
 import { PageHeader } from "@/components/app-chrome";
 import { LoadoutDriftBanner } from "@/components/loadout-drift-banner";
-import { ManagedInGitNotice } from "@/components/managed-in-git-notice";
+import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
 import { Card, CardContent } from "@thoughts-on-things/beacon-ui";
 import { EmptyState } from "@thoughts-on-things/beacon-ui";
 
@@ -23,6 +23,7 @@ export default async function ServerModsPage({
   searchParams: Promise<{ loadout?: string | string[] }>;
 }) {
   const me = await requireAdmin();
+  const managed = managedSection("loadouts");
   const requestId = randomUUID();
   const sp = await searchParams;
   const wantLoadout = typeof sp.loadout === "string" ? sp.loadout : undefined;
@@ -40,7 +41,8 @@ export default async function ServerModsPage({
   if (!loadouts || !managedEnv) {
     return (
       <section>
-        <ModsHeader />
+        <ModsHeader readOnly={!!managed} />
+        <ManagedInGitNotice managed={managed} subject="server mods or client packs" />
         <Card>
           <CardContent className="py-8">
             <EmptyState
@@ -88,13 +90,15 @@ export default async function ServerModsPage({
 
   return (
     <section>
-      <ModsHeader />
+      <ModsHeader readOnly={!!managed} />
 
-      <ManagedInGitNotice sections={["loadouts"]} />
-      <LoadoutDriftBanner listed={loadouts} aspect="mods" />
+      <ManagedInGitNotice managed={managed} subject="server mods or client packs" />
+      <LoadoutDriftBanner listed={loadouts} aspect="mods" readOnly={!!managed} />
 
       <div className="mt-4">
         <ModsHub
+          key={managed ? "view" : "edit"}
+          readOnly={!!managed}
           caller={{ userId: me.session.user.id }}
           loadouts={loadouts.loadouts}
           activeLoadoutId={activeId}
@@ -116,7 +120,7 @@ export default async function ServerModsPage({
   );
 }
 
-function ModsHeader() {
+function ModsHeader({ readOnly }: { readOnly: boolean }) {
   return (
     <PageHeader
       eyebrow={
@@ -125,7 +129,11 @@ function ModsHeader() {
         </>
       }
       title="Mods"
-      description="The home for every loadout's mods. Pick a loadout, curate its server mods and client pack, then save — applying reconciles the running server."
+      description={
+        readOnly
+          ? "Choose a loadout to see its server mods, available updates and client pack."
+          : "The home for every loadout's mods. Pick a loadout, curate its server mods and client pack, then save — applying reconciles the running server."
+      }
     />
   );
 }

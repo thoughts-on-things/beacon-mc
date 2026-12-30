@@ -16,7 +16,13 @@ type BedrockState = VerbOutput<"bedrock.get">;
 
 const GEYSER_LINK_URL = "https://link.geysermc.org/";
 
-export function BedrockCrossplayPanel({ bedrock }: { bedrock: BedrockState }) {
+export function BedrockCrossplayPanel({
+  bedrock,
+  readOnly,
+}: {
+  bedrock: BedrockState;
+  readOnly: boolean;
+}) {
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [target, setTarget] = React.useState(bedrock.enabled);
   const [delaySeconds, setDelaySeconds] = React.useState("30");
@@ -31,7 +37,7 @@ export function BedrockCrossplayPanel({ bedrock }: { bedrock: BedrockState }) {
     label: string;
     tone: React.ComponentProps<typeof StatusDot>["tone"];
   } =
-    bedrock.operationInFlight || pendingApply
+    !readOnly && (bedrock.operationInFlight || pendingApply)
       ? { label: "Applying", tone: "warning" }
       : bedrock.enabled
         ? { label: "Enabled", tone: "online" }
@@ -88,17 +94,25 @@ export function BedrockCrossplayPanel({ bedrock }: { bedrock: BedrockState }) {
             signed-chat enforcement is off so Bedrock players can chat.
           </p>
         </div>
-        <Switch
-          checked={bedrock.enabled}
-          onCheckedChange={requestToggle}
-          disabled={toggleDisabled}
-          aria-label={
-            bedrock.enabled
-              ? "Disable Bedrock crossplay"
-              : "Enable Bedrock crossplay"
-          }
-        />
+        {!readOnly ? (
+          <Switch
+            checked={bedrock.enabled}
+            onCheckedChange={requestToggle}
+            disabled={toggleDisabled}
+            aria-label={
+              bedrock.enabled
+                ? "Disable Bedrock crossplay"
+                : "Enable Bedrock crossplay"
+            }
+          />
+        ) : null}
       </div>
+
+      {readOnly && pendingApply ? (
+        <p className="text-sm text-warning">
+          The running server differs from the saved loadout.
+        </p>
+      ) : null}
 
       {!bedrock.compatible ? (
         <p
@@ -205,7 +219,7 @@ export function BedrockCrossplayPanel({ bedrock }: { bedrock: BedrockState }) {
       ) : null}
 
       <FeatureApplyDialog
-        open={confirmOpen}
+        open={!readOnly && confirmOpen}
         onOpenChange={(next) => {
           setConfirmOpen(next);
           if (!next) setTarget(bedrock.enabled);

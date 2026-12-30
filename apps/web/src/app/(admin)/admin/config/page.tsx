@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 const SECTION_LABEL: Record<string, string> = {
   loadouts: "Loadouts, mods and server settings",
-  backups: "Backup schedule and announcements",
+  backups: "Backup schedule, announcements and contents",
   map: "Map settings",
   chat: "Chat announcer",
 };

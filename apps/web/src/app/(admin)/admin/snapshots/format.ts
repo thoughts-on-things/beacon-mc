@@ -1,3 +1,5 @@
+import type { BackupSchedule } from "@beacon/shared/backup-policy-service";
+
 // Shared formatting for the snapshots surface. Pure (no "use client") so both
 // the server-rendered overview strip and the client rows/dialogs can import it.
 
@@ -49,4 +51,21 @@ export function formatDayHeading(ms: number): string {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+// Plain-language read of the retention policy so 96-snapshots-a-day stays
+// understandable. Mirrors the keep-last + GFS tiers.
+export function retentionSummary(s: BackupSchedule): string {
+  const parts: string[] = [];
+  if (s.retentionLimit > 0) parts.push(`the newest ${s.retentionLimit}`);
+  if (s.keepHourly > 0) parts.push(`${s.keepHourly} hourly`);
+  if (s.keepDaily > 0) parts.push(`${s.keepDaily} daily`);
+  if (s.keepWeekly > 0) parts.push(`${s.keepWeekly} weekly`);
+  if (s.keepMonthly > 0) parts.push(`${s.keepMonthly} monthly`);
+  if (parts.length === 0) return "Keeps every snapshot — nothing is pruned.";
+  const list =
+    parts.length === 1
+      ? parts[0]
+      : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return `Keeps ${list}; older snapshots are pruned after each run.`;
 }

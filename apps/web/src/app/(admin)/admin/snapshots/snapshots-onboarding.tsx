@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 
+import { ManagedSettingLink } from "@/components/settings-summary";
 import { saveSchedule } from "@/lib/actions/snapshot-schedule";
 import { DEFAULT_BACKUP_SCHEDULE } from "@beacon/shared/backup-policy-service";
 import { Button } from "@thoughts-on-things/beacon-ui";
@@ -56,9 +57,11 @@ function dismissOnboarding(): void {
 // admin dismisses it). It never auto-enables anything; a fresh install runs no
 // surprise backup.
 export function SnapshotsOnboarding({
+  scheduleManaged,
   scheduleEnabled,
   hasRemotes,
 }: {
+  scheduleManaged: boolean;
   scheduleEnabled: boolean;
   hasRemotes: boolean;
 }) {
@@ -71,7 +74,7 @@ export function SnapshotsOnboarding({
   const [error, setError] = React.useState<string | null>(null);
 
   // Nothing left to guide once both steps are done.
-  if (dismissed || (scheduleEnabled && hasRemotes)) return null;
+  if (dismissed || ((scheduleEnabled || scheduleManaged) && hasRemotes)) return null;
 
   const enable = () => {
     setError(null);
@@ -121,16 +124,18 @@ export function SnapshotsOnboarding({
           <Step
             index={1}
             done={scheduleEnabled}
-            title="Daily snapshots"
-            description="Save-safe, at 04:00 UTC, keeping the last 7. Restore in a couple of clicks."
-            action={
+            title={scheduleManaged ? "Automatic snapshots" : "Daily snapshots"}
+            description={scheduleManaged
+              ? (scheduleEnabled ? "The schedule is set in beacon.yaml." : "The schedule is off in beacon.yaml.")
+              : "Save-safe, at 04:00 UTC, keeping the last 7. Restore in a couple of clicks."}
+            action={scheduleManaged ? <ManagedSettingLink /> : (
               <Button onClick={enable} disabled={enabling} size="sm">
                 {enabling ? (
                   <Loader2 className="animate-(--animate-block-spin)" />
                 ) : null}
                 Turn on
               </Button>
-            }
+            )}
           />
           <Step
             index={2}

@@ -7,6 +7,7 @@
 // invent numbers.
 
 import * as React from "react";
+import { ManagedSettingLink } from "@/components/settings-summary";
 import Link from "next/link";
 import {
   Activity,
@@ -793,7 +794,13 @@ export function CpuPanel({
  * Modrinth. */
 const SPARK_DURATIONS = [10, 15, 30] as const;
 
-export function SparkProfilerPanel({ spark }: { spark: SparkStatus | null }) {
+export function SparkProfilerPanel({
+  spark,
+  readOnly,
+}: {
+  spark: SparkStatus | null;
+  readOnly: boolean;
+}) {
   const [seconds, setSeconds] = React.useState<number>(15);
   const [running, setRunning] = React.useState(false);
   const [result, setResult] = React.useState<SparkProfileResult | null>(null);
@@ -869,6 +876,13 @@ export function SparkProfilerPanel({ spark }: { spark: SparkStatus | null }) {
           {spark.reason ??
             `This server runs ${spark.loaderLabel}, which has no plugin or mod surface.`}
         </GateNote>
+      ) : spark.manageable && readOnly && !spark.ready ? (
+        <div className="space-y-2">
+          <p className="text-sm text-text-secondary">
+            To run a CPU profile, add spark to the active loadout in beacon.yaml and apply it.
+          </p>
+          <ManagedSettingLink />
+        </div>
       ) : spark.manageable && !spark.ready ? (
         // Mod loader, spark not in the loadout yet → add it (pinned) + apply.
         <div className="flex flex-col gap-3">
@@ -945,8 +959,9 @@ export function SparkProfilerPanel({ spark }: { spark: SparkStatus | null }) {
           </p>
           {spark.manageable && !spark.applied && (
             <p className="rounded-block border border-warning/40 bg-warning/5 px-3 py-2 text-2xs text-warning">
-              spark is in your loadout but not on the running server yet — apply it on Server → Mods
-              before profiling.
+              {readOnly
+                ? "Apply beacon.yaml to load spark on the server before profiling."
+                : "spark is in your loadout but not on the running server yet — apply it on Server → Mods before profiling."}
             </p>
           )}
           {!spark.manageable && (
@@ -999,7 +1014,8 @@ export function SparkProfilerPanel({ spark }: { spark: SparkStatus | null }) {
           {/* Removal lives here only when Beacon owns spark (a mod loader's
               loadout mod). On the plugin family spark is bundled/manual, so
               there's nothing for Beacon to remove. */}
-          {spark.manageable && (
+          {spark.manageable && readOnly && <ManagedSettingLink />}
+          {spark.manageable && !readOnly && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-2.5">
               {toggleQueued === "removed" ? (
                 <p className="text-2xs text-warning">

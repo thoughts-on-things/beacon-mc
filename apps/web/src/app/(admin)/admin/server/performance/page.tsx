@@ -1,5 +1,6 @@
 import { Gauge } from "lucide-react";
 
+import { managedSection } from "@/components/managed-in-git-notice";
 import { requireAdmin } from "@/lib/auth-guards";
 import { PageHeader } from "@/components/app-chrome";
 import { loadPerformanceConsole } from "./_data";
@@ -28,7 +29,7 @@ export default async function ServerPerformancePage() {
         title="Performance"
         description="Live tick health, container resources, and persisted history — sampled from the server itself and the Docker socket."
       />
-      <PerformanceConsole data={data} />
+      <PerformanceConsole data={data} loadoutsManaged={!!managedSection("loadouts")} />
     </section>
   );
 }

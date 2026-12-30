@@ -112,10 +112,9 @@ function CreateWorldForm({ onClose }: { onClose: () => void }) {
         </DialogTitle>
         <DialogDescription>
           Records the world&apos;s generation settings — seed, type, and the
-          flags baked in at first boot — without touching disk. Activate it
-          later from the library row and Paper generates the world. Live rules
-          like difficulty and gamemode are server-wide and live in Server
-          config, not here.
+          flags baked in at first boot — without touching disk. The server
+          generates the world when it becomes active. Gameplay rules like
+          difficulty and game mode come from the loadout.
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={handleSubmit} className="space-y-4">

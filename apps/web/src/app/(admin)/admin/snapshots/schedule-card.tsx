@@ -20,6 +20,7 @@ import {
   type BackupFrequency,
   type BackupSchedule,
 } from "@beacon/shared/backup-policy-service";
+import { retentionSummary } from "./format";
 import { saveSchedule, type ScheduleState } from "@/lib/actions/snapshot-schedule";
 import type { EngineConfig } from "@/lib/actions/snapshot-engine";
 import { Badge, cn } from "@thoughts-on-things/beacon-ui";
@@ -88,23 +89,6 @@ function cadenceVolume(freq: BackupFrequency): string {
   if (freq === "weekly") return "≈ 1 snapshot per week";
   if (freq === "daily") return "≈ 1 snapshot per day";
   return `≈ ${Math.round(snapshotsPerDay(freq))} snapshots per day`;
-}
-
-// Plain-language read of the retention policy so 96-snapshots-a-day stays
-// understandable. Mirrors the keep-last + GFS tiers.
-function retentionSummary(s: BackupSchedule): string {
-  const parts: string[] = [];
-  if (s.retentionLimit > 0) parts.push(`the newest ${s.retentionLimit}`);
-  if (s.keepHourly > 0) parts.push(`${s.keepHourly} hourly`);
-  if (s.keepDaily > 0) parts.push(`${s.keepDaily} daily`);
-  if (s.keepWeekly > 0) parts.push(`${s.keepWeekly} weekly`);
-  if (s.keepMonthly > 0) parts.push(`${s.keepMonthly} monthly`);
-  if (parts.length === 0) return "Keeps every snapshot — nothing is pruned.";
-  const list =
-    parts.length === 1
-      ? parts[0]
-      : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  return `Keeps ${list}; older snapshots are pruned after each run.`;
 }
 
 // Sensible retention for a cadence, applied by the "Use recommended" hint. Fast

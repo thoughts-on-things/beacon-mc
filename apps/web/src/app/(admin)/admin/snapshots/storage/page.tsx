@@ -1,3 +1,7 @@
+import { Layers } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@thoughts-on-things/beacon-ui";
+import { ManagedInGitNotice, managedSection } from "@/components/managed-in-git-notice";
+import { SettingsSummary } from "@/components/settings-summary";
 import { requireAdmin } from "@/lib/auth-guards";
 import { REGENERABLE_CACHE_RULES } from "@beacon/shared/backup-capture-service";
 
@@ -13,6 +17,7 @@ export const dynamic = "force-dynamic";
 // the offsite copies plus the recovery path back from them.
 export default async function SnapshotsStoragePage() {
   const me = await requireAdmin();
+  const managed = managedSection("backups");
 
   const [engine, capture, remotes] = await Promise.all([
     loadEngine(me.session.user.id),
@@ -23,14 +28,33 @@ export default async function SnapshotsStoragePage() {
   return (
     <div className="space-y-6">
       {engine ? <StorageCard engine={engine} /> : null}
-      <CaptureCard
-        capture={capture}
-        rules={REGENERABLE_CACHE_RULES.map((r) => ({
-          id: r.id,
-          label: r.label,
-          description: r.description,
-        }))}
-      />
+      {managed ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="inline-flex items-center gap-2">
+              <Layers className="size-4 text-text-faint" aria-hidden /> Snapshot contents
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ManagedInGitNotice managed={managed} subject="what snapshots include" />
+            <SettingsSummary values={{
+              "Skip regenerable caches": capture.skipRegenerableCaches,
+              ...(capture.skipRegenerableCaches && {
+                Excluded: REGENERABLE_CACHE_RULES.map((rule) => rule.label).join(", "),
+              }),
+            }} />
+          </CardContent>
+        </Card>
+      ) : (
+        <CaptureCard
+          capture={capture}
+          rules={REGENERABLE_CACHE_RULES.map((r) => ({
+            id: r.id,
+            label: r.label,
+            description: r.description,
+          }))}
+        />
+      )}
       <RemoteStorageCard remotes={remotes} />
     </div>
   );
