@@ -1,4 +1,5 @@
-// Pure helpers for Beacon's managed Bedrock crossplay (Geyser + Floodgate).
+// Pure helpers for Beacon's managed Bedrock crossplay (Geyser + Floodgate, with
+// ViaVersion underneath).
 // No `node:*` / drizzle imports so this ships in the browser bundle too.
 //
 // Crossplay lets Bedrock Edition clients (phones, Windows, consoles) join the
@@ -9,7 +10,7 @@
 //
 // The toggle is a Beacon-internal pseudo-key on the active loadout's env
 // (stripped from the container env like BEACON_JAVA_VERSION). At recreate it
-// becomes two download URLs appended to itzg's `PLUGINS` list. Floodgate's
+// becomes download URLs appended to itzg's `PLUGINS` list. Floodgate's
 // Paper build isn't published on Modrinth, so both jars come from GeyserMC's
 // own download API, which keeps the pair from the same source and in step.
 // With Floodgate on the same server Geyser selects Floodgate auth by itself,
@@ -37,10 +38,14 @@ export const BEDROCK_CROSSPLAY_PLUGIN_URLS = [
   FLOODGATE_PLUGIN_URL,
 ] as const;
 
-// The oldest Java release the latest Geyser build accepts. Geyser tracks only
-// current Java releases and needs ViaVersion to reach older servers, which
-// Beacon doesn't manage, so crossplay is refused below this. Bump it with the
-// Minecraft version Beacon defaults to.
+// Geyser speaks only the newest Java release, usually weeks before Paper has a
+// stable build of it. ViaVersion lets it (and Java players who already updated)
+// join a server that's behind, so crossplay always installs it. Its jar names
+// carry the version, so admin-rpc looks up the newest release at recreate.
+export const VIAVERSION_REPO = "ViaVersion/ViaVersion";
+
+// The oldest Minecraft version Beacon offers crossplay on. ViaVersion reaches
+// further back, but Beacon doesn't test crossplay there.
 export const GEYSER_MIN_JAVA_VERSION = "26.3";
 
 /**
@@ -62,7 +67,7 @@ export function bedrockCrossplayBlocker(
     ? compareMinecraftReleaseVersions(version, GEYSER_MIN_JAVA_VERSION)
     : null;
   return cmp !== null && cmp < 0
-    ? `Bedrock crossplay needs Minecraft ${GEYSER_MIN_JAVA_VERSION} or newer: Geyser only supports current Java releases.`
+    ? `Bedrock crossplay needs Minecraft ${GEYSER_MIN_JAVA_VERSION} or newer.`
     : null;
 }
 

@@ -45,7 +45,7 @@ export function Fact({
       </dt>
       <dd
         className={cn(
-          "mt-0.5 truncate text-sm text-foreground",
+          "mt-0.5 break-words text-sm text-foreground",
           mono && "font-mono text-xs",
         )}
         title={value}

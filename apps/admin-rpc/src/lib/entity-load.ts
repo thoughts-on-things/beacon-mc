@@ -15,6 +15,7 @@
 // Loaded *chunks* have no loader-agnostic command (forceload only reports
 // force-loaded chunks), so `chunksLoaded` stays null — that one needs spark.
 
+import { parseGameRuleReply } from "@beacon/shared/game-rules";
 import type {
   WorldLoadDimension,
   WorldLoadSnapshot,
@@ -57,19 +58,23 @@ export function parseScore(raw: string): number | null {
 // It silences the spam first: the mutating commands below (`scoreboard players
 // set`, `execute … store result score`) are echoed to every online operator —
 // and to the server log — as `[Rcon: …]` lines while the vanilla
-// `logAdminCommands` gamerule is on (its default). Because this counter fires
+// `log_admin_commands` gamerule is on (its default). Because this counter fires
 // every ~30s, that reads as constant console spam to anyone playing. Turning the
 // gamerule off is itself silent: the command updates the rule before it would
 // broadcast, so the rule that gates the echo is already off by the time it would
 // echo. We run it *before* the objective-add so a fresh world stays quiet there
-// too. This does not touch `sendCommandFeedback`, so the console *reply* we parse
+// too. This does not touch `send_command_feedback`, so the console *reply* we parse
 // the counts out of is unaffected.
 //
 // Then the objective: the add command returns "already exists" text (a
 // non-broadcast failure, not an exception) when present; it only throws if the server
 // itself is unreachable, which the caller uses to decide whether to retry.
 export async function ensureEntityObjective(exec: CommandRunner): Promise<void> {
-  await exec("gamerule logAdminCommands false");
+  // Named `logAdminCommands` before 1.21.11; the wrong name is a harmless error.
+  const reply = await exec("gamerule log_admin_commands false");
+  if (parseGameRuleReply(reply) === null) {
+    await exec("gamerule logAdminCommands false");
+  }
   await exec(`scoreboard objectives add ${OBJECTIVE} dummy`);
 }
 

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { serve } from "@hono/node-server";
@@ -91,7 +92,7 @@ import {
 } from "@beacon/shared/worlds-service";
 import { migrateSettingsData } from "@beacon/shared/settings-data-migration";
 import { getManagedEnv } from "@beacon/shared/managed-env-service";
-import { getLoadout } from "@beacon/shared/loadouts-service";
+import { getActiveLoadoutId, getLoadout } from "@beacon/shared/loadouts-service";
 import {
   parseServerModsSelection,
   serializeServerModsEnv,
@@ -101,7 +102,10 @@ import {
   adminExists,
   provisionAdminClaim,
 } from "@beacon/shared/admin-claim-service";
+import type { SnapshotTrigger } from "@beacon/shared/snapshot-manifest";
 import { requireEnv } from "@beacon/shared/util";
+import { getLiveContainerEnv } from "./lib/live-container-env.js";
+import { changesMinecraftVersion } from "./lib/recreate-snapshot.js";
 import { proxyVantageArtifact } from "./lib/vantage-proxy.js";
 import { bindCustomModsDb } from "./lib/custom-mod-provider.js";
 
@@ -273,7 +277,45 @@ const executor = new OperationsExecutor(db, {
     "lifecycle.restart": lifecycleRestartHandler,
     "lifecycle.stop": lifecycleStopHandler,
     "lifecycle.start": lifecycleStartHandler,
-    "lifecycle.recreate": lifecycleRecreateHandler,
+    "lifecycle.recreate": async (ctx) => {
+      const args = (ctx.args ?? {}) as {
+        envOverrides?: Record<string, string>;
+        delaySeconds?: number;
+        warningMessage?: string;
+        /** Set by verbs whose change adds or removes a plugin or mod. */
+        snapshotTrigger?: SnapshotTrigger;
+        reconcileToAppliedEnv?: boolean;
+      };
+      // The self-heal path goes back to what was last applied, not to edits
+      // still waiting in the loadout.
+      const activeId = args.reconcileToAppliedEnv
+        ? null
+        : getActiveLoadoutId(ctx.db);
+      const desiredEnv =
+        (activeId ? getLoadout(ctx.db, activeId)?.env : null) ??
+        getManagedEnv(ctx.db);
+      const trigger = changesMinecraftVersion(
+        (await getLiveContainerEnv()).VERSION,
+        args.envOverrides?.VERSION || desiredEnv.VERSION,
+      )
+        ? "pre-version-change"
+        : args.snapshotTrigger;
+      // Before a first successful boot there's no world to lose, and changing
+      // the version may be how the operator gets there.
+      const world = `${mcDataDir}/${resolveActiveWorldName(getManagedEnv(ctx.db))}`;
+      if (!trigger || !existsSync(world)) return lifecycleRecreateHandler(ctx);
+
+      await runWarningPhase(ctx, args, "recreate");
+      ctx.phase("backup", 0.02);
+      ctx.log("info", "creating world snapshot before recreating the server");
+      const backup = await backupCreateHandler({ ...ctx, args: { kind: "full", trigger } });
+      // This op already warned, so the inner recreate must not wait again.
+      const recreate = await lifecycleRecreateHandler({
+        ...ctx,
+        args: { ...args, delaySeconds: undefined, warningMessage: undefined },
+      });
+      return { backup, recreate };
+    },
     "snapshot.create": backupCreateHandler,
     "snapshot.restore": snapshotRestoreHandler,
     "snapshot.offsiteSync": offsiteSyncHandler,

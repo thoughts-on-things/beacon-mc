@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getLoaderById, type ServerLoader } from "@beacon/shared/server-loader";
-import { checkLoaderCompat, neoForgeBuildPrefix, type FetchJson } from "./loader-compat.js";
+import { checkLoaderCompat, listLoaderVersions, neoForgeBuildPrefix, type FetchJson } from "./loader-compat.js";
 
 function loader(id: string): ServerLoader {
   const l = getLoaderById(id);
@@ -19,17 +19,15 @@ const throwingFetch: FetchJson = async () => {
   throw new Error("network down");
 };
 
-test("non-mod loaders are always compatible: no metadata fetch", async () => {
+test("vanilla is always compatible: no metadata fetch", async () => {
   let called = false;
   const fetchJson: FetchJson = async () => {
     called = true;
     return [];
   };
-  for (const id of ["vanilla", "paper", "purpur", "folia"]) {
-    const r = await checkLoaderCompat(loader(id), "26.1.2", { fetchJson });
-    assert.equal(r.status, "compatible");
-  }
-  assert.equal(called, false, "should not hit the network for non-mod loaders");
+  const r = await checkLoaderCompat(loader("vanilla"), "26.1.2", { fetchJson });
+  assert.equal(r.status, "compatible");
+  assert.equal(called, false, "should not hit the network for vanilla");
 });
 
 test("an unpinned Minecraft version yields unknown: can't pre-check 'latest'", async () => {
@@ -213,4 +211,48 @@ test("an unexpected response shape yields unknown: not a false negative", async 
     fetchJson: staticFetch({ promos: null }),
   });
   assert.equal(forge.status, "unknown");
+});
+
+test("Paper builds are graded by channel", async () => {
+  const check = (body: unknown) =>
+    checkLoaderCompat(loader("paper"), "26.4.1", { fetchJson: staticFetch(body) });
+  assert.equal((await check({ id: 277, channel: "STABLE" })).status, "compatible");
+  assert.equal((await check({ id: 94, channel: "BETA" })).status, "prerelease");
+  assert.equal((await check(null)).status, "incompatible"); // 404
+  assert.equal((await check({})).status, "unknown");
+});
+
+test("Purpur versions past the current stable one are pre-releases", async () => {
+  const fetchJson = staticFetch({
+    metadata: { current: "26.3" },
+    versions: ["26.2", "26.3", "26.4.1"],
+  });
+  const status = async (v: string) =>
+    (await checkLoaderCompat(loader("purpur"), v, { fetchJson })).status;
+  assert.equal(await status("26.3"), "compatible");
+  assert.equal(await status("26.4.1"), "prerelease");
+  assert.equal(await status("26.5"), "incompatible");
+});
+
+test("listLoaderVersions recommends the newest release with a stable build", async () => {
+  const manifest = {
+    versions: [
+      { id: "27.1-snapshot-1", type: "snapshot" },
+      ...["26.4.1", "26.4", "26.3", "26.2"].map((id) => ({ id, type: "release" })),
+    ],
+  };
+  const fetchJson: FetchJson = async (url) => {
+    if (url.includes("version_manifest")) return manifest;
+    if (url.includes("/26.4.1/")) return { channel: "BETA" };
+    if (url.includes("/26.4/")) return null;
+    return { channel: "STABLE" };
+  };
+  const r = await listLoaderVersions(loader("paper"), { fetchJson });
+  assert.deepEqual(r.releases, ["26.4.1", "26.4", "26.3", "26.2"]);
+  assert.equal(r.recommended, "26.3");
+  assert.deepEqual(r.newer.map((n) => n.version), ["26.4.1", "26.4"]);
+  assert.match(r.newer[0]!.note, /beta builds/);
+
+  const offline = await listLoaderVersions(loader("paper"), { fetchJson: throwingFetch });
+  assert.deepEqual(offline, { releases: [], recommended: null, newer: [] });
 });

@@ -56,6 +56,9 @@ export interface ServerSettingDescriptor {
   // set, so it can be cleared) and badge it instead of letting an operator
   // toggle something that does nothing.
   removedInMinecraft?: string;
+  // The game rule (a `GameRule.id`) that replaced this setting from
+  // `removedInMinecraft` on.
+  gameRule?: string;
   // Set on settings that exist only in an unreleased version.
   upcoming?: string;
   // "world-create" settings only take effect when a world is first generated;
@@ -74,7 +77,7 @@ export interface ServerSettingDescriptor {
 export const SETTING_CATEGORIES = [
   {
     id: "world",
-    title: "Game rules",
+    title: "Game mode",
     description:
       "Game mode, difficulty, and spawn safety — server-wide, applied to whichever world is loaded.",
   },
@@ -244,7 +247,8 @@ export type ManagedEnvKey = (typeof ALLOWED_ENV_KEYS)[number];
 // time. The same facts live in the generator's REMOVED_OVERRIDES map, so the
 // next `pnpm gen:server-settings` folds them into the generated file and this
 // overlay shrinks to entries newer than the last regeneration. (The wiki
-// History table is the scrape source; these four predate its coverage.)
+// History table is the scrape source; these predate its coverage.) `gameRule`
+// links are curated here only.
 const GENERATED_OVERLAY: Partial<
   Record<ManagedEnvKey, Partial<ServerSettingDescriptor>>
 > = {
@@ -258,7 +262,30 @@ const GENERATED_OVERLAY: Partial<
     sinceMinecraft: undefined,
   },
   // Replaced by the announceAdvancements gamerule in 1.12.
-  ANNOUNCE_PLAYER_ACHIEVEMENTS: { removedInMinecraft: "1.12" },
+  ANNOUNCE_PLAYER_ACHIEVEMENTS: {
+    removedInMinecraft: "1.12",
+    gameRule: "show_advancement_messages",
+  },
+  // Became game rules in 1.21.9; the server ignores the properties since.
+  PVP: { removedInMinecraft: "1.21.9", gameRule: "pvp" },
+  ALLOW_NETHER: {
+    removedInMinecraft: "1.21.9",
+    gameRule: "allow_entering_nether_using_portals",
+  },
+  SPAWN_MONSTERS: { removedInMinecraft: "1.21.9", gameRule: "spawn_monsters" },
+  ENABLE_COMMAND_BLOCK: {
+    removedInMinecraft: "1.21.9",
+    gameRule: "command_blocks_work",
+  },
+  // itzg lists these as properties, but Minecraft only reads the game rules.
+  MAX_ENTITY_CRAMMING: {
+    removedInMinecraft: "1.11",
+    gameRule: "max_entity_cramming",
+  },
+  MAX_COMMAND_CHAIN_LENGTH: {
+    removedInMinecraft: "1.12",
+    gameRule: "max_command_sequence_length",
+  },
   // World height moved to dimension settings in 1.17; the property was dropped.
   MAX_BUILD_HEIGHT: { removedInMinecraft: "1.17" },
   // Removed from server.properties in 1.21.2 (mob spawning is gamerule-driven).
@@ -320,7 +347,9 @@ export function settingUnavailableNote(
       setting.removedInMinecraft,
     ) ?? -1) >= 0
   ) {
-    return `Removed in ${setting.removedInMinecraft} — has no effect on ${mcVersion}.`;
+    return setting.gameRule
+      ? `A game rule since ${setting.removedInMinecraft}, so this has no effect on ${mcVersion}. Clear it and use Server → Game rules.`
+      : `Removed in ${setting.removedInMinecraft} — has no effect on ${mcVersion}.`;
   }
   if (setting.sinceMinecraft) {
     return `Added in ${setting.sinceMinecraft} — has no effect on ${mcVersion}.`;

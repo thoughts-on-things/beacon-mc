@@ -53,6 +53,7 @@ export const SNAPSHOT_TRIGGERS = [
   "scheduled",
   "pre-restore",
   "pre-loader-switch",
+  "pre-version-change",
   "pre-mods-apply",
   "pre-worlds-activate",
   "pre-loadout-activate",

@@ -143,12 +143,23 @@ const PHASE_SCRIPTS: Record<string, PhaseSpec[]> = {
   ],
 };
 
+// A recreate only snapshots the world when the change needs it (a new
+// Minecraft version, or a plugin toggle).
+const SNAPSHOT_PHASES: PhaseSpec[] = [
+  { key: "backup", label: "Backup", icon: <Archive /> },
+  { key: "archiving", label: "Archiving", icon: <Database /> },
+];
+
 // Builds the phase track for an operation, prepending the conditional
 // "warning" phase iff the op was scheduled with a non-zero delay. The
 // args are persisted on the op row so we can detect this at render time
-// without needing a separate field.
-function phasesFor(op: StreamOperation): PhaseSpec[] {
-  const base = PHASE_SCRIPTS[op.kind] ?? PHASE_SCRIPTS["lifecycle.restart"]!;
+// without needing a separate field. Whether a recreate takes a snapshot is
+// decided while it runs, so that shows in its log instead.
+function phasesFor(op: StreamOperation, log: StreamLog[]): PhaseSpec[] {
+  const script = PHASE_SCRIPTS[op.kind] ?? PHASE_SCRIPTS["lifecycle.restart"]!;
+  const snapshots =
+    op.kind === "lifecycle.recreate" && log.some((l) => l.phase === "backup");
+  const base = snapshots ? [...SNAPSHOT_PHASES, ...script] : script;
   const args = parseArgs(op);
   if (args.delaySeconds && args.delaySeconds > 0) {
     return [WARNING_PHASE, ...base];
@@ -266,7 +277,7 @@ export function LifecycleStream({
     el.scrollTop = el.scrollHeight;
   }, [log.length]);
 
-  const phases = phasesFor(op);
+  const phases = phasesFor(op, log);
   const currentPhaseIndex = computeCurrentPhase(op, phases);
   const fillPct = computeProgressPercent(op, currentPhaseIndex, phases);
 

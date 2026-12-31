@@ -8,15 +8,25 @@ import {
 
 test("ensureEntityObjective silences admin-command echo before touching the scoreboard", async () => {
   // The mutating scoreboard commands the counter runs every ~30s otherwise spam
-  // every online op with `[Rcon: …]` chat. Disabling logAdminCommands must come
-  // first so even the objective-add doesn't echo.
-  const calls: string[] = [];
-  await ensureEntityObjective(async (cmd) => {
-    calls.push(cmd);
-    return "";
-  });
-  assert.equal(calls[0], "gamerule logAdminCommands false");
-  assert.ok(calls[1]?.startsWith("scoreboard objectives add"));
+  // every online op with `[Rcon: …]` chat. Disabling the rule must come first so
+  // even the objective-add doesn't echo.
+  const run = async (knownRule: string) => {
+    const calls: string[] = [];
+    await ensureEntityObjective(async (cmd) => {
+      calls.push(cmd);
+      return cmd.includes(knownRule)
+        ? `Gamerule ${knownRule} is now set to: false`
+        : "Incorrect argument for command";
+    });
+    return calls;
+  };
+  const current = await run("log_admin_commands");
+  assert.equal(current[0], "gamerule log_admin_commands false");
+  assert.ok(current[1]?.startsWith("scoreboard objectives add"));
+  // Minecraft before 1.21.11 only knows the old name.
+  const legacy = await run("logAdminCommands");
+  assert.equal(legacy[1], "gamerule logAdminCommands false");
+  assert.ok(legacy[2]?.startsWith("scoreboard objectives add"));
 });
 
 test("parseScore reads the count from a scoreboard get reply", () => {

@@ -468,7 +468,9 @@ function SettingRow({
           {field.label}
           {unavailableNote ? (
             <Badge tone="danger" size="sm">
-              {field.removedInMinecraft
+              {field.gameRule
+                ? "Now a game rule"
+                : field.removedInMinecraft
                 ? `Removed in ${field.removedInMinecraft}`
                 : `Requires ${field.sinceMinecraft}+`}
             </Badge>

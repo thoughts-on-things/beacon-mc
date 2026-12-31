@@ -1503,10 +1503,11 @@ export const lifecycleRecreateHandler: OperationHandler = async (ctx) => {
   // Custom mods (direct URLs / GitHub releases) are materialized into the
   // shared data dir's cache and appended as container paths, after the
   // CurseForge pass that owns MODS/PLUGINS. Same abort-before-destroy rule.
-  // Bedrock crossplay then appends the Geyser + Floodgate downloads.
+  // Bedrock crossplay then appends the Geyser, Floodgate and ViaVersion
+  // downloads.
   const log = (level: Parameters<typeof ctx.log>[0], msg: string) =>
     ctx.log(level, msg);
-  const newEnv = applyBedrockCrossplayEnv(
+  const newEnv = await applyBedrockCrossplayEnv(
     await resolveCustomModsContainerEnv(
       await resolveCurseforgeContainerEnv(derivedEnv, log),
       ctx.db,

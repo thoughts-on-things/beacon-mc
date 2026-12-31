@@ -219,6 +219,10 @@
       "types": "./dist/spark.d.ts",
       "default": "./dist/spark.js"
     },
+    "./game-rules": {
+      "types": "./dist/game-rules.d.ts",
+      "default": "./dist/game-rules.js"
+    },
     "./bedrock-crossplay": {
       "types": "./dist/bedrock-crossplay.d.ts",
       "default": "./dist/bedrock-crossplay.js"

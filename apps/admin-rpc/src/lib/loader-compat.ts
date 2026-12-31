@@ -21,14 +21,22 @@
 //   - `unknown`: the API was unreachable or unparseable, or the
 //     version scheme isn't one we can map. The switch proceeds and the
 //     recreate rollback covers a genuine failure.
+//   - `prerelease`: only beta builds exist. itzg installs those for a pinned
+//     version, so the switch works; the version picker steers away from them.
 //   - `compatible`: a build exists.
 // A network or parse error never becomes `compatible`: a flaky check
 // must not bless a switch it couldn't actually verify.
 
+import {
+  compareMinecraftReleaseVersions,
+  parseMinecraftReleaseVersion,
+} from "@beacon/shared/minecraft-version";
 import type { ServerLoader } from "@beacon/shared/server-loader";
 
 export type LoaderCompat =
   | { status: "compatible" }
+  // Installable, but only as a beta/experimental build.
+  | { status: "prerelease"; note: string }
   | { status: "incompatible"; reason: string }
   | { status: "unknown"; note: string };
 
@@ -44,8 +52,11 @@ const FETCH_TIMEOUT_MS = 8_000;
 async function defaultFetchJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: { accept: "application/json" },
+    // PaperMC refuses requests without an identifying user agent.
+    headers: { accept: "application/json", "user-agent": "beacon-mc (https://beacon-mc.io)" },
   });
+  // A 404 is an answer ("no such version"), not an outage.
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
   return res.json();
 }
@@ -57,15 +68,16 @@ function isPinnedVersion(v: string): boolean {
   return t !== "" && t !== "latest" && t !== "snapshot";
 }
 
-// Checks whether `loader` has a build for Minecraft `mcVersion`. Only the
-// mod loaders are checked: vanilla and the Paper family track Minecraft
-// closely and itzg resolves them at install time.
+// Checks whether `loader` has a build for Minecraft `mcVersion`. Vanilla is
+// every version by definition; Pumpkin's version isn't selectable.
 export async function checkLoaderCompat(
   loader: ServerLoader,
   mcVersion: string,
   deps: LoaderCompatDeps = {},
 ): Promise<LoaderCompat> {
-  if (loader.kind !== "mod") return { status: "compatible" };
+  if (loader.kind === "vanilla" || loader.kind === "native") {
+    return { status: "compatible" };
+  }
 
   if (!isPinnedVersion(mcVersion)) {
     return {
@@ -77,6 +89,11 @@ export async function checkLoaderCompat(
   const fetchJson = deps.fetchJson ?? defaultFetchJson;
   try {
     switch (loader.id) {
+      case "paper":
+      case "folia":
+        return await checkPaperMc(loader, mcVersion, fetchJson);
+      case "purpur":
+        return await checkPurpur(mcVersion, fetchJson);
       case "fabric":
         return await checkGameVersionList(
           "https://meta.fabricmc.net/v2/versions/game",
@@ -110,6 +127,62 @@ export async function checkLoaderCompat(
       note: `couldn't reach the ${loader.label} version metadata (${msg}): proceeding without a pre-flight check.`,
     };
   }
+}
+
+// PaperMC marks each build ALPHA, BETA, STABLE or RECOMMENDED. A new Minecraft
+// release runs on betas for weeks, and worlds can't go back afterwards.
+async function checkPaperMc(
+  loader: ServerLoader,
+  mcVersion: string,
+  fetchJson: FetchJson,
+): Promise<LoaderCompat> {
+  const body = await fetchJson(
+    `https://fill.papermc.io/v3/projects/${loader.id}/versions/${encodeURIComponent(mcVersion)}/builds/latest`,
+  );
+  if (body === null) {
+    return {
+      status: "incompatible",
+      reason: `${loader.label} has no build for Minecraft ${mcVersion} yet. Pick a different loader or Minecraft version.`,
+    };
+  }
+  const channel = (body as { channel?: unknown }).channel;
+  if (channel === "STABLE" || channel === "RECOMMENDED") return { status: "compatible" };
+  if (channel === "ALPHA" || channel === "BETA") {
+    return {
+      status: "prerelease",
+      note: `${loader.label} only has ${channel.toLowerCase()} builds for ${mcVersion}.`,
+    };
+  }
+  return { status: "unknown", note: "fill.papermc.io returned an unexpected shape" };
+}
+
+// Purpur lists its versions and names the current stable one; anything newer
+// than that is experimental.
+async function checkPurpur(mcVersion: string, fetchJson: FetchJson): Promise<LoaderCompat> {
+  const body = (await fetchJson("https://api.purpurmc.org/v2/purpur")) as {
+    versions?: unknown;
+    metadata?: { current?: unknown };
+  } | null;
+  if (!Array.isArray(body?.versions)) {
+    return { status: "unknown", note: "api.purpurmc.org returned an unexpected shape" };
+  }
+  if (!body.versions.includes(mcVersion)) {
+    return {
+      status: "incompatible",
+      reason: `Purpur has no build for Minecraft ${mcVersion} yet. Pick a different loader or Minecraft version.`,
+    };
+  }
+  const stable = body.metadata?.current;
+  if (
+    typeof stable === "string" &&
+    compareMinecraftReleaseVersions(mcVersion, stable) === 1
+  ) {
+    return {
+      status: "prerelease",
+      note: `Purpur only has experimental builds for ${mcVersion}.`,
+    };
+  }
+  return { status: "compatible" };
 }
 
 // Fabric and Quilt both expose `/versions/game` as a JSON array of
@@ -227,4 +300,51 @@ async function checkNeoForge(
     };
   }
   return { status: "compatible" };
+}
+
+// ---- version picker ----
+
+const RELEASES_URL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+// Enough to reach the last stable build when a loader is a few releases behind.
+const MAX_CHECKED = 6;
+const MAX_LISTED = 40;
+
+export type LoaderVersions = {
+  releases: string[];
+  recommended: string | null;
+  newer: { version: string; note: string }[];
+};
+
+/**
+ * The Minecraft releases to offer for `loader`: every recent release, the
+ * newest one it has a stable build for, and why each newer one isn't it.
+ */
+export async function listLoaderVersions(
+  loader: ServerLoader,
+  deps: LoaderCompatDeps = {},
+): Promise<LoaderVersions> {
+  const fetchJson = deps.fetchJson ?? defaultFetchJson;
+  let releases: string[];
+  try {
+    const body = (await fetchJson(RELEASES_URL)) as { versions?: unknown } | null;
+    releases = (Array.isArray(body?.versions) ? body.versions : [])
+      .filter((v) => v?.type === "release" && parseMinecraftReleaseVersion(String(v.id)))
+      .map((v) => String(v.id))
+      .slice(0, MAX_LISTED);
+  } catch {
+    return { releases: [], recommended: null, newer: [] };
+  }
+
+  const newer: LoaderVersions["newer"] = [];
+  for (const version of releases.slice(0, MAX_CHECKED)) {
+    const compat = await checkLoaderCompat(loader, version, { fetchJson });
+    if (compat.status === "compatible") return { releases, recommended: version, newer };
+    // Can't tell: say nothing rather than recommend an older one by accident.
+    if (compat.status === "unknown") return { releases, recommended: null, newer };
+    newer.push({
+      version,
+      note: compat.status === "prerelease" ? compat.note : `${loader.label} has no stable build for ${version} yet.`,
+    });
+  }
+  return { releases, recommended: null, newer };
 }

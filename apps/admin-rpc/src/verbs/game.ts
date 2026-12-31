@@ -11,6 +11,11 @@ import {
   setGameCommandConfig,
   upsertCustomCommand,
 } from "@beacon/shared/game-command-service";
+import { getGameRule } from "@beacon/shared/game-rules";
+import { loaderSupports } from "@beacon/shared/server-loader";
+import { readGameRules, writeGameRule } from "../lib/game-rules.js";
+import { getLiveLoader } from "../lib/live-container-env.js";
+import { gameServer, ServerUnavailableError } from "../lib/server/index.js";
 import { builtinCommandDescriptors } from "../lib/game-commands/index.js";
 import { defineVerb } from "./registry.js";
 
@@ -33,4 +38,30 @@ export const commandsUpsert = defineVerb("game.commands.upsert", async (args, ct
 
 export const commandsDelete = defineVerb("game.commands.delete", async ({ name }, ctx) => {
   return { custom: deleteCustomCommand(ctx.db, name) };
+});
+
+export const rulesGet = defineVerb("game.rules.get", async () => {
+  if (!loaderSupports(await getLiveLoader(), "commandReplies")) {
+    return { unavailable: "unsupported" as const, rules: [] };
+  }
+  try {
+    return { unavailable: null, rules: await readGameRules(gameServer().console.run) };
+  } catch (err) {
+    if (err instanceof ServerUnavailableError) {
+      return { unavailable: "offline" as const, rules: [] };
+    }
+    throw err;
+  }
+});
+
+export const rulesSet = defineVerb("game.rules.set", async ({ id, value }) => {
+  const rule = getGameRule(id)!; // the input schema checked it
+  const loader = await getLiveLoader();
+  if (!loaderSupports(loader, "commandReplies")) {
+    throw new Error(`${loader.label} doesn't answer console commands, so Beacon can't change its game rules.`);
+  }
+  const saved = await writeGameRule(gameServer().console.run, rule, value, {
+    perDimension: loader.kind === "plugin",
+  });
+  return { id, value: saved };
 });

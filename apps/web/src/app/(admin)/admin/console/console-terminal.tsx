@@ -118,8 +118,9 @@ export function ConsoleTerminal({
     () => ({
       serverCommands: catalog.serverCommands,
       players: catalog.players,
+      version: catalog.meta?.version,
     }),
-    [catalog.serverCommands, catalog.players],
+    [catalog.serverCommands, catalog.players, catalog.meta?.version],
   );
 
   const visibleLog = React.useMemo(

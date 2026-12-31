@@ -11,8 +11,8 @@ import {
 } from "@beacon/shared/server-loader";
 import { parseMinecraftReleaseVersion } from "@beacon/shared/minecraft-version";
 import { resolveActiveWorldName } from "@beacon/shared/worlds-service";
-import { getLiveContainerEnv } from "../lib/live-container-env.js";
-import { checkLoaderCompat } from "../lib/loader-compat.js";
+import { getLiveContainerEnv, getLiveLoader } from "../lib/live-container-env.js";
+import { checkLoaderCompat, listLoaderVersions } from "../lib/loader-compat.js";
 import { assessLoaderWorldCompat } from "../lib/operations-executor.js";
 import { getExecutor } from "../lib/operations-executor-singleton.js";
 
@@ -89,4 +89,10 @@ export const switchLoader = defineVerb("loader.switch", async (args, ctx) => {
     operationId: result.id,
     alreadyRunning: result.alreadyRunning,
   };
+});
+
+export const versions = defineVerb("loader.versions", async ({ loaderId }) => {
+  const loader = loaderId ? getLoaderById(loaderId) : await getLiveLoader();
+  if (!loader) throw new Error(`unknown server loader: ${loaderId}`);
+  return { loaderLabel: loader.label, ...(await listLoaderVersions(loader)) };
 });

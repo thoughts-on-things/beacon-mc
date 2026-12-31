@@ -31,6 +31,7 @@ import {
 } from "@thoughts-on-things/beacon-ui";
 import { Field } from "@thoughts-on-things/beacon-ui";
 import { Input } from "@thoughts-on-things/beacon-ui";
+import { MinecraftVersionInput } from "@/components/minecraft-version-input";
 import { NativeSelect } from "@thoughts-on-things/beacon-ui";
 import { Switch } from "@thoughts-on-things/beacon-ui";
 
@@ -155,9 +156,8 @@ export function VersionCard({ model }: { model: VersionCardModel }) {
                   Change Minecraft version
                 </DialogTitle>
                 <DialogDescription>
-                  Recreates the Minecraft container with the new VERSION env.
-                  The world data under <code>data/</code> survives the swap.
-                  Estimated downtime: 1–3 minutes.
+                  Snapshots the world, then restarts the server on the version
+                  you pick. Usually 1–3 minutes of downtime, plus the snapshot.
                 </DialogDescription>
               </DialogHeader>
               <form action={formAction} className="space-y-4">
@@ -175,14 +175,13 @@ export function VersionCard({ model }: { model: VersionCardModel }) {
                   <Field
                     label="Target version"
                     htmlFor="targetVersion"
-                    hint="Use an explicit release, for example 1.21.4 or 26.1.2."
                   >
-                    <Input
+                    <MinecraftVersionInput
                       id="targetVersion"
                       name="targetVersion"
                       value={targetVersion}
-                      onChange={(e) => setTargetVersion(e.target.value)}
-                      placeholder="1.21.5"
+                      onValueChange={setTargetVersion}
+                      placeholder="26.3"
                       autoFocus
                       inputMode="decimal"
                       pattern="[0-9]+[.][0-9]+([.][0-9]+){0,2}"
@@ -200,9 +199,17 @@ export function VersionCard({ model }: { model: VersionCardModel }) {
                     id="recreate-reason"
                     name="reason"
                     maxLength={200}
-                    placeholder="e.g. bump to 1.21.5"
+                    placeholder="e.g. everyone updated"
                   />
                 </Field>
+                {versionChange?.kind === "upgrade" ? (
+                  <p className="rounded-block border border-border-strong bg-muted/20 px-3 py-2.5 text-sm text-text-secondary">
+                    Minecraft converts the world to {versionChange.target} the
+                    first time it opens, and older versions can&apos;t open it
+                    after that. Beacon snapshots the world first, so you can
+                    restore that to go back.
+                  </p>
+                ) : null}
                 {downgradeChange ? (
                   <div className="space-y-3 rounded-block border border-destructive/55 bg-destructive/15 px-3 py-2.5 text-sm text-destructive">
                     <div className="flex items-start gap-2">

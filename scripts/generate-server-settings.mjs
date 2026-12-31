@@ -92,6 +92,10 @@ const EXCLUDE_ENV = new Set([
   "MANAGEMENT_SERVER_TLS_ENABLED",
   "MANAGEMENT_SERVER_TLS_KEYSTORE",
   "MANAGEMENT_SERVER_TLS_KEYSTORE_PASSWORD",
+  // Drops every connection without a listed id, including the image's own
+  // health check and Beacon's status ping, so setting it alone makes a healthy
+  // server look down and rolls the change back.
+  "ALLOWED_CONNECTION_IDS",
 ]);
 
 const CATEGORY_BY_ENV = {
@@ -148,10 +152,13 @@ const CATEGORY_BY_ENV = {
   USE_NATIVE_TRANSPORT: "network",
   STATUS_HEARTBEAT_INTERVAL: "network",
   PREVENT_PROXY: "network",
+  ENABLE_LEGACY_STATUS: "network",
+  KEY_ROTATION_PERIOD_SECONDS: "network",
   // Presentation
   MOTD: "presentation",
   SERVER_NAME: "presentation",
   BUG_REPORT_LINK: "presentation",
+  STATUS_CONTACT_DETAILS: "presentation",
   // Resource pack
   RESOURCE_PACK: "resourcepack",
   RESOURCE_PACK_SHA1: "resourcepack",
@@ -191,6 +198,7 @@ const RANGES = {
   MAX_TICK_TIME: { min: -1, max: 600000 },
   NETWORK_COMPRESSION_THRESHOLD: { min: -1, max: 65536 },
   RATE_LIMIT: { min: 0, max: 1000000 },
+  KEY_ROTATION_PERIOD_SECONDS: { min: 0, max: 86400 },
 };
 
 // Label polish, mostly to preserve the hand-written labels Beacon shipped
@@ -228,6 +236,8 @@ const LABELS = {
   SYNC_CHUNK_WRITES: "Synchronous chunk writes",
   ONLINE_MODE: "Online mode",
   ENABLE_STATUS: "Reply to status pings",
+  ENABLE_LEGACY_STATUS: "Reply to pre-1.7 status pings",
+  KEY_ROTATION_PERIOD_SECONDS: "Encryption key rotation (seconds)",
   ENFORCE_SECURE_PROFILE: "Require signed chat",
   PREVENT_PROXY_CONNECTIONS: "Block proxy connections",
   HIDE_ONLINE_PLAYERS: "Hide online players",
@@ -236,6 +246,7 @@ const LABELS = {
   NETWORK_COMPRESSION_THRESHOLD: "Network compression threshold",
   MOTD: "MOTD",
   SERVER_NAME: "Server name",
+  STATUS_CONTACT_DETAILS: "Contact details",
   RESOURCE_PACK: "Resource pack URL",
   RESOURCE_PACK_SHA1: "Resource pack SHA-1",
   RESOURCE_PACK_ENFORCE: "Require the pack",
@@ -258,6 +269,8 @@ const TYPE_OVERRIDES = {
   MAX_BUILD_HEIGHT: "integer",
   MAX_FUNCTION_CHAIN_DEPTH: "integer",
   MAX_NEIGHBORS: "integer",
+  ENABLE_LEGACY_STATUS: "boolean",
+  KEY_ROTATION_PERIOD_SECONDS: "integer",
 };
 
 // Vanilla defaults for keys the wiki example block omits.
@@ -269,6 +282,8 @@ const DEFAULT_OVERRIDES = {
   SPAWN_NPCS: "TRUE",
   ENABLE_COMMAND_BLOCK: "FALSE",
   ANNOUNCE_PLAYER_ACHIEVEMENTS: "TRUE",
+  ENABLE_LEGACY_STATUS: "TRUE",
+  KEY_ROTATION_PERIOD_SECONDS: "60",
 };
 
 // "Added in version" for recent keys the wiki History section misses (it
@@ -279,6 +294,9 @@ const SINCE_OVERRIDES = {
   ACCEPTS_TRANSFERS: "1.20.5",
   LOG_IPS: "1.20.2",
   BUG_REPORT_LINK: "1.21",
+  ENABLE_LEGACY_STATUS: "26.4",
+  KEY_ROTATION_PERIOD_SECONDS: "26.4",
+  STATUS_CONTACT_DETAILS: "26.4",
 };
 
 // "Removed in version" for keys the wiki History section misses. A removed
@@ -293,6 +311,13 @@ const REMOVED_OVERRIDES = {
   // Removed from server.properties (mob spawning is gamerule-driven).
   SPAWN_ANIMALS: "1.21.2",
   SPAWN_NPCS: "1.21.2",
+  // Replaced by game rules.
+  PVP: "1.21.9",
+  ALLOW_NETHER: "1.21.9",
+  SPAWN_MONSTERS: "1.21.9",
+  ENABLE_COMMAND_BLOCK: "1.21.9",
+  MAX_ENTITY_CRAMMING: "1.11",
+  MAX_COMMAND_CHAIN_LENGTH: "1.12",
 };
 
 // Short, hand-written descriptions for the headline fields where the scraped
@@ -313,6 +338,12 @@ const DESCRIPTIONS = {
   SEED: "Seed for a newly generated world. Leave empty for random.",
   OP_PERMISSION_LEVEL:
     "Permission level (1-4) granted to ops. Level 4 grants every server command.",
+  ENABLE_LEGACY_STATUS:
+    "Answer server-list pings from clients older than Minecraft 1.7. Scanners use them too, so turning it off is safe for modern players. Needs status pings on.",
+  KEY_ROTATION_PERIOD_SECONDS:
+    "How often the server replaces the key it uses to encrypt new connections. 0 makes a new key for every connection.",
+  STATUS_CONTACT_DETAILS:
+    "How to reach the server's owner, sent with the server-list status. Anyone who can ping the server can read it.",
   // Common keys the wiki Keys table omits.
   ALLOW_NETHER: "Allow players to travel to the Nether.",
   ANNOUNCE_PLAYER_ACHIEVEMENTS: "Broadcast advancement messages to all players.",
@@ -340,6 +371,7 @@ const MAXLEN = {
   LEVEL: 64,
   SEED: 128,
   BUG_REPORT_LINK: 512,
+  STATUS_CONTACT_DETAILS: 256,
 };
 
 // Curated <select> option sets where the scraped enum is messy or version

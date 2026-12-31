@@ -82,3 +82,11 @@ test("ghostSuffix is empty when nothing or an exact match", () => {
   assert.equal(ghostSuffix("", 0, {}), "");
   assert.equal(ghostSuffix("gamemode", 8, {}), "");
 });
+
+test("game rules complete with the names the running version uses", () => {
+  const values = (version: string | null) =>
+    getCompletions("gamerule keep", 13, { version }).items.map((i) => i.value);
+  assert.deepEqual(values("26.4.1"), ["keep_inventory"]);
+  assert.deepEqual(values("1.21.10"), ["keepInventory"]);
+  assert.deepEqual(values(null), ["keep_inventory"]);
+});
