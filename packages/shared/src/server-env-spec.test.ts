@@ -133,8 +133,27 @@ test("isSettingAvailableFor hides removed settings on newer servers", () => {
   assert.equal(isSettingAvailableFor(announce, "LATEST"), true);
   assert.match(
     settingUnavailableNote(announce, "26.1.2") ?? "",
-    /Removed in 1\.12/,
+    /game rule since 1\.12/,
   );
+  const removed = SERVER_SETTINGS.find((s) => s.envKey === "SPAWN_ANIMALS")!;
+  assert.match(settingUnavailableNote(removed, "26.1.2") ?? "", /Removed in 1\.21\.2/);
+});
+
+test("server properties that became game rules are hidden from 1.21.9 on", () => {
+  for (const key of ["PVP", "ALLOW_NETHER", "SPAWN_MONSTERS", "ENABLE_COMMAND_BLOCK"]) {
+    const setting = SERVER_SETTINGS.find((s) => s.envKey === key)!;
+    assert.equal(isSettingAvailableFor(setting, "1.21.8"), true, key);
+    assert.equal(isSettingAvailableFor(setting, "26.3"), false, key);
+    assert.ok(setting.gameRule, key);
+  }
+});
+
+test("26.4 settings only show on servers that have them", () => {
+  for (const key of ["ENABLE_LEGACY_STATUS", "KEY_ROTATION_PERIOD_SECONDS", "STATUS_CONTACT_DETAILS"]) {
+    const setting = SERVER_SETTINGS.find((s) => s.envKey === key)!;
+    assert.equal(isSettingAvailableFor(setting, "26.3"), false, key);
+    assert.equal(isSettingAvailableFor(setting, "26.4.1"), true, key);
+  }
 });
 
 test("smart sleep stays available on legacy servers through Beacon's fallback", () => {

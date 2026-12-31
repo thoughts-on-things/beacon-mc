@@ -47,6 +47,7 @@ import {
   customCommandSchema,
   gameCommandConfigSchema,
 } from "../game-command-service.js";
+import { getGameRule } from "../game-rules.js";
 import { snapshotManifestSchema } from "../snapshot-manifest.js";
 import {
   WORLD_DESCRIPTION_MAX,
@@ -1936,6 +1937,23 @@ export const verbs = {
     }),
     allowedRoles: ROLES_ADMIN_ONLY,
   },
+  // Which Minecraft releases the given loader can run, newest first, so the
+  // version pickers can suggest one instead of asking for a number. Defaults
+  // to the live loader. `recommended` is the newest release with a stable
+  // build; `newer` lists the releases above it and what's wrong with each.
+  // Best effort: when a metadata API is unreachable, `releases` is empty or
+  // `recommended` is null and the operator types a version as before.
+  "loader.versions": {
+    input: z.object({ loaderId: z.string().min(1).max(40).optional() }),
+    output: z.object({
+      loaderLabel: z.string(),
+      releases: z.array(z.string()),
+      recommended: z.string().nullable(),
+      newer: z.array(z.object({ version: z.string(), note: z.string() })),
+    }),
+    allowedRoles: ROLES_ADMIN_ONLY,
+    rateLimit: { windowMs: 60_000, max: 60 },
+  },
   // Derives a proposed client pack for a loadout: resolves the loadout's
   // server mods against Modrinth and proposes the ones that run on the
   // client (clientSide != unsupported), each snapshotted as a downloadable
@@ -2518,6 +2536,29 @@ export const verbs = {
     input: z.object({ name: z.string().min(1) }),
     output: z.object({ custom: z.array(customCommandSchema) }),
     allowedRoles: ROLES_ADMIN_ONLY,
+  },
+  // The world's game rules, read from and written to the running server. They
+  // aren't container env, so a change applies at once with no restart. `rules`
+  // holds only what this server knows; ids are `GameRule.id`s from
+  // @beacon/shared/game-rules and values are "true" / "false" / an integer.
+  // `unavailable` says why nothing could be read (server offline, or a runtime
+  // whose console doesn't answer).
+  "game.rules.get": {
+    input: z.object({}),
+    output: z.object({
+      unavailable: z.enum(["offline", "unsupported"]).nullable(),
+      rules: z.array(z.object({ id: z.string(), value: z.string() })),
+    }),
+    allowedRoles: ROLES_ADMIN_ONLY,
+  },
+  "game.rules.set": {
+    input: z.object({
+      id: z.string().refine((id) => getGameRule(id) !== undefined, "unknown game rule"),
+      value: z.string().max(16),
+    }),
+    output: z.object({ id: z.string(), value: z.string() }),
+    allowedRoles: ROLES_ADMIN_ONLY,
+    rateLimit: { windowMs: 60_000, max: 120 },
   },
   // Runs one arbitrary command on the Minecraft server over RCON and returns
   // its reply. This is the single most powerful verb in the contract — a true

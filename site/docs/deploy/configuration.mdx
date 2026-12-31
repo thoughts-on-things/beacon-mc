@@ -101,12 +101,22 @@ can switch the loader from the dashboard's server settings once running. Pin a
 known-good `MC_VERSION` and check release notes before bumping — world upgrades
 are effectively one-way (see [Updating](/docs/deploy/updating)).
 
+**Server → Status → Change version** suggests the newest version your loader has
+a stable build for, and warns when a newer Minecraft release only has beta builds.
+Beacon takes a [snapshot](/docs/manage/backups) before it changes the version.
+
 ## Where gameplay settings live
 
-Difficulty, game mode, PVP, view distance, MOTD, max players, and the like are
+Difficulty, game mode, view distance, MOTD, max players, and the like are
 **server settings in the dashboard** — they apply to whatever world is loaded,
 matching Minecraft's own model. World-generation choices (seed, level type,
 structures, hardcore) belong to a **world** and are set when you create one.
+
+**Game rules** such as keep inventory and mob griefing have their own dashboard
+page and change on the running server. Since Minecraft 1.21.9, PvP, Nether
+access, monster spawning and command blocks are game rules too: the old
+`PVP`, `ALLOW_NETHER`, `SPAWN_MONSTERS` and `ENABLE_COMMAND_BLOCK` variables do
+nothing there.
 
 The **allowlist** is always enforced — Beacon is the access manager, maintaining
 it over RCON from the dashboard's Players page. There's no toggle to disable

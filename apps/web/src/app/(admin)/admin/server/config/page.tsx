@@ -48,7 +48,12 @@ export default async function ServerConfigPage() {
         <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-text-secondary">
             Looking for memory, gameplay rules, the server loader, mods, or
-            voice chat? You can find them in the active loadout.
+            voice chat? You can find them in the active loadout. Rules like keep
+            inventory and PvP are under{" "}
+            <Link href="/admin/server/game-rules" className="text-primary underline underline-offset-2">
+              Game rules
+            </Link>
+            .
           </p>
           <Button asChild variant="outline" size="sm" className="shrink-0">
             <Link href="/admin/server/loadouts">

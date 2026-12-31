@@ -354,6 +354,7 @@ export const apply = defineVerb("voice.apply", async (args, ctx) => {
         ? "enable proximity voice chat"
         : "disable proximity voice chat",
       envOverrides: {},
+      snapshotTrigger: "pre-mods-apply",
       delaySeconds: args.delaySeconds,
       warningMessage: args.warningMessage,
     },

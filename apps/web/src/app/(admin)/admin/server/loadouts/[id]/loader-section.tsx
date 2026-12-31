@@ -18,6 +18,8 @@ import { Input } from "@thoughts-on-things/beacon-ui";
 import { NativeSelect } from "@thoughts-on-things/beacon-ui";
 import { cn } from "@thoughts-on-things/beacon-ui";
 
+import { MinecraftVersionInput } from "@/components/minecraft-version-input";
+
 const KIND_TONE: Record<
   ServerLoader["kind"],
   React.ComponentProps<typeof Badge>["tone"]
@@ -119,18 +121,17 @@ export function LoaderSection({
           hint={
             fixedMcVersion
               ? `${loader.label} runs ${fixedMcVersion} only.`
-              : "e.g. 1.21.4"
+              : undefined
           }
         >
-          <Input
+          <MinecraftVersionInput
             id="loadout-mc-version"
+            loaderId={loader.id}
             value={mcVersion}
             disabled={fixedMcVersion !== null}
             maxLength={16}
-            onChange={(e) => setMcVersion(e.target.value)}
+            onValueChange={setMcVersion}
             placeholder={liveMcVersion}
-            spellCheck={false}
-            className="font-mono"
           />
         </Field>
         {loader.versionEnvKey ? (

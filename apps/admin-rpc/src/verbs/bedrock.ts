@@ -78,6 +78,7 @@ export const apply = defineVerb("bedrock.apply", async (args, ctx) => {
         : "disable Bedrock crossplay",
       // Empty string deletes the key, so "off" leaves no trace in the loadout.
       envOverrides: { [BEDROCK_CROSSPLAY_ENV_KEY]: args.enabled ? "TRUE" : "" },
+      snapshotTrigger: "pre-mods-apply",
       delaySeconds: args.delaySeconds,
       warningMessage: args.warningMessage,
     },

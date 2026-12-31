@@ -410,6 +410,7 @@ const TRIGGER_LABELS: Partial<Record<SnapshotManifest["trigger"], string>> = {
   scheduled: "Scheduled",
   "pre-restore": "Pre-restore",
   "pre-loader-switch": "Pre-loader",
+  "pre-version-change": "Pre-version",
   "pre-mods-apply": "Pre-mods",
   "pre-worlds-activate": "Pre-world",
   "pre-loadout-activate": "Pre-loadout",

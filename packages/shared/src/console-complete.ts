@@ -16,6 +16,12 @@ import {
   type Param,
 } from "./console-catalog.js";
 import { completionTarget } from "./console-tokens.js";
+import {
+  GAME_RULES,
+  GAME_RULES_RENAMED_IN,
+  gameRuleName,
+} from "./game-rules.js";
+import { compareMinecraftReleaseVersions } from "./minecraft-version.js";
 
 export type CompletionKind =
   | "command"
@@ -50,6 +56,8 @@ export type CompletionContext = {
   serverCommands?: readonly string[];
   // Known player names — online first, then recently-seen — for target args.
   players?: readonly string[];
+  // The running Minecraft version, for names that changed between releases.
+  version?: string | null;
 };
 
 // Vanilla target selectors. `@s` (self) is rarely meaningful from the console
@@ -139,12 +147,25 @@ function verbCompletions(
   return rankAndTrim(items, partial, (c) => c.value);
 }
 
+// The rules as this version names them. An unknown version gets today's names.
+function gameRuleCompletions(partial: string, version: string | null | undefined): Completion[] {
+  const cmp = compareMinecraftReleaseVersions(version ?? "", GAME_RULES_RENAMED_IN);
+  const naming = cmp !== null && cmp < 0 ? "legacy" : "current";
+  const items = GAME_RULES.flatMap((rule): Completion[] => {
+    const name = gameRuleName(rule, naming);
+    return name ? [{ value: name, label: name, kind: "literal", detail: rule.label }] : [];
+  });
+  return rankAndTrim(items, partial, (c) => c.value);
+}
+
 function paramCompletions(
   param: Param,
   prevToken: string,
   partial: string,
-  players: readonly string[],
+  ctx: CompletionContext,
 ): Completion[] {
+  const players = ctx.players ?? [];
+  if (param.type === "gamerule") return gameRuleCompletions(partial, ctx.version);
   if (param.type === "player" || param.type === "selector" || param.type === "entity") {
     const items = selectorAndPlayerItems(partial, param.type === "selector" ? [] : players);
     return items.map((it) => ({ ...it, detail: it.detail ?? param.name }));
@@ -203,7 +224,7 @@ export function getCompletions(
   const prevToken = target.tokens[target.activeIndex - 1] ?? "";
   return {
     ...empty,
-    items: paramCompletions(param, prevToken, target.partial, players),
+    items: paramCompletions(param, prevToken, target.partial, ctx),
   };
 }
 

@@ -15,6 +15,7 @@ export type ParamType =
   | "player" // a player name or target selector
   | "selector" // a target selector specifically
   | "coords" // a position (x y z)
+  | "gamerule" // a game rule, named the way the running version names it
   | "int"
   | "float"
   | "string" // a single free word
@@ -45,36 +46,6 @@ export type CommandSpec = {
 
 const GAMEMODES = ["survival", "creative", "adventure", "spectator"] as const;
 const DIFFICULTIES = ["peaceful", "easy", "normal", "hard"] as const;
-
-// A representative slice of the vanilla gamerules — the ones operators toggle by
-// hand. Not exhaustive; harvested rules still complete by name.
-const GAMERULES = [
-  "keepInventory",
-  "doDaylightCycle",
-  "doWeatherCycle",
-  "doMobSpawning",
-  "mobGriefing",
-  "doFireTick",
-  "randomTickSpeed",
-  "doInsomnia",
-  "doImmediateRespawn",
-  "fallDamage",
-  "naturalRegeneration",
-  "showDeathMessages",
-  "announceAdvancements",
-  "commandBlockOutput",
-  "sendCommandFeedback",
-  "doMobLoot",
-  "doTileDrops",
-  "doEntityDrops",
-  "spawnRadius",
-  "playersSleepingPercentage",
-  "doPatrolSpawning",
-  "doTraderSpawning",
-  "disableRaids",
-  "doWardenSpawning",
-  "maxCommandChainLength",
-] as const;
 
 const e = (
   name: string,
@@ -127,7 +98,7 @@ export const CONSOLE_COMMAND_CATALOG: readonly CommandSpec[] = [
   {
     name: "gamerule",
     summary: "View or change a game rule",
-    params: [e("rule", GAMERULES), { name: "value", type: "string", optional: true }],
+    params: [{ name: "rule", type: "gamerule" }, { name: "value", type: "string", optional: true }],
   },
   { name: "seed", summary: "Show the world seed" },
   { name: "setworldspawn", summary: "Set the world spawn point" },

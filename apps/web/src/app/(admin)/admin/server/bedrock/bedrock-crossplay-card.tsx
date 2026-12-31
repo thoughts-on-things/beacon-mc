@@ -89,8 +89,8 @@ export function BedrockCrossplayPanel({
           </div>
           <p className="mt-1.5 text-sm text-text-secondary">
             Bedrock players join the same world as Java players. Beacon
-            downloads the latest Geyser and Floodgate builds on every apply, so
-            they keep up with new Minecraft releases. While it&apos;s on,
+            downloads the latest Geyser, Floodgate and ViaVersion on every apply,
+            so they keep up with new Minecraft releases. While it&apos;s on,
             signed-chat enforcement is off so Bedrock players can chat.
           </p>
         </div>
@@ -127,7 +127,7 @@ export function BedrockCrossplayPanel({
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <Fact label="Plugins" value="Geyser + Floodgate" />
+            <Fact label="Plugins" value="Geyser, Floodgate, ViaVersion" />
             <Fact label="Bedrock port" value={portSpec} mono />
             <Fact
               label="Bedrock address"
@@ -228,8 +228,8 @@ export function BedrockCrossplayPanel({
         title={target ? "Enable Bedrock crossplay" : "Disable Bedrock crossplay"}
         description={
           target
-            ? "Beacon adds Geyser and Floodgate to the server, turns off signed-chat enforcement (Bedrock can't sign chat), backs up the world, and recreates the container so they load. Players online will be disconnected."
-            : "Beacon removes Geyser and Floodgate, backs up the world, and recreates the container. Players online will be disconnected."
+            ? "Beacon adds Geyser, Floodgate and ViaVersion to the server, turns off signed-chat enforcement (Bedrock can't sign chat), backs up the world, and recreates the container so they load. Players online will be disconnected."
+            : "Beacon removes Geyser, Floodgate and ViaVersion, backs up the world, and recreates the container. Players online will be disconnected."
         }
         delaySeconds={delaySeconds}
         onDelayChange={setDelaySeconds}
