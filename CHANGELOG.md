@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.89.0](https://github.com/thoughts-on-things/beacon-mc/compare/v0.88.2...v0.89.0) (2026-12-31)
+
+
+### Features
+
+* support Minecraft 26.4 and manage game rules from the dashboard ([#47](https://github.com/thoughts-on-things/beacon-mc/issues/47)) ([567e583](https://github.com/thoughts-on-things/beacon-mc/commit/567e583a3ba3a83f1aaa739dd810d805240a1484))
+
+
+### Bug Fixes
+
+* **dashboard:** make settings managed by beacon.yaml visibly read-only ([#45](https://github.com/thoughts-on-things/beacon-mc/issues/45)) ([f575936](https://github.com/thoughts-on-things/beacon-mc/commit/f575936a6216f74619e2bdc74e1578f49743661a))
+
 ## [0.88.2](https://github.com/thoughts-on-things/beacon-mc/compare/v0.88.1...v0.88.2) (2026-12-30)
 
 
