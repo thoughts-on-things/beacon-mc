@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - id: route
         name: Route workflow jobs
-        uses: thoughts-on-things/freelane-ci@300851d665ccdc2b0ca7269c53be6cb658fd73f2 # v0.5.0
+        uses: thoughts-on-things/freelane-ci@2ca4d199c0af48f4b6862a8118134537b0d51259 # v0.12.1
         with:
           config: .freelane.yml
           jobs: '[{"job":"check","alias":"check"},{"job":"docker","alias":"docker"}]'
